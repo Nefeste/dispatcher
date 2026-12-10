@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
-import { advance, apply, nextEvent, newShift, shiftCtx } from '../../src/engine/shift';
+import { advance, apply, nextEvent, newShift, replay, shiftCtx } from '../../src/engine/shift';
 import { addressesAt, callAddress } from '../../src/map/address';
 import { loadMap } from '../../src/map/load';
 import { addressOf, callView } from '../../src/state/callView';
@@ -85,6 +85,23 @@ describe('адрес вызова', () => {
     const houses = new Set(Array.from({ length: 30 }, (_, i) => callAddress('nn-center', v, `7:call.${i}`)!.house));
     expect(houses.size).toBeGreaterThan(1);
     expect(callAddress('no-such-map', 0, 'x')).toBeNull();
+  });
+
+  test('адрес становится известен при ответе и восстанавливается при переигровке', () => {
+    const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
+    const s = newShift(ctx, 5);
+    advance(ctx, s, nextEvent(ctx, s));
+    const call = s.calls.find(c => c.id === s.rings[0].call)!;
+    expect(addressOf(ctx, s, call)).toBeNull();
+
+    const t = s.t;
+    expect(apply(ctx, s, { c: 'answer' })).toBeNull();
+    const address = callAddress(ctx.city.map, call.node, `${s.seed}:${call.id}`);
+    expect(address).not.toBeNull();
+    expect(addressOf(ctx, s, call)).toEqual({ ...address, outside: call.truth.where === 'street' });
+
+    const restored = replay(ctx, s.seed, [{ t, cmd: { c: 'answer' } }]);
+    expect(callView(ctx, restored, call.id)?.address).toEqual(callView(ctx, s, call.id)?.address);
   });
 
   test('карточка вызова, бригада и окно ждущего — один адрес; на улице — «у дома»', () => {
