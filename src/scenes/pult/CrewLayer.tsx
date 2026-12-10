@@ -10,6 +10,7 @@ import type { Route } from '../../engine/road/pos';
 import type { Shift, ShiftCtx } from '../../engine/shift';
 import type { MapData } from '../../map/format';
 import { crewNo } from '../../state/callView';
+import { knownCallNode } from '../../engine/shift';
 import { useLessMotion } from '../../ui/motion';
 import { CallMark, CrewMark, PlaceMark, RouteLine } from '../../ui/map/Marks';
 import { CREW, FORM_MARK, UNDECIDED } from '../../ui/map/palette';
@@ -57,7 +58,7 @@ export function CrewLayer({ ctx, shift, pos, zoom }: { ctx: ShiftCtx; shift: Shi
   const { map, city } = ctx;
   const off = slots(shift.crews);
   // вызов на карте — пока его ждут, бригада едет к нему или работает на нём
-  const active = shift.calls.filter(c => !c.addressPending && c.state !== 'ring' && c.state !== 'done' && c.state !== 'transport' && c.state !== 'hospital');
+  const active = shift.calls.filter(c => c.state !== 'ring' && c.state !== 'done' && c.state !== 'transport' && c.state !== 'hospital');
   const at = (node: number) => [map.nodes.x[node], map.nodes.y[node]] as const;
   return (
     <>
@@ -65,8 +66,10 @@ export function CrewLayer({ ctx, shift, pos, zoom }: { ctx: ShiftCtx; shift: Shi
       {city.hospitals.map(h => <PlaceMark key={h.id} x={at(h.node)[0]} y={at(h.node)[1]} zoom={zoom} kind="hospital" font={font} />)}
       {city.bases.map(b => <PlaceMark key={b.id} x={at(b.node)[0]} y={at(b.node)[1]} zoom={zoom} kind="base" font={font} />)}
       {active.map(c => {
+        const node = knownCallNode(c);
+        if (node === null) return null;
         const form = c.form === 'emergency' || c.form === 'urgent' ? c.form : null;
-        return <CallMark key={c.id} x={at(c.node)[0]} y={at(c.node)[1]} zoom={zoom} color={form ? FORM_MARK[form] : UNDECIDED} emergency={form === 'emergency'} />;
+        return <CallMark key={c.id} x={at(node)[0]} y={at(node)[1]} zoom={zoom} color={form ? FORM_MARK[form] : UNDECIDED} emergency={form === 'emergency'} street={c.addr?.streetNode === undefined ? undefined : c.addr.street} font={font} />;
       })}
       {shift.crews.map((c, i) => (
         <CrewMark key={c.id} i={i} pos={pos} zoom={zoom} label={String(crewNo(c.id))} color={colorOf(c)} busy={busy(c)} siren={siren(c)} blink={blink} font={font} dx={off[i][0]} dy={off[i][1]} />

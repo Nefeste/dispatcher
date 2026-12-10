@@ -7,9 +7,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
-import { AGAIN, ANSWER, ANSWER_OPENING } from '../../src/engine/rules';
-import { advance, apply, nextEvent, newShift, replay, shiftCtx } from '../../src/engine/shift';
-import { addressesAt, callAddress } from '../../src/map/address';
+import { ADDRESS_LOCAL_SEARCH, ADDRESS_SEARCH_RADIUS_M, AGAIN, ANSWER, ANSWER_OPENING } from '../../src/engine/rules';
+import { advance, apply, knownCallNode, nextEvent, newShift, replay, shiftCtx } from '../../src/engine/shift';
+import { addressesAt, callAddress, middleOfStreet } from '../../src/map/address';
+import { UNIT_CM } from '../../src/map/format';
 import { loadMap } from '../../src/map/load';
 import { addressOf, callView } from '../../src/state/callView';
 import { crewCard } from '../../src/state/crewView';
@@ -90,7 +91,7 @@ describe('адрес вызова', () => {
 
   test('старые правила сообщают адрес сразу и восстанавливают время разговора', () => {
     const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
-    const legacy = { ...ctx, legacyAddressFlow: true } as const;
+    const legacy = { ...ctx, addressRules: 'lesson' } as const;
     const s = newShift(legacy, 5);
     advance(legacy, s, nextEvent(legacy, s));
     const call = s.calls.find(c => c.id === s.rings[0].call)!;
@@ -108,7 +109,7 @@ describe('адрес вызова', () => {
   });
 
   test('обычные звонки называют дом сразу или после вопроса, тот же журнал даёт тот же ответ', () => {
-    const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
+    const ctx = { ...shiftCtx(DB, MED, weekShifts()[1].id, map), addressRules: 'flow' } as const;
     let asked = 0;
     let offered = 0;
     for (let seed = 1; seed <= 100; seed++) {
@@ -186,7 +187,7 @@ describe('адрес вызова', () => {
     run({ c: 'form', form: 'none' });
     const call = nextRing();
     expect(callView(ctx, s, call)).toMatchObject({ address: null, addressPending: true });
-    const legacy = { ...ctx, legacyAddresses: true } as const;
+    const legacy = { ...ctx, addressRules: 'original' } as const;
     expect(callView(legacy, replay(legacy, s.seed, log), call)?.address).not.toBeNull();
     run({ c: 'form', form: 'urgent' });
     expect(callView(ctx, s, call)?.options).toEqual([]);
@@ -204,6 +205,55 @@ describe('адрес вызова', () => {
     run({ c: 'send', call, crew: known.options[0].crew });
   });
 
+  test('улица даёт приблизительную точку; поиск рядом и запрос вдали ведут к настоящему месту', () => {
+    const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
+    const cases = new Set<'near' | 'far'>();
+    for (let seed = 1; seed <= 400 && cases.size < 2; seed++) {
+      const s = newShift(ctx, seed);
+      advance(ctx, s, nextEvent(ctx, s));
+      expect(apply(ctx, s, { c: 'answer' })).toBeNull();
+      const call = s.calls.find(c => c.id === s.open)!;
+      if (!call.streetOnly) continue;
+      expect(knownCallNode(call)).toBeNull();
+      expect(apply(ctx, s, { c: 'ask', q: 'q.address' })).toBeNull();
+      const addr = callView(ctx, s, call.id)!.address;
+      if (addr?.streetNode === undefined) throw new Error('В карточке нет приблизительной точки');
+      const point = addr.streetNode;
+      expect(point).toBe(middleOfStreet(map, addr.street));
+      expect(addr.house).toBe('');
+      expect(T.call.address(addr)).toContain('дом не узнан');
+      expect(apply(ctx, s, { c: 'ask', q: 'q.address' })).toBeNull();
+      expect(knownCallNode(call)).toBe(point);
+      const { x, y } = map.nodes;
+      const near = Math.hypot(x[point] - x[call.node], y[point] - y[call.node]) * UNIT_CM / 100 <= ADDRESS_SEARCH_RADIUS_M;
+      const kind = near ? 'near' : 'far';
+      if (cases.has(kind)) continue;
+
+      expect(apply(ctx, s, { c: 'form', form: 'emergency' })).toBeNull();
+      const crew = callView(ctx, s, call.id)!.options[0].crew;
+      expect(apply(ctx, s, { c: 'send', call: call.id, crew })).toBeNull();
+      const sent = s.crews.find(c => c.id === crew)!;
+      expect(sent.route?.nodes.at(-1) ?? sent.node).toBe(point);
+      advance(ctx, s, sent.until - s.t);
+      expect(call.arrivedAt).toBeNull();
+      const t = s.t;
+      if (near) {
+        if (call.nearAddressAt === undefined) throw new Error('Бригада не начала искать рядом');
+        expect(call.snag).toBeNull();
+        expect(call.nearAddressAt - t).toBeGreaterThanOrEqual(ADDRESS_LOCAL_SEARCH[0]);
+        expect(call.nearAddressAt - t).toBeLessThanOrEqual(ADDRESS_LOCAL_SEARCH[1]);
+        advance(ctx, s, call.nearAddressAt - t);
+      } else {
+        expect(call.snag).toMatchObject({ kind: 'address', streetSearch: true, node: call.node });
+        expect(apply(ctx, s, { c: 'snag', call: call.id, act: 'phone' })).toBeNull();
+      }
+      expect(call.addr?.streetNode).toBeUndefined();
+      expect(knownCallNode(call)).toBe(call.node);
+      cases.add(kind);
+    }
+    expect([...cases].sort()).toEqual(['far', 'near']);
+  });
+
   test('карточка вызова, бригада и окно ждущего — один адрес; на улице — «у дома»', () => {
     const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
     const s = newShift(ctx, 5);
@@ -212,7 +262,7 @@ describe('адрес вызова', () => {
       if (!s.rings.length) continue;
       expect(apply(ctx, s, { c: 'answer' })).toBeNull();
       const call = s.calls.find(c => c.id === s.open)!;
-      if (call.addressPending) expect(apply(ctx, s, { c: 'ask', q: 'q.address' })).toBeNull();
+      if (call.addressPending) expect(apply(ctx, s, { c: 'ask', q: 'q.landmark' })).toBeNull();
       const v = callView(ctx, s, call.id)!;
       expect(v.address).not.toBeNull();
       expect(v.address).toEqual(addressOf(ctx, s, call));

@@ -1,7 +1,7 @@
 // Знаки на карте (часть П3; docs/13-art.md, §1): подстанции, больницы, вызовы и бригады. Рисуются внутри группы
 // камеры карты в её единицах, но держат свой размер на экране: группа знака делит масштаб на приближение. Положение
 // бригад — общее значение, его каждый кадр пишет экран пульта (по пути и часам смены).
-import { Circle, Group, Path, Rect, RoundedRect, type SkFont, type SkPath, Skia, Text } from '@shopify/react-native-skia';
+import { Circle, DashPathEffect, Group, Path, Rect, RoundedRect, type SkFont, type SkPath, Skia, Text } from '@shopify/react-native-skia';
 import React from 'react';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 import { MARK, VAN } from './palette';
@@ -86,8 +86,19 @@ export function PlaceMark({ x, y, zoom, kind, font }: { x: number; y: number; zo
 }
 
 /** Вызов: кольцо цвета формы и точка; у экстренного — двойное кольцо (форма, а не только цвет). */
-export function CallMark({ x, y, zoom, color, emergency }: { x: number; y: number; zoom: SharedValue<number>; color: string; emergency: boolean }) {
+export function CallMark({ x, y, zoom, color, emergency, street, font }: { x: number; y: number; zoom: SharedValue<number>; color: string; emergency: boolean; street?: string; font?: SkFont | null }) {
   const transform = useDerivedValue(() => [{ translateX: x }, { translateY: y }, { scale: 1 / zoom.get() }]);
+  if (street) return (
+    <Group transform={transform}>
+      <Circle cx={0} cy={0} r={21} color={color} style="stroke" strokeWidth={2}>
+        <DashPathEffect intervals={[4, 4]} />
+      </Circle>
+      <Circle cx={0} cy={0} r={26} color={color} style="stroke" strokeWidth={2}>
+        <DashPathEffect intervals={[4, 4]} />
+      </Circle>
+      {font ? <Text x={-font.measureText(street).width / 2} y={40} text={street} font={font} color={color} /> : null}
+    </Group>
+  );
   return (
     <Group transform={transform}>
       <Circle cx={0} cy={0} r={14} color={color} style="stroke" strokeWidth={3} />

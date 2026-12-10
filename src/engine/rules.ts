@@ -9,6 +9,10 @@ export const ANSWER = 30 * S;
 export const ANSWER_OPENING = 20 * S;
 /** Кто сам называет полный адрес, в долях 1/10 000 (§9 геймдизайна). */
 export const ADDRESS_OPENING = { home: 2500, street: 500 } as const;
+/** На улице звонящий знает только улицу, в долях 1/10 000. */
+export const ADDRESS_STREET = 2500;
+export const ADDRESS_SEARCH_RADIUS_M = 150;
+export const ADDRESS_LOCAL_SEARCH: readonly [number, number] = [1 * MIN, 3 * MIN];
 /** Переспросить. */
 export const AGAIN = 10 * S;
 /** Решение и отправка бригады. */

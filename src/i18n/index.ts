@@ -148,9 +148,10 @@ export const T = {
     addressLabel: 'Адрес',
     addressUnknown: 'адрес не узнан',
     hintAddress: 'Спросите адрес, чтобы послать бригаду',
+    hintStreet: 'Уточните ориентир, чтобы бригада не искала место',
     /** адрес вызова: «ул. Минина, 3А»; на улице — «у дома»; дом далеко — «около дома» */
-    address: (a: { street: string; house: string; outside: boolean; far: boolean }) =>
-      a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
+    address: (a: { street: string; house: string; outside: boolean; far: boolean; streetNode?: number }) =>
+      a.streetNode !== undefined ? `${a.street}, дом не узнан` : a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
     quote: (s: string) => `«${s}»`,
     tabLabel: (name: string) => `Вопросы: ${name}`,
     cost: (s: number) => `${s} с`,
@@ -245,6 +246,8 @@ export const T = {
   /** Просьбы бригады на месте не про медицину (срез, С4, вторая половина; решение владельца #34): одно касание */
   snag: {
     head: { door: 'не можем попасть в подъезд', address: 'адрес не тот', victim: 'на месте второй пострадавший' } as const,
+    streetHead: 'не можем найти место',
+    streetLead: 'Бригада на указанной улице. Можно уточнить ориентир у звонящего или дать бригаде время на поиск.',
     title: (crew: number, no: number, what: string) => `Бригада ${crew} · вызов № ${no}: ${what}`,
     says: {
       door: 'Домофон не отвечает, дверь закрыта. Перезвонить звонящему за кодом — минута вашего времени; ждать — пока кто-нибудь откроет.',
@@ -623,6 +626,7 @@ export const T = {
     crewBusy: 'Бригада занята',
     noRoute: 'Бригада туда не доедет',
     noAddress: 'Адрес не узнан. Бригаду некуда послать.',
+    approxAddress: 'Для передачи в поликлинику уточните дом.',
     notReport: 'Бригада уже не ждёт ответа',
     clinicClosed: 'Поликлиника принимает вызовы с 8 до 20',
     clinicBack: 'Поликлиника этот вызов уже вернула',

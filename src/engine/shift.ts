@@ -15,20 +15,21 @@ import { edgeTimes, type Road, roadOf } from './road/graph';
 import { arrival, passed } from './road/pos';
 import { FAR, search } from './road/route';
 import {
-  ADDRESS_CHANCE, ADDRESS_OPENING, ANSWER_OPENING, KIT, KIT_PLUS, RESTOCK, RESTOCK_FAST, ADDRESS_NEAR, ADDRESS_SEARCH, AGAIN, ANSWER, ASK_AFTER, ASK_WAIT, CALLBACK, CALLBACK_SOON, CLINIC_ARRIVE, CLINIC_HOURS, DECIDE, DOOR_CHANCE, DOOR_WAIT, HANDOVER, NORM_EMERGENCY,
+  ADDRESS_CHANCE, ADDRESS_LOCAL_SEARCH, ADDRESS_OPENING, ADDRESS_SEARCH_RADIUS_M, ADDRESS_STREET, ANSWER_OPENING, KIT, KIT_PLUS, RESTOCK, RESTOCK_FAST, ADDRESS_NEAR, ADDRESS_SEARCH, AGAIN, ANSWER, ASK_AFTER, ASK_WAIT, CALLBACK, CALLBACK_SOON, CLINIC_ARRIVE, CLINIC_HOURS, DECIDE, DOOR_CHANCE, DOOR_WAIT, HANDOVER, NORM_EMERGENCY,
   NORM_URGENT, REPEAT, REPORT_WAIT, SNAG_PHONE, VICTIM_CHANCE, VICTIM_EXTRA, VICTIM_SCENE,
 } from './rules';
 import { formByKnown, formByTruth, threatsHeard } from './form';
 import { ask as askCaller, type Answer, firstWords, type Heard, type Learned } from './talk';
-import { callAddress, type Address } from '../map/address';
-import type { MapData } from '../map/format';
+import { callAddress, middleOfStreet, type Address } from '../map/address';
+import { type MapData, UNIT_CM } from '../map/format';
+
+/** Правила адреса, с которыми записан журнал смены. */
+export type AddressRules = 'original' | 'lesson' | 'flow' | 'street';
 
 /** Что не меняется за смену: база, карта, дороги, город. Строится один раз (`shiftCtx`). */
 export interface ShiftCtx {
-  /** сохранение, созданное до урока об адресе */
-  legacyAddresses?: true;
-  /** Старая запись смены, в которой поток сразу сообщил адрес. */
-  legacyAddressFlow?: true;
+  /** Без указания — текущие правила. */
+  addressRules?: AddressRules;
   db: Db;
   med: ContentDb;
   setup: ShiftSetup;
@@ -129,6 +130,8 @@ export interface Snag {
   scene: number;
   /** адрес не тот: где больной на самом деле — узел дорог */
   node: number | null;
+  /** Бригада приехала на улицу по приблизительной точке. */
+  streetSearch?: true;
 }
 
 export interface Asked {
@@ -151,6 +154,8 @@ export interface Decision {
 
 export interface CallAddress extends Address {
   outside: boolean;
+  /** Узел для выезда, если известна только улица. */
+  streetNode?: number;
 }
 
 export interface CallRec {
@@ -172,6 +177,10 @@ export interface CallRec {
   addressPending?: true;
   /** Обычный звонок с новыми правилами разговора об адресе. */
   addressFlow?: true;
+  /** Звонящий на улице может назвать дом только при уточнении ориентира. */
+  streetOnly?: true;
+  /** Когда бригада рядом закончит самостоятельный поиск. */
+  nearAddressAt?: number;
   /** первые слова и повод */
   first: { reason: string; words: string; learned: Learned[] } | null;
   asked: Asked[];
@@ -298,7 +307,7 @@ export type Command =
   | { c: 'dial'; call: string };
 
 /** Почему команду не приняли; слова — src/i18n (T.refusal). */
-export type Refusal = 'over' | 'talking' | 'noRing' | 'notOpen' | 'unknown' | 'noForm' | 'crewBusy' | 'noRoute' | 'notReport' | 'notAsked' | 'notResus' | 'clinicClosed' | 'clinicBack' | 'ringing' | 'notWaiting' | 'noAddress';
+export type Refusal = 'over' | 'talking' | 'noRing' | 'notOpen' | 'unknown' | 'noForm' | 'crewBusy' | 'noRoute' | 'notReport' | 'notAsked' | 'notResus' | 'clinicClosed' | 'clinicBack' | 'ringing' | 'notWaiting' | 'noAddress' | 'approxAddress';
 
 const lengthOf = (ctx: ShiftCtx) => ctx.setup.length * 1000;
 
@@ -332,9 +341,17 @@ export function newShift(ctx: ShiftCtx, seed: number, lineup: Lineup = NO_LINEUP
 export const callOf = (s: Shift, id: string) => s.calls.find(c => c.id === id);
 export const crewOf = (s: Shift, id: string) => s.crews.find(c => c.id === id);
 
-function updateAddress(ctx: ShiftCtx, s: Shift, call: CallRec): void {
+export function knownCallNode(call: CallRec): number | null {
+  return call.addressPending ? null : call.addr?.streetNode ?? call.node;
+}
+
+function updateAddress(ctx: ShiftCtx, s: Shift, call: CallRec, streetOnly = false): void {
   const house = callAddress(ctx.city.map, call.node, `${s.seed}:${call.id}`);
-  call.addr = house ? { ...house, outside: call.truth.where === 'street' } : null;
+  const streetNode = house && streetOnly ? middleOfStreet(ctx.map, house.street) : undefined;
+  call.addr = house ? {
+    ...house, outside: call.truth.where === 'street',
+    ...(streetNode === undefined ? {} : { house: '', streetNode }),
+  } : null;
 }
 const repeatIn = (s: Shift, key: string) => {
   const r = rngOf(s, `repeat:${key}`);
@@ -366,12 +383,16 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
     inAt: null, plan: null, snagAt: null, snag: null, clinic: null,
   });
   const call = s.calls[s.calls.length - 1];
-  const addressFlow = !scripted && !ctx.legacyAddressFlow;
-  if (addressFlow || (scripted?.askAddress && !ctx.legacyAddresses)) {
+  const addressRules = ctx.addressRules ?? 'street';
+  const addressFlow = !scripted && (addressRules === 'flow' || addressRules === 'street');
+  if (addressFlow || (scripted?.askAddress && addressRules !== 'original')) {
     const house = callAddress(ctx.city.map, node, `${s.seed}:${id}`);
     if (house && !house.far) {
+      const roll = r.fork('addr').int(10_000);
+      const opening = ADDRESS_OPENING[truth.where];
       if (addressFlow) call.addressFlow = true;
-      if (!addressFlow || !r.fork('addr').chance(ADDRESS_OPENING[truth.where])) call.addressPending = true;
+      if (!addressFlow || roll >= opening) call.addressPending = true;
+      if (addressFlow && addressRules === 'street' && truth.where === 'street' && roll >= opening && roll < opening + ADDRESS_STREET) call.streetOnly = true;
     }
   }
   // просьба не про медицину — только у вызовов потока (учебный звонок учит своему) и не там, где попросят реанимационную
@@ -486,6 +507,10 @@ function crewEvent(ctx: ShiftCtx, s: Shift, crew: Crew): void {
       call.state = 'ask';
       setCrew(s, onScene(crew, FAR));
       s.notices.push({ t: s.t, kind: snag.kind, call: call.id, crew: crew.id });
+    } else if (call.addr?.streetNode !== undefined) {
+      call.nearAddressAt = s.t + rngOf(s, `local-address:${call.id}`).range(...ADDRESS_LOCAL_SEARCH);
+      call.state = 'scene';
+      setCrew(s, onScene(crew, FAR));
     } else reach(ctx, s, call, crew);
   } else if (crew.state === 'scene' && call && call.state === 'ask' && call.snag?.kind === 'victim' && call.snag.answer === null) {
     // бригада кончила со своим больным, а про второго ответа нет — справляется сама, дольше
@@ -554,10 +579,18 @@ function reach(ctx: ShiftCtx, s: Shift, call: CallRec, crew: Crew): void {
 function arrivalSnag(ctx: ShiftCtx, s: Shift, call: CallRec, crew: Crew): Snag | null {
   const r = rngOf(s, `snag:${call.id}`);
   const base = { at: s.t, by: crew.id, until: askUntil(s), busy: false, answer: null, answeredAt: null, next: null, done: null, free: false, bypassed: [], crew: null, scene: 0 };
+  const streetNode = call.addr?.streetNode;
+  if (streetNode !== undefined) {
+    const { x, y } = ctx.map.nodes;
+    const d2 = (x[streetNode] - x[call.node]) ** 2 + (y[streetNode] - y[call.node]) ** 2;
+    const radius = ADDRESS_SEARCH_RADIUS_M * 100 / UNIT_CM;
+    if (d2 <= radius ** 2) return null;
+    return { kind: 'address', ...base, wait: r.fork('wait').range(...ADDRESS_SEARCH), node: call.node, streetSearch: true };
+  }
   if (call.plan === 'door' && call.truth.where === 'home' && !call.asked.some(a => a.q === ACCESS)) {
     return { kind: 'door', ...base, wait: r.fork('wait').range(DOOR_WAIT[0], DOOR_WAIT[1]), node: null };
   }
-  if (call.plan === 'address') {
+  if (call.plan === 'address' && !call.streetOnly) {
     const dist = search(ctx.road, timesAt(ctx, s.t), call.node).dist;
     const near: number[] = [];
     for (let i = 0; i < dist.length; i++) if (dist[i] >= ADDRESS_NEAR[0] && dist[i] <= ADDRESS_NEAR[1]) near.push(i);
@@ -565,6 +598,15 @@ function arrivalSnag(ctx: ShiftCtx, s: Shift, call: CallRec, crew: Crew): Snag |
     return { kind: 'address', ...base, wait: r.fork('wait').range(ADDRESS_SEARCH[0], ADDRESS_SEARCH[1]), node: near[r.fork('node').int(near.length)] };
   }
   return null;
+}
+
+function finishAddressSearch(ctx: ShiftCtx, s: Shift, call: CallRec, crew: Crew): void {
+  updateAddress(ctx, s, call);
+  const sent = send(ctx.road, timesAt(ctx, s.t), crew, call.id, call.node, s.t);
+  if (sent) {
+    setCrew(s, sent);
+    call.state = 'sent';
+  } else reach(ctx, s, call, crew);
 }
 
 /** Срок ответа на просьбу не про медицину: диспетчер на звонке — срок не идёт, пока разговор не закроют (окно просьбы
@@ -646,6 +688,7 @@ function nextAt(ctx: ShiftCtx, s: Shift): number {
   for (const c of s.calls) if (c.state === 'wait' && c.repeatAt !== null) t = Math.min(t, c.repeatAt);
   for (const c of s.calls) if (c.callbackAt !== null) t = Math.min(t, c.callbackAt);
   for (const c of s.calls) if (c.askAt !== null) t = Math.min(t, c.askAt);
+  for (const c of s.calls) if (c.nearAddressAt !== undefined) t = Math.min(t, c.nearAddressAt);
   for (const c of s.calls) if (c.state === 'ask' && c.second?.answer === null) t = Math.min(t, c.second.until);
   for (const c of s.calls) if (c.snagAt !== null) t = Math.min(t, c.snagAt);
   for (const c of s.calls) if (c.snag?.answer === null) t = Math.min(t, c.snag.until, c.snag.kind === 'victim' ? FAR : c.snag.at + c.snag.wait);
@@ -707,6 +750,12 @@ function fireAll(ctx: ShiftCtx, s: Shift): void {
     const self = c.snag.kind !== 'victim' && c.snag.at + c.snag.wait === t;
     if (c.snag.until === t || self) alone(ctx, s, c, 'auto');
   }
+  // нашли больного рядом с приблизительной точкой, без звонка диспетчеру
+  for (const c of s.calls) {
+    if (c.nearAddressAt !== t || !c.crew) continue;
+    delete c.nearAddressAt;
+    finishAddressSearch(ctx, s, c, crewOf(s, c.crew)!);
+  }
   // вошли в подъезд — к больному; адрес уточнили или нашли — едут по верному
   for (const c of s.calls) {
     const g = c.snag;
@@ -716,12 +765,7 @@ function fireAll(ctx: ShiftCtx, s: Shift): void {
     if (g.kind === 'door') reach(ctx, s, c, crew);
     else if (g.kind === 'address') {
       c.node = g.node!;
-      updateAddress(ctx, s, c);
-      const sent = send(ctx.road, timesAt(ctx, t), crew, c.id, c.node, t);
-      if (sent) {
-        setCrew(s, sent);
-        c.state = 'sent';
-      } else reach(ctx, s, c, crew);
+      finishAddressSearch(ctx, s, c, crew);
     }
   }
   // не ответили — везут сами
@@ -833,8 +877,10 @@ export interface CrewOption {
 /** Кого можно послать и за сколько доедет — по возрастанию времени (§5, «Выбор бригады»). */
 export function crewOptions(ctx: ShiftCtx, s: Shift, callId: string): CrewOption[] {
   const call = callOf(s, callId);
-  if (!call || call.addressPending) return [];
-  const back = search(ctx.road, timesAt(ctx, s.t), call.node, true);
+  if (!call) return [];
+  const node = knownCallNode(call);
+  if (node === null) return [];
+  const back = search(ctx.road, timesAt(ctx, s.t), node, true);
   return s.crews
     .filter(c => canTake(s, call, c))
     .map(c => ({ crew: c.id, eta: back.dist[nodeNow(c, s.t)], redirect: !free(c) }))
@@ -919,8 +965,8 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       if (n > 0 && q.about !== 'location' && !open.truth.knows[cmd.q]) open.truth.knows[cmd.q] = rngOf(s, `again:${open.id}:${cmd.q}:${n}`).chance(q.tell[open.truth.caller] ?? 0);
       const at = s.t;
       runTo(ctx, s, s.t + (n > 0 ? AGAIN : q.cost * 1000));
-      if (q.about === 'location' && open.addressPending) {
-        updateAddress(ctx, s, open);
+      if (q.about === 'location' && (open.addressPending || (cmd.q === 'q.landmark' && open.addr?.streetNode !== undefined))) {
+        updateAddress(ctx, s, open, Boolean(open.streetOnly) && cmd.q === 'q.address');
         delete open.addressPending;
       }
       const a = askCaller(ctx.db, ctx.med, open.truth, cmd.q, new Map(Object.entries(open.heard)), n, open.addr);
@@ -958,9 +1004,10 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       if (call.form !== 'emergency' && call.form !== 'urgent') return 'noForm';
       if (!(call.state === 'talk' || call.state === 'wait')) return 'unknown';
       if (open && open !== call) return 'talking';
-      if (call.addressPending) return 'noAddress';
+      const node = knownCallNode(call);
+      if (node === null) return 'noAddress';
       if (!canTake(s, call, crew)) return 'crewBusy';
-      const sent = send(ctx.road, timesAt(ctx, s.t), crew, call.id, call.node, s.t);
+      const sent = send(ctx.road, timesAt(ctx, s.t), crew, call.id, node, s.t);
       if (!sent) return 'noRoute';
       // сняли с неотложного: тот вызов снова ждёт бригаду
       if (!free(crew) && crew.call) {
@@ -1059,6 +1106,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       if (!call || open !== call) return 'notOpen';
       if (call.form !== 'urgent') return 'noForm';
       if (call.addressPending) return 'noAddress';
+      if (call.addr?.streetNode !== undefined) return 'approxAddress';
       if (!clinicOpen(ctx, s)) return 'clinicClosed';
       // поликлиника уже была и вернула вызов — второй раз не передают
       if (call.clinic) return 'clinicBack';

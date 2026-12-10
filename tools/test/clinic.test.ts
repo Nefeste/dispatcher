@@ -57,7 +57,7 @@ describe('поликлиника', () => {
     const n = newShift(night, 4);
     advance(night, n, nextEvent(night, n));
     apply(night, n, { c: 'answer' });
-    if (n.calls.find(c => c.id === n.open)?.addressPending) apply(night, n, { c: 'ask', q: 'q.address' });
+    if (n.calls.find(c => c.id === n.open)?.addressPending) apply(night, n, { c: 'ask', q: 'q.landmark' });
     apply(night, n, { c: 'form', form: 'urgent' });
     expect(callView(night, n, n.open!)!.pass).toBe(false);
     expect(apply(night, n, { c: 'pass', call: n.open! })).toBe('clinicClosed');

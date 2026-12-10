@@ -51,6 +51,7 @@ export interface ReportView {
  *  тот, второй пострадавший. Кого можно послать и сколько ещё ждёт ответа. */
 export interface AskView {
   kind: 'resus' | SnagKind;
+  streetSearch?: true;
   call: string;
   no: number;
   crew: number;
@@ -108,7 +109,7 @@ export function pultView(ctx: ShiftCtx, s: Shift): PultView {
   const kind = a ? asking(a)! : null;
   const ask: AskView | null = a && kind
     ? {
-        kind, call: a.id, no: callNo(a.id), crew: crewNo(kind === 'resus' ? a.second!.by : a.snag!.by),
+        kind, ...(a.snag?.streetSearch ? { streetSearch: a.snag.streetSearch } : {}), call: a.id, no: callNo(a.id), crew: crewNo(kind === 'resus' ? a.second!.by : a.snag!.by),
         crews: kind === 'resus' || kind === 'victim'
           ? crewOptions(ctx, s, a.id)
               .filter(o => !o.redirect && (kind === 'victim' || s.crews.find(c => c.id === o.crew)?.kind === 'crew.resus'))

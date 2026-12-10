@@ -9,7 +9,7 @@ describe('золотая смена', () => {
   const runs = JSON.parse(readFileSync(GOLDEN, 'utf8')) as Golden[];
   for (const g of runs) {
     test(`${g.bot}, зерно ${g.seed}: состояние и разбор — те же`, () => {
-      const rules = g.addressFlow ? ctx : { ...ctx, legacyAddressFlow: true } as const;
+      const rules = { ...ctx, addressRules: g.addressRules ?? (g.addressFlow ? 'flow' : 'lesson') } as const;
       const s = replay(rules, g.seed, g.log);
       advance(rules, s, g.t - s.t);
       expect(s.over).toBe(true);
