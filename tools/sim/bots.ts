@@ -46,6 +46,7 @@ export function botMove(ctx: ShiftCtx, s: Shift, bot: Bot): Command | null {
   const reserve = s.t < ctx.setup.length * 1000 ? bot.reserve : 0;
   if (s.open) {
     const call = callOf(s, s.open)!;
+    if (call.addressPending) return { c: 'ask', q: 'q.address' };
     const list = bot.questions === 'all' ? Object.keys(ctx.db.phone.questions).sort() : bot.questions;
     if (call.form === null) {
       const next = list.find(q => !call.asked.some(a => a.q === q));

@@ -17,5 +17,5 @@ crews:
 # учебные звонки — те же, что в прототипе (content/shifts/proto.yaml): что, кто, откуда, когда от начала смены
 script:
   - { at: 20, condition: cond.hypoglycemia, caller: caller.relative, where: home, params: { severity: severe }, first: clear }
-  - { at: 240, condition: cond.influenza, caller: caller.self, where: home, first: clear }
+  - { at: 240, condition: cond.influenza, caller: caller.self, where: home, first: clear, askAddress: true }
   - { at: 480, condition: cond.seizure, caller: caller.bystander, where: street, first: vague }

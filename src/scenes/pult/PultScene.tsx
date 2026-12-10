@@ -46,6 +46,7 @@ export interface WaitingTile {
   minutes: number;
   /** сколько раз перезванивали */
   repeats: number;
+  addressPending?: boolean;
 }
 
 export interface PultProps {
@@ -189,7 +190,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
           {waiting.slice(0, 2).map((c, i) => {
             const [letter, form] = T.pult.forms[c.kind];
             const n = T.pult.callNo(c.id);
-            const waited = fit(T.pult.waited(c.minutes) + T.pult.repeats(c.repeats), (W - 36) / 2 - 40 * s, x => width(small, x));
+            const waited = fit(c.addressPending ? T.call.addressUnknown : T.pult.waited(c.minutes) + T.pult.repeats(c.repeats), (W - 36) / 2 - 40 * s, x => width(small, x));
             const kind = c.kind;
             const tw = (W - 12 * 3) / 2;
             const x = 12 + i * (tw + 12);
@@ -257,7 +258,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
             onPress={() => { tick(); onWaiting?.(c.id); }}
             {...hold(c.id)}
             accessibilityRole="button"
-            accessibilityLabel={T.pult.tileLabel(Number(c.id.split('.')[1]), T.pult.forms[c.kind][1], c.minutes)}
+            accessibilityLabel={T.pult.tileLabel(Number(c.id.split('.')[1]), T.pult.forms[c.kind][1], c.minutes) + (c.addressPending ? `. ${T.call.addressUnknown}` : '')}
             testID={`pult-waiting-${i}`}
           />
         );

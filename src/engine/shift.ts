@@ -25,6 +25,8 @@ import type { MapData } from '../map/format';
 
 /** Что не меняется за смену: база, карта, дороги, город. Строится один раз (`shiftCtx`). */
 export interface ShiftCtx {
+  /** сохранение, созданное до урока об адресе */
+  legacyAddresses?: true;
   db: Db;
   med: ContentDb;
   setup: ShiftSetup;
@@ -164,6 +166,8 @@ export interface CallRec {
   dialedAt?: number;
   /** адрес, известный диспетчеру; отсутствует до ответа на звонок */
   addr?: CallAddress | null;
+  /** для учебного звонка: пока адрес не назвали, бригаду послать некуда */
+  addressPending?: true;
   /** первые слова и повод */
   first: { reason: string; words: string; learned: Learned[] } | null;
   asked: Asked[];
@@ -290,7 +294,7 @@ export type Command =
   | { c: 'dial'; call: string };
 
 /** Почему команду не приняли; слова — src/i18n (T.refusal). */
-export type Refusal = 'over' | 'talking' | 'noRing' | 'notOpen' | 'unknown' | 'noForm' | 'crewBusy' | 'noRoute' | 'notReport' | 'notAsked' | 'notResus' | 'clinicClosed' | 'clinicBack' | 'ringing' | 'notWaiting';
+export type Refusal = 'over' | 'talking' | 'noRing' | 'notOpen' | 'unknown' | 'noForm' | 'crewBusy' | 'noRoute' | 'notReport' | 'notAsked' | 'notResus' | 'clinicClosed' | 'clinicBack' | 'ringing' | 'notWaiting' | 'noAddress';
 
 const lengthOf = (ctx: ShiftCtx) => ctx.setup.length * 1000;
 
@@ -358,6 +362,10 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
     inAt: null, plan: null, snagAt: null, snag: null, clinic: null,
   });
   const call = s.calls[s.calls.length - 1];
+  if (scripted?.askAddress && !ctx.legacyAddresses) {
+    const house = callAddress(ctx.city.map, node, `${s.seed}:${id}`);
+    if (house && !house.far) call.addressPending = true;
+  }
   // просьба не про медицину — только у вызовов потока (учебный звонок учит своему) и не там, где попросят реанимационную
   if (!scripted && !needsResus(ctx, call)) call.plan = planOf(r.fork('snag').int(10_000));
   s.rings.push({ id: `ring.${s.n}`, call: id, at: s.t, repeat: false, again: false, refused: false, clinic: false, againAt: s.t + repeatIn(s, `line:${s.n}`) });
@@ -817,7 +825,7 @@ export interface CrewOption {
 /** Кого можно послать и за сколько доедет — по возрастанию времени (§5, «Выбор бригады»). */
 export function crewOptions(ctx: ShiftCtx, s: Shift, callId: string): CrewOption[] {
   const call = callOf(s, callId);
-  if (!call) return [];
+  if (!call || call.addressPending) return [];
   const back = search(ctx.road, timesAt(ctx, s.t), call.node, true);
   return s.crews
     .filter(c => canTake(s, call, c))
@@ -863,7 +871,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
         call.answeredAt = s.t;
         const fw = firstWords(ctx.db, call.truth);
         call.first = { reason: fw.reason, words: fw.words, learned: fw.learned };
-        updateAddress(ctx, s, call);
+        if (!call.addressPending) updateAddress(ctx, s, call);
         for (const l of fw.learned) call.heard[l.f] = l.heard;
       } else {
         // повторный звонок по вызову, который ждёт бригаду: тот же разговор, решение можно поменять
@@ -897,6 +905,10 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       if (n > 0 && q.about !== 'location' && !open.truth.knows[cmd.q]) open.truth.knows[cmd.q] = rngOf(s, `again:${open.id}:${cmd.q}:${n}`).chance(q.tell[open.truth.caller] ?? 0);
       const at = s.t;
       runTo(ctx, s, s.t + (n > 0 ? AGAIN : q.cost * 1000));
+      if (q.about === 'location' && open.addressPending) {
+        updateAddress(ctx, s, open);
+        delete open.addressPending;
+      }
       const a = askCaller(ctx.db, ctx.med, open.truth, cmd.q, new Map(Object.entries(open.heard)), n, open.addr);
       open.asked.push({ q: cmd.q, at, words: a.words, n, learned: a.learned });
       merge(open, a);
@@ -932,6 +944,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       if (call.form !== 'emergency' && call.form !== 'urgent') return 'noForm';
       if (!(call.state === 'talk' || call.state === 'wait')) return 'unknown';
       if (open && open !== call) return 'talking';
+      if (call.addressPending) return 'noAddress';
       if (!canTake(s, call, crew)) return 'crewBusy';
       const sent = send(ctx.road, timesAt(ctx, s.t), crew, call.id, call.node, s.t);
       if (!sent) return 'noRoute';
@@ -1031,6 +1044,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       const call = callOf(s, cmd.call);
       if (!call || open !== call) return 'notOpen';
       if (call.form !== 'urgent') return 'noForm';
+      if (call.addressPending) return 'noAddress';
       if (!clinicOpen(ctx, s)) return 'clinicClosed';
       // поликлиника уже была и вернула вызов — второй раз не передают
       if (call.clinic) return 'clinicBack';

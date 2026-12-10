@@ -14,6 +14,7 @@ export interface WaitingView {
   /** ждёт бригаду, игровых минут — от звонка */
   minutes: number;
   repeats: number;
+  addressPending?: true;
 }
 
 export interface RadioView {
@@ -79,7 +80,7 @@ const RADIO: readonly NoticeKind[] = ['scene', 'ask', 'door', 'address', 'victim
 export function pultView(ctx: ShiftCtx, s: Shift): PultView {
   const waiting = s.calls
     .filter(c => c.state === 'wait' && (c.form === 'emergency' || c.form === 'urgent'))
-    .map(c => ({ id: c.id, no: callNo(c.id), form: c.form as FormKind, minutes: Math.floor((s.t - c.ringAt) / 60_000), repeats: c.repeats }))
+    .map(c => ({ id: c.id, no: callNo(c.id), form: c.form as FormKind, minutes: Math.floor((s.t - c.ringAt) / 60_000), repeats: c.repeats, ...(c.addressPending ? { addressPending: c.addressPending } : {}) }))
     .sort((a, b) => (a.form === b.form ? b.minutes - a.minutes : a.form === 'emergency' ? -1 : 1));
   let radio: RadioView | null = null;
   for (let i = s.notices.length - 1; i >= 0; i--) {

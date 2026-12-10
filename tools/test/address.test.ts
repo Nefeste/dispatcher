@@ -127,6 +127,41 @@ describe('адрес вызова', () => {
     expect(callView(ctx, s, id)!.rows.filter(row => row.label === DB.phone.questions['q.address'].label)).toHaveLength(1);
   });
 
+  test('во втором учебном звонке адрес узнают вопросом, в старом сохранении он по-прежнему сообщается сразу', () => {
+    const ctx = shiftCtx(DB, MED, weekShifts()[0].id, map);
+    const s = newShift(ctx, 5);
+    const log: Parameters<typeof replay>[2][number][] = [];
+    const run = (cmd: Parameters<typeof apply>[2]) => {
+      log.push({ t: s.t, cmd });
+      expect(apply(ctx, s, cmd)).toBeNull();
+    };
+    const nextRing = () => {
+      advance(ctx, s, nextEvent(ctx, s));
+      run({ c: 'answer' });
+      return s.open!;
+    };
+    expect(callView(ctx, s, nextRing())?.address).not.toBeNull();
+    run({ c: 'form', form: 'none' });
+    const call = nextRing();
+    expect(callView(ctx, s, call)).toMatchObject({ address: null, addressPending: true });
+    const legacy = { ...ctx, legacyAddresses: true } as const;
+    expect(callView(legacy, replay(legacy, s.seed, log), call)?.address).not.toBeNull();
+    run({ c: 'form', form: 'urgent' });
+    expect(callView(ctx, s, call)?.options).toEqual([]);
+    expect(apply(ctx, s, { c: 'send', call, crew: s.crews[0].id })).toBe('noAddress');
+    expect(apply(ctx, s, { c: 'pass', call })).toBe('noAddress');
+    run({ c: 'hold', call });
+    run({ c: 'dial', call });
+    run({ c: 'ask', q: 'q.address' });
+    const known = callView(ctx, s, call)!;
+    expect(known.addressPending).toBe(false);
+    if (!known.address) throw new Error('Адрес не появился после вопроса');
+    expect(known.said).toContain(known.address.street);
+    expect(callView(ctx, replay(ctx, s.seed, log), call)?.address).toEqual(known.address);
+    expect(known.options.length).toBeGreaterThan(0);
+    run({ c: 'send', call, crew: known.options[0].crew });
+  });
+
   test('карточка вызова, бригада и окно ждущего — один адрес; на улице — «у дома»', () => {
     const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
     const s = newShift(ctx, 5);

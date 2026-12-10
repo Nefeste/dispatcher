@@ -238,6 +238,7 @@ try {
   const visible = async (id: string) => (await page.getByTestId(id).count()) > 0 && page.getByTestId(id).first().isVisible();
   // экран живой: часы идут, строки пересобираются — касание, которое не успело, просто повторится на следующем шаге
   const tap = (id: string) => page.getByTestId(id).first().click({ timeout: 1500 }).then(() => true, () => false);
+  let addressChecked = false;
   let calls = 1, reports = 0, held = 0, picked = 0, shotReport = false, shotWaiting = false, dialed = 0, lastTile = 0, snags = 0, onsite = 0;
   for (let i = 0; i < 3000; i++) {
     if (await visible('end')) break;
@@ -275,6 +276,20 @@ try {
     } else if (await visible('call')) {
       await tap('call-q-q.conscious');
       await tap('call-q-q.breathing');
+      if (calls === 1 && !addressChecked) {
+        await see(page, 'hint', 'Спросите адрес');
+        await page.getByTestId('call-form-urgent').click();
+        await see(page, 'call-crews', 'Адрес не узнан');
+        if (await visible('call-crew-0')) throw new Error('Можно послать бригаду без адреса');
+        await page.getByTestId('call-more').click();
+        await page.getByTestId('call-tab-place').click();
+        await see(page, 'call-q-q.address');
+        await page.getByTestId('call-q-q.address').click();
+        const reply = await page.getByTestId('call-said').getAttribute('aria-label');
+        if (!reply?.includes('дом')) throw new Error(`После вопроса не появился адрес: ${reply}`);
+        addressChecked = true;
+        checks++;
+      }
       if (await tap(calls % 2 ? 'call-form-urgent' : 'call-form-emergency')) calls++;
     } else if (await visible('insert')) {
       await page.waitForTimeout(200);
@@ -312,6 +327,7 @@ try {
       else await page.waitForTimeout(150);
     } else await page.waitForTimeout(100);
   }
+  if (!addressChecked) throw new Error('Учебный звонок об адресе не проверен');
   await see(page, 'end-emergency', 'Экстренные с доездом до 20 минут');
   console.log(`смена: ${calls} звонков, ${reports} докладов с больницей, ${held} ждали, ${picked} посланы с пульта, ${dialed} перезвон, ${snags} просьб на месте, ${onsite} вставок на месте`);
   // зерно 2 — подъезд закрыт на первом звонке потока: просьба и вставка на месте должны быть

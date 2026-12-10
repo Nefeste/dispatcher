@@ -75,8 +75,8 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
   const who = `${whoWord}${view.repeat && !view.clinic ? ` · ${T.call.repeat}` : ''}`;
   const timer = T.call.timer(view.seconds);
   // карточка: повод — всегда, дальше — последние ответы, сколько помещается
-  // адрес — сразу под поводом, всегда (игра владельца 22.11.2026: «улица и дом нигде не показываются»)
-  const addr: CardRow[] = view.address ? [{ label: T.call.addressLabel, value: T.call.address(view.address) }] : [];
+  const address = view.address ? T.call.address(view.address) : view.addressPending ? T.call.addressUnknown : null;
+  const addr: CardRow[] = address ? [{ label: T.call.addressLabel, value: address }] : [];
   const rest = L.rows - 1 - addr.length;
   const rows = [view.rows[0], ...addr, ...(view.rows.length - 1 <= rest ? view.rows.slice(1) : view.rows.slice(view.rows.length - rest))];
   const decided = view.form === 'emergency' || view.form === 'urgent';
@@ -249,7 +249,7 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
           <ProgramPanel
             testID="call-crews"
             title={T.crews.head(view.no)}
-            empty={T.crews.none}
+            empty={view.addressPending ? T.refusal.noAddress : T.crews.none}
             rows={[
               // врач поликлиники на дом — первой строкой и с объяснением: что это и чем кончится (игра владельца 22.11.2026)
               ...(view.pass ? [{

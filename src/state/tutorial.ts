@@ -8,7 +8,7 @@ import { callNo } from './callView';
 export type Hint =
   | 'ring' | 'clock' | 'report'
   | 'askBreathing' | 'formEmergency' | 'sendNearest'
-  | 'askSafe' | 'formUrgent' | 'sendUrgent'
+  | 'askSafe' | 'askAddress' | 'formUrgent' | 'sendUrgent'
   | 'askConscious' | 'formKnown';
 
 /** Какой это учебный звонок смены: 0, 1, 2…; не учебный — null. */
@@ -25,6 +25,7 @@ export function callHint(ctx: ShiftCtx, s: Shift, id: string): Hint | null {
   const asked = (q: string) => call.asked.some(a => a.q === q);
   const decided = call.form !== null;
   if (k === 0) return !asked('q.breathing') ? 'askBreathing' : !decided ? 'formEmergency' : 'sendNearest';
+  if (call.addressPending) return 'askAddress';
   if (k === 1) return !asked('q.breathing') && !asked('q.conscious') ? 'askSafe' : !decided ? 'formUrgent' : 'sendUrgent';
   if (k === 2) return !asked('q.conscious') && !asked('q.answers') ? 'askConscious' : !decided ? 'formKnown' : 'sendNearest';
   return null;
