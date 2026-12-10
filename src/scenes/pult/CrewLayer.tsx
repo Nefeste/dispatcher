@@ -57,7 +57,7 @@ export function CrewLayer({ ctx, shift, pos, zoom }: { ctx: ShiftCtx; shift: Shi
   const { map, city } = ctx;
   const off = slots(shift.crews);
   // вызов на карте — пока его ждут, бригада едет к нему или работает на нём
-  const active = shift.calls.filter(c => c.state !== 'ring' && c.state !== 'done' && c.state !== 'transport' && c.state !== 'hospital');
+  const active = shift.calls.filter(c => !c.addressPending && c.state !== 'ring' && c.state !== 'done' && c.state !== 'transport' && c.state !== 'hospital');
   const at = (node: number) => [map.nodes.x[node], map.nodes.y[node]] as const;
   return (
     <>
