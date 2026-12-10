@@ -86,7 +86,10 @@ export function newCall(db: Db, med: ContentDb, seed: number, opts: CallOptions)
   const knows: Record<string, boolean> = {};
   const k = root.fork('knows');
   for (const f of Object.keys(db.phone.findings).sort()) knows[f] = k.fork(f).chance(db.phone.findings[f].tell[kind.id] ?? 0);
-  for (const q of Object.keys(db.phone.questions).sort()) knows[q] = k.fork(q).chance(db.phone.questions[q].tell[kind.id] ?? 0);
+  for (const q of Object.keys(db.phone.questions).sort()) {
+    const question = db.phone.questions[q];
+    if (question.about !== 'location') knows[q] = k.fork(q).chance(question.tell[kind.id] ?? 0);
+  }
   // учебный звонок «сразу о главном»: звонящий видит то, что делает основная болезнь (если вообще может видеть)
   if (opts.first === 'clear') {
     for (const x of patient.truth.findings) {

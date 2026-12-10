@@ -1,0 +1,19 @@
+# Уточнение адреса (спецификация 2026-11-variety, часть А, minzdrav-2018 и 942).
+review: draft
+group: place
+rank: 1
+text: Адрес? Улица, дом?
+label: Адрес вызова
+cost: 15
+about: location
+tell: { self: sure, relative: sure, neighbour: sure, bystander: sure }
+answer:
+  self: ["Я здесь: {street}. Номера дома отсюда не вижу."]
+  other: ["Мы здесь: {street}. Номера дома отсюда не видно."]
+place:
+  home:
+    self: ["{street}, дом {house}."]
+    other: ["{street}, дом {house}."]
+  street:
+    self: ["Я на улице: {street}, у дома {house}."]
+    other: ["Мы на улице: {street}, у дома {house}."]

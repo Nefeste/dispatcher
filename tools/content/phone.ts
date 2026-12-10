@@ -22,7 +22,7 @@ const ROOT = join(import.meta.dir, '../..');
 export const BANDS: Record<string, number> = { sure: 10000, always: 9500, usually: 7500, often: 5000, sometimes: 2500, rarely: 800, very_rarely: 200, never: 0 };
 const CALLERS = ['self', 'relative', 'neighbour', 'bystander'] as const;
 /** Слова шаблонов, кроме `{м|ж}` и `{^м|ж}` (src/engine/talk.ts). */
-const TOKENS = new Set(['who', 'Who', 'age', 'years', 'entrance', 'floor', 'code']);
+const TOKENS = new Set(['who', 'Who', 'age', 'years', 'entrance', 'floor', 'code', 'street', 'house']);
 
 type Raw = Record<string, unknown>;
 const read = (p: string): Raw => parse(readFileSync(p, 'utf8')) as Raw;
@@ -184,6 +184,11 @@ export function buildPhone(dir: string, med: ContentDb, cities: City[], err: (s:
     if (q.about === 'age' && !(q.answer && q.years?.length === 3 && q.bands?.length)) err(`${id}: age needs answer, years and bands`);
     if (q.about === 'onset' && !q.bands?.length) err(`${id}: onset needs bands`);
     if (q.about === 'place' && !(q.place?.home && q.place?.street)) err(`${id}: place needs home and street`);
+    if (q.about === 'location') {
+      for (const [key, words] of Object.entries({ answer: q.answer, home: q.place?.home, street: q.place?.street })) {
+        if (!words?.self.length || !words.other.length) err(`${id}: location needs self and other lines for ${key}`);
+      }
+    }
     if (q.bands) {
       let prev = -Infinity;
       for (const b of q.bands) {

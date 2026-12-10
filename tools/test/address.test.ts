@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
+import { AGAIN } from '../../src/engine/rules';
 import { advance, apply, nextEvent, newShift, replay, shiftCtx } from '../../src/engine/shift';
 import { addressesAt, callAddress } from '../../src/map/address';
 import { loadMap } from '../../src/map/load';
@@ -102,6 +103,28 @@ describe('адрес вызова', () => {
 
     const restored = replay(ctx, s.seed, [{ t, cmd: { c: 'answer' } }]);
     expect(callView(ctx, restored, call.id)?.address).toEqual(callView(ctx, s, call.id)?.address);
+  });
+
+  test('вопросы о месте идут в карточку, а переспрос дешевле', () => {
+    const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
+    const s = newShift(ctx, 5);
+    advance(ctx, s, nextEvent(ctx, s));
+    expect(apply(ctx, s, { c: 'answer' })).toBeNull();
+    const id = s.open!;
+    const address = callView(ctx, s, id)!.address!;
+    const place = () => callView(ctx, s, id)!.groups.find(g => g.id === 'place')!.questions;
+    expect(place().map(q => q.id)).toEqual(['q.address', 'q.landmark', 'q.access']);
+    for (const q of ['q.address', 'q.landmark']) {
+      const t = s.t;
+      expect(apply(ctx, s, { c: 'ask', q })).toBeNull();
+      expect(s.t - t).toBe(DB.phone.questions[q].cost * 1000);
+      expect(callView(ctx, s, id)!.said).toContain(address.street);
+      expect(place().find(x => x.id === q)?.cost).toBe(AGAIN / 1000);
+    }
+    const t = s.t;
+    expect(apply(ctx, s, { c: 'ask', q: 'q.address' })).toBeNull();
+    expect(s.t - t).toBe(AGAIN);
+    expect(callView(ctx, s, id)!.rows.filter(row => row.label === DB.phone.questions['q.address'].label)).toHaveLength(1);
   });
 
   test('карточка вызова, бригада и окно ждущего — один адрес; на улице — «у дома»', () => {

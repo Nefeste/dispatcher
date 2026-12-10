@@ -894,10 +894,10 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       if (!q) return 'unknown';
       const n = open.asked.filter(a => a.q === cmd.q).length;
       // переспросить дешевле; не знал — иногда вспомнит, переспросит у больного (§3, «Уточнить»)
-      if (n > 0 && !open.truth.knows[cmd.q]) open.truth.knows[cmd.q] = rngOf(s, `again:${open.id}:${cmd.q}:${n}`).chance(q.tell[open.truth.caller] ?? 0);
+      if (n > 0 && q.about !== 'location' && !open.truth.knows[cmd.q]) open.truth.knows[cmd.q] = rngOf(s, `again:${open.id}:${cmd.q}:${n}`).chance(q.tell[open.truth.caller] ?? 0);
       const at = s.t;
       runTo(ctx, s, s.t + (n > 0 ? AGAIN : q.cost * 1000));
-      const a = askCaller(ctx.db, ctx.med, open.truth, cmd.q, new Map(Object.entries(open.heard)), n);
+      const a = askCaller(ctx.db, ctx.med, open.truth, cmd.q, new Map(Object.entries(open.heard)), n, open.addr);
       open.asked.push({ q: cmd.q, at, words: a.words, n, learned: a.learned });
       merge(open, a);
       return null;

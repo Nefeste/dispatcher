@@ -1,0 +1,19 @@
+# Ориентир по данным карты (спецификация 2026-11-variety, часть А, minzdrav-2018 и mos-103).
+review: draft
+group: place
+rank: 2
+text: Что рядом? Как подъехать?
+label: Ориентир
+cost: 15
+about: location
+tell: { self: sure, relative: sure, neighbour: sure, bystander: sure }
+answer:
+  self: ["Вижу только улицу: {street}."]
+  other: ["Могу назвать только улицу: {street}."]
+place:
+  home:
+    self: ["На доме вижу номер {house}. Это {street}."]
+    other: ["На доме номер {house}, улица указана так: {street}."]
+  street:
+    self: ["Рядом дом с номером {house}. Это {street}."]
+    other: ["Мы возле дома с номером {house}. Это {street}."]
