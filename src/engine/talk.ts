@@ -4,6 +4,7 @@
 // по зерну звонка, поэтому один звонок говорит одинаково. Цену вопроса в игровых секундах считает смена (П5).
 import type { ContentDb } from '../content/med';
 import type { Db, Lines, Question } from '../content/types';
+import type { Address } from '../map/address';
 import type { CallTruth } from './callers';
 import { has } from './callers';
 import { fnv1a } from './core/hash';
@@ -108,7 +109,7 @@ function bySalience(med: ContentDb, call: CallTruth, fs: string[]): string[] {
  * Ответ на вопрос. `heard` — что уже сказано в этом разговоре: повтор «что ещё?» называет только новое. `n` — какой по
  * счёту раз задан вопрос: слова другие, но знает звонящий то же самое.
  */
-export function ask(db: Db, med: ContentDb, call: CallTruth, qid: string, heard: ReadonlyMap<string, Heard> = new Map(), n = 0): Answer {
+export function ask(db: Db, med: ContentDb, call: CallTruth, qid: string, heard: ReadonlyMap<string, Heard> = new Map(), n = 0, address?: Address | null): Answer {
   const q: Question | undefined = db.phone.questions[qid];
   if (!q) throw new Error(`ask: unknown question ${qid}`);
   const key = `${qid}:${n}`;
@@ -125,6 +126,11 @@ export function ask(db: Db, med: ContentDb, call: CallTruth, qid: string, heard:
     const i = q.bands!.findIndex(b => call.onset <= b.to);
     const lo = i > 0 ? q.bands![i - 1].to + 1 : 0;
     return { words: say(db, call, q.bands![i].words, key), learned: [], onset: [lo, q.bands![i].to] };
+  }
+  if (q.about === 'location') {
+    if (!address) return { words: unsure(db, call, key), learned: [] };
+    const words = address.far ? q.answer! : q.place![call.where];
+    return { words: say(db, call, words, key, { street: address.street, house: address.house }), learned: [] };
   }
   if (q.about === 'place') return { words: say(db, call, q.place![call.where], key, call.door), learned: [] };
   if (q.about === 'more') {
