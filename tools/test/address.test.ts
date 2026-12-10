@@ -97,7 +97,7 @@ describe('адрес вызова', () => {
     const t = s.t;
     expect(apply(ctx, s, { c: 'answer' })).toBeNull();
     const address = callAddress(ctx.city.map, call.node, `${s.seed}:${call.id}`);
-    expect(address).not.toBeNull();
+    if (!address) throw new Error('Нет адреса у узла испытательного района');
     expect(addressOf(ctx, s, call)).toEqual({ ...address, outside: call.truth.where === 'street' });
 
     const restored = replay(ctx, s.seed, [{ t, cmd: { c: 'answer' } }]);
