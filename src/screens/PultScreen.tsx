@@ -171,7 +171,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
         testID="crews"
         title={T.crews.head(picked.no)}
         lead={pickedAddress ? T.call.address(pickedAddress) : undefined}
-        empty={T.crews.none}
+        empty={pickedCall?.addressPending ? T.refusal.noAddress : T.crews.none}
         // линия одна: пока звонит телефон или идёт разговор, перезвонить нельзя — так и сказано
         note={lineBusy ? T.refusal.ringing : undefined}
         rows={opts.map((o, i) => {
@@ -227,7 +227,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           clock={view.clock}
           speed={x.speed}
           line={view.line}
-          waiting={view.waiting.map(w => ({ id: w.id, kind: w.form, minutes: w.minutes, repeats: w.repeats }))}
+          waiting={view.waiting.map(w => ({ id: w.id, kind: w.form, minutes: w.minutes, repeats: w.repeats, addressPending: !!w.addressPending }))}
           radio={view.radio && view.radio.what === 'died' && softOutcome() ? { ...view.radio, what: 'grave' } : view.radio}
           closing={view.closing}
           dusk={duskOf(view.clock)}
