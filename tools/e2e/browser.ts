@@ -239,6 +239,7 @@ try {
   // экран живой: часы идут, строки пересобираются — касание, которое не успело, просто повторится на следующем шаге
   const tap = (id: string) => page.getByTestId(id).first().click({ timeout: 1500 }).then(() => true, () => false);
   let addressChecked = false;
+  let flowAddressChecked = false;
   let calls = 1, reports = 0, held = 0, picked = 0, shotReport = false, shotWaiting = false, dialed = 0, lastTile = 0, snags = 0, onsite = 0;
   for (let i = 0; i < 3000; i++) {
     if (await visible('end')) break;
@@ -290,6 +291,14 @@ try {
         addressChecked = true;
         checks++;
       }
+      const placeLabel = await page.getByTestId('call-tab-place').getAttribute('aria-label').catch(() => null);
+      if (placeLabel?.includes('Спросите адрес')) {
+        await page.getByTestId('call-tab-place').click();
+        await page.getByTestId('call-q-q.address').click();
+        const label = await page.getByTestId('call-tab-place').getAttribute('aria-label');
+        if (label?.includes('Спросите адрес')) throw new Error('Адрес остался неизвестным после вопроса');
+        if (calls >= 3) flowAddressChecked = true;
+      }
       if (await tap(calls % 2 ? 'call-form-urgent' : 'call-form-emergency')) calls++;
     } else if (await visible('insert')) {
       await page.waitForTimeout(200);
@@ -328,6 +337,7 @@ try {
     } else await page.waitForTimeout(100);
   }
   if (!addressChecked) throw new Error('Учебный звонок об адресе не проверен');
+  if (!flowAddressChecked) throw new Error('Уточнение адреса в потоке звонков не проверено');
   await see(page, 'end-emergency', 'Экстренные с доездом до 20 минут');
   console.log(`смена: ${calls} звонков, ${reports} докладов с больницей, ${held} ждали, ${picked} посланы с пульта, ${dialed} перезвон, ${snags} просьб на месте, ${onsite} вставок на месте`);
   // зерно 2 — подъезд закрыт на первом звонке потока: просьба и вставка на месте должны быть

@@ -164,6 +164,8 @@ interface Save {
   log: Logged[];
   /** учебный звонок раскрывает адрес только после вопроса; старые смены читаются без урока */
   addressLesson?: boolean;
+  /** Обычные вызовы могут начинаться без известного адреса. */
+  addressFlow?: boolean;
   /** время игры, мс */
   played?: number;
   /** что дала станция (срез, С2); нет — бригады записи с полными укладками */
@@ -200,7 +202,11 @@ export async function resumeShift(autopause = true): Promise<Session | null> {
   const sv = raw ? parseSave(raw) : null;
   if (!sv) return null;
   const base = ctxOf(sv.setup);
-  const ctx: ShiftCtx = sv.addressLesson === true ? base : { ...base, legacyAddresses: true };
+  const ctx: ShiftCtx = {
+    ...base,
+    ...(sv.addressLesson === true ? {} : { legacyAddresses: true }),
+    ...(sv.addressFlow === true ? {} : { legacyAddressFlow: true }),
+  };
   const s = replay(ctx, sv.seed, sv.log, lineupFrom(sv.lineup));
   if (sv.t > s.t) advanceShift(ctx, s, sv.t - s.t);
   cur = { ctx, s, log: sv.log, speed: 0, looked: s.notices.length, autopause, resume: null, intro: false, note: null, played: sv.played ?? 0, v: 0 };
@@ -213,7 +219,7 @@ let lastSave = 0;
 async function save(): Promise<void> {
   if (!cur) return;
   lastSave = Date.now();
-  const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressLesson: !cur.ctx.legacyAddresses };
+  const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressLesson: !cur.ctx.legacyAddresses, addressFlow: !cur.ctx.legacyAddressFlow };
   await writeRaw(KEYS.current, cur.s.over ? null : JSON.stringify(sv));
 }
 

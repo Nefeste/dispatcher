@@ -177,7 +177,7 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
                     <RoundedRect x={r.x} y={L.tabs.y + 8} width={r.w} height={L.tabs.h - 16} r={14} color={on ? UI.line : UI.panel} />
                     {small ? <Label font={small} variants={[tabNames[i]]} cx={r.x + r.w / 2} y={L.tabs.y + L.tabs.h / 2 + 4 * s} max={r.w - 8} color={on ? UI.text : UI.dim} /> : null}
                     {/* в группе есть вопрос, который может решить форму (docs/specs/2026-11-call-flow.md, §5) */}
-                    {g.questions.some(q => q.hint) ? <Circle cx={r.x + r.w - 7} cy={L.tabs.y + 13} r={3.5 * s} color={UI.amber} /> : null}
+                    {(g.questions.some(q => q.hint) || (g.id === 'place' && view.addressPending)) ? <Circle cx={r.x + r.w - 7} cy={L.tabs.y + 13} r={3.5 * s} color={UI.amber} /> : null}
                   </Group>
                 );
               })}
@@ -224,7 +224,7 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
               onPress={() => { tick(); setGroup(g.id); }}
               accessibilityRole="tab"
               accessibilityState={{ selected: g.id === group }}
-              accessibilityLabel={T.call.tabLabel(T.call.tabs[g.id])}
+              accessibilityLabel={T.call.tabLabel(T.call.tabs[g.id]) + (g.id === 'place' && view.addressPending ? `. ${T.call.hintAddress}` : '')}
               testID={`call-tab-${g.id}`}
             />
           ))

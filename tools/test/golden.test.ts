@@ -9,8 +9,9 @@ describe('золотая смена', () => {
   const runs = JSON.parse(readFileSync(GOLDEN, 'utf8')) as Golden[];
   for (const g of runs) {
     test(`${g.bot}, зерно ${g.seed}: состояние и разбор — те же`, () => {
-      const s = replay(ctx, g.seed, g.log);
-      advance(ctx, s, g.t - s.t);
+      const rules = g.addressFlow ? ctx : { ...ctx, legacyAddressFlow: true } as const;
+      const s = replay(rules, g.seed, g.log);
+      advance(rules, s, g.t - s.t);
       expect(s.over).toBe(true);
       expect(printState(s)).toBe(g.state);
       expect(printReview(s)).toBe(g.review);

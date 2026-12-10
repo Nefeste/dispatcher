@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
-import { AGAIN } from '../../src/engine/rules';
+import { AGAIN, ANSWER, ANSWER_OPENING } from '../../src/engine/rules';
 import { advance, apply, nextEvent, newShift, replay, shiftCtx } from '../../src/engine/shift';
 import { addressesAt, callAddress } from '../../src/map/address';
 import { loadMap } from '../../src/map/load';
@@ -88,21 +88,62 @@ describe('адрес вызова', () => {
     expect(callAddress('no-such-map', 0, 'x')).toBeNull();
   });
 
-  test('адрес становится известен при ответе и восстанавливается при переигровке', () => {
+  test('старые правила сообщают адрес сразу и восстанавливают время разговора', () => {
     const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
-    const s = newShift(ctx, 5);
-    advance(ctx, s, nextEvent(ctx, s));
+    const legacy = { ...ctx, legacyAddressFlow: true } as const;
+    const s = newShift(legacy, 5);
+    advance(legacy, s, nextEvent(legacy, s));
     const call = s.calls.find(c => c.id === s.rings[0].call)!;
     expect(addressOf(ctx, s, call)).toBeNull();
 
     const t = s.t;
-    expect(apply(ctx, s, { c: 'answer' })).toBeNull();
+    expect(apply(legacy, s, { c: 'answer' })).toBeNull();
+    expect(s.t - t).toBe(ANSWER);
     const address = callAddress(ctx.city.map, call.node, `${s.seed}:${call.id}`);
     if (!address) throw new Error('Нет адреса у узла испытательного района');
     expect(addressOf(ctx, s, call)).toEqual({ ...address, outside: call.truth.where === 'street' });
 
-    const restored = replay(ctx, s.seed, [{ t, cmd: { c: 'answer' } }]);
+    const restored = replay(legacy, s.seed, [{ t, cmd: { c: 'answer' } }]);
     expect(callView(ctx, restored, call.id)?.address).toEqual(callView(ctx, s, call.id)?.address);
+  });
+
+  test('обычные звонки называют дом сразу или после вопроса, тот же журнал даёт тот же ответ', () => {
+    const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
+    let asked = 0;
+    let offered = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const s = newShift(ctx, seed);
+      advance(ctx, s, nextEvent(ctx, s));
+      const log: Parameters<typeof replay>[2][number][] = [];
+      const run = (cmd: Parameters<typeof apply>[2]) => {
+        log.push({ t: s.t, cmd });
+        expect(apply(ctx, s, cmd)).toBeNull();
+      };
+      const t = s.t;
+      run({ c: 'answer' });
+      const call = s.calls.find(c => c.id === s.open)!;
+      if (!call.addressFlow) continue;
+      expect(s.t - t).toBe(ANSWER_OPENING);
+      const expected = callAddress(ctx.city.map, call.node, `${seed}:${call.id}`);
+      if (!expected) throw new Error('Нет дома для звонка с адресом');
+      if (call.addressPending) {
+        asked++;
+        expect(callView(ctx, s, call.id)?.address).toBeNull();
+        expect(callView(ctx, s, call.id)?.said).not.toContain(expected.street);
+        run({ c: 'form', form: 'urgent' });
+        expect(apply(ctx, s, { c: 'send', call: call.id, crew: s.crews[0].id })).toBe('noAddress');
+        run({ c: 'hold', call: call.id });
+        run({ c: 'dial', call: call.id });
+        run({ c: 'ask', q: 'q.address' });
+      } else {
+        offered++;
+        expect(callView(ctx, s, call.id)?.said).toContain(expected.street);
+      }
+      expect(callView(ctx, s, call.id)?.address).toMatchObject(expected);
+      expect(callView(ctx, replay(ctx, seed, log), call.id)?.address).toMatchObject(expected);
+    }
+    expect(asked).toBeGreaterThan(offered);
+    expect(offered).toBeGreaterThan(0);
   });
 
   test('вопросы о месте идут в карточку, а переспрос дешевле', () => {
@@ -111,13 +152,14 @@ describe('адрес вызова', () => {
     advance(ctx, s, nextEvent(ctx, s));
     expect(apply(ctx, s, { c: 'answer' })).toBeNull();
     const id = s.open!;
-    const address = callView(ctx, s, id)!.address!;
     const place = () => callView(ctx, s, id)!.groups.find(g => g.id === 'place')!.questions;
     expect(place().map(q => q.id)).toEqual(['q.address', 'q.landmark', 'q.access']);
     for (const q of ['q.address', 'q.landmark']) {
       const t = s.t;
       expect(apply(ctx, s, { c: 'ask', q })).toBeNull();
       expect(s.t - t).toBe(DB.phone.questions[q].cost * 1000);
+      const address = callView(ctx, s, id)!.address;
+      if (!address) throw new Error('Адрес не появился после вопроса');
       expect(callView(ctx, s, id)!.said).toContain(address.street);
       expect(place().find(x => x.id === q)?.cost).toBe(AGAIN / 1000);
     }
@@ -170,6 +212,7 @@ describe('адрес вызова', () => {
       if (!s.rings.length) continue;
       expect(apply(ctx, s, { c: 'answer' })).toBeNull();
       const call = s.calls.find(c => c.id === s.open)!;
+      if (call.addressPending) expect(apply(ctx, s, { c: 'ask', q: 'q.address' })).toBeNull();
       const v = callView(ctx, s, call.id)!;
       expect(v.address).not.toBeNull();
       expect(v.address).toEqual(addressOf(ctx, s, call));
