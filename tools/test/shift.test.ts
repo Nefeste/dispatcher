@@ -20,6 +20,7 @@ const QS = ['q.conscious', 'q.breathing', 'q.face', 'q.pain_where', 'q.skin'];
 function botMove(s: Shift): Command | null {
   if (s.open) {
     const call = callOf(s, s.open)!;
+    if (call.addressPending) return { c: 'ask', q: 'q.address' };
     const next = QS.find(q => !call.asked.some(a => a.q === q));
     if (call.form === null && next) return { c: 'ask', q: next };
     if (call.form === null) return { c: 'form', form: formByKnown(DB, new Map(Object.entries(call.heard))) };

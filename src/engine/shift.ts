@@ -15,7 +15,7 @@ import { edgeTimes, type Road, roadOf } from './road/graph';
 import { arrival, passed } from './road/pos';
 import { FAR, search } from './road/route';
 import {
-  ADDRESS_CHANCE, KIT, KIT_PLUS, RESTOCK, RESTOCK_FAST, ADDRESS_NEAR, ADDRESS_SEARCH, AGAIN, ANSWER, ASK_AFTER, ASK_WAIT, CALLBACK, CALLBACK_SOON, CLINIC_ARRIVE, CLINIC_HOURS, DECIDE, DOOR_CHANCE, DOOR_WAIT, HANDOVER, NORM_EMERGENCY,
+  ADDRESS_CHANCE, ADDRESS_OPENING, ANSWER_OPENING, KIT, KIT_PLUS, RESTOCK, RESTOCK_FAST, ADDRESS_NEAR, ADDRESS_SEARCH, AGAIN, ANSWER, ASK_AFTER, ASK_WAIT, CALLBACK, CALLBACK_SOON, CLINIC_ARRIVE, CLINIC_HOURS, DECIDE, DOOR_CHANCE, DOOR_WAIT, HANDOVER, NORM_EMERGENCY,
   NORM_URGENT, REPEAT, REPORT_WAIT, SNAG_PHONE, VICTIM_CHANCE, VICTIM_EXTRA, VICTIM_SCENE,
 } from './rules';
 import { formByKnown, formByTruth, threatsHeard } from './form';
@@ -27,6 +27,8 @@ import type { MapData } from '../map/format';
 export interface ShiftCtx {
   /** сохранение, созданное до урока об адресе */
   legacyAddresses?: true;
+  /** Старая запись смены, в которой поток сразу сообщил адрес. */
+  legacyAddressFlow?: true;
   db: Db;
   med: ContentDb;
   setup: ShiftSetup;
@@ -168,6 +170,8 @@ export interface CallRec {
   addr?: CallAddress | null;
   /** для учебного звонка: пока адрес не назвали, бригаду послать некуда */
   addressPending?: true;
+  /** Обычный звонок с новыми правилами разговора об адресе. */
+  addressFlow?: true;
   /** первые слова и повод */
   first: { reason: string; words: string; learned: Learned[] } | null;
   asked: Asked[];
@@ -362,9 +366,13 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
     inAt: null, plan: null, snagAt: null, snag: null, clinic: null,
   });
   const call = s.calls[s.calls.length - 1];
-  if (scripted?.askAddress && !ctx.legacyAddresses) {
+  const addressFlow = !scripted && !ctx.legacyAddressFlow;
+  if (addressFlow || (scripted?.askAddress && !ctx.legacyAddresses)) {
     const house = callAddress(ctx.city.map, node, `${s.seed}:${id}`);
-    if (house && !house.far) call.addressPending = true;
+    if (house && !house.far) {
+      if (addressFlow) call.addressFlow = true;
+      if (!addressFlow || !r.fork('addr').chance(ADDRESS_OPENING[truth.where])) call.addressPending = true;
+    }
   }
   // просьба не про медицину — только у вызовов потока (учебный звонок учит своему) и не там, где попросят реанимационную
   if (!scripted && !needsResus(ctx, call)) call.plan = planOf(r.fork('snag').int(10_000));
@@ -866,18 +874,24 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       const call = callOf(s, r.call)!;
       s.open = call.id;
       call.openedAt = s.t;
+      const answerCost = call.state === 'ring' && call.addressFlow ? ANSWER_OPENING : ANSWER;
       if (call.state === 'ring') {
         call.state = 'talk';
         call.answeredAt = s.t;
         const fw = firstWords(ctx.db, call.truth);
-        call.first = { reason: fw.reason, words: fw.words, learned: fw.learned };
         if (!call.addressPending) updateAddress(ctx, s, call);
+        let words = fw.words;
+        if (call.addressFlow && call.addr) {
+          const location = askCaller(ctx.db, ctx.med, call.truth, 'q.address', undefined, 0, call.addr).words;
+          words = `${words.replace(/[.!?…]+$/, '')}. ${location}`;
+        }
+        call.first = { reason: fw.reason, words, learned: fw.learned };
         for (const l of fw.learned) call.heard[l.f] = l.heard;
       } else {
         // повторный звонок по вызову, который ждёт бригаду: тот же разговор, решение можно поменять
         call.state = 'talk';
       }
-      runTo(ctx, s, s.t + ANSWER);
+      runTo(ctx, s, s.t + answerCost);
       return null;
     }
     case 'dial': {

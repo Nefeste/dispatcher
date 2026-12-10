@@ -22,6 +22,8 @@ export interface Golden {
   log: Logged[];
   state: string;
   review: string;
+  /** старые журналы записаны до появления вопросов об адресе в потоке */
+  addressFlow?: true;
 }
 
 /** Отпечаток смены без счётчика перерисовок: он считает шаги часов, а не то, что случилось. */
@@ -32,7 +34,7 @@ if (import.meta.main && process.argv.includes('--write')) {
   const runs: Golden[] = (['rules', 'noQuestions'] as const).map((bot, i) => {
     const seed = 11 + i;
     const { s, log } = play(ctx, seed, BOTS[bot]);
-    return { bot, seed, t: s.t, log, state: printState(s), review: printReview(s) };
+    return { bot, seed, t: s.t, log, state: printState(s), review: printReview(s), addressFlow: true };
   });
   writeFileSync(GOLDEN, JSON.stringify(runs) + '\n');
   console.log(`золотые смены: ${runs.map(r => `${r.bot} — ${r.log.length} команд, ${r.state}/${r.review}`).join('; ')}`);

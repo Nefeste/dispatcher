@@ -147,6 +147,7 @@ export const T = {
     reason: 'Повод',
     addressLabel: 'Адрес',
     addressUnknown: 'адрес не узнан',
+    hintAddress: 'Спросите адрес, чтобы послать бригаду',
     /** адрес вызова: «ул. Минина, 3А»; на улице — «у дома»; дом далеко — «около дома» */
     address: (a: { street: string; house: string; outside: boolean; far: boolean }) =>
       a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,

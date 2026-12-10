@@ -77,6 +77,7 @@ describe('перезвонить ждущему', () => {
     const n = newShift(night, 4);
     advance(night, n, nextEvent(night, n));
     apply(night, n, { c: 'answer' });
+    if (callOf(n, n.open!)?.addressPending) apply(night, n, { c: 'ask', q: 'q.address' });
     apply(night, n, { c: 'form', form: 'urgent' });
     const v = callView(night, n, n.open!)!;
     expect(v.pass).toBe(false);
