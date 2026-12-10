@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { addrQuery, area, landmarkQuery, OVERPASS, overpassQuery } from './areas';
+import { addrQuery, area, LANDMARK_OVERPASS, landmarkQuery, OVERPASS, overpassQuery } from './areas';
 
 const id = process.argv[2] ?? 'nn-center';
 const addr = process.argv.includes('--addr');
@@ -15,7 +15,7 @@ const landmarks = process.argv.includes('--landmarks');
 if (addr && landmarks) throw new Error('Выберите --addr или --landmarks');
 const a = area(id);
 const query = landmarks ? landmarkQuery(a) : addr ? addrQuery(a) : overpassQuery(a);
-const res = await fetch(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: query }) });
+const res = await fetch(landmarks ? LANDMARK_OVERPASS : OVERPASS, { method: 'POST', body: new URLSearchParams({ data: query }) });
 if (!res.ok) throw new Error(`Overpass ответил ${res.status}`);
 const bytes = new Uint8Array(await res.arrayBuffer());
 const parsed = JSON.parse(new TextDecoder().decode(bytes));

@@ -5,6 +5,8 @@
 import type { ContentDb } from '../content/med';
 import type { Db, Lines, Question } from '../content/types';
 import type { Address } from '../map/address';
+import type { LandmarkKind } from '../map/landmarks';
+import { LANDMARK_WORDS } from '../i18n/landmarks';
 import type { CallTruth } from './callers';
 import { has } from './callers';
 import { fnv1a } from './core/hash';
@@ -109,7 +111,7 @@ function bySalience(med: ContentDb, call: CallTruth, fs: string[]): string[] {
  * Ответ на вопрос. `heard` — что уже сказано в этом разговоре: повтор «что ещё?» называет только новое. `n` — какой по
  * счёту раз задан вопрос: слова другие, но знает звонящий то же самое.
  */
-export function ask(db: Db, med: ContentDb, call: CallTruth, qid: string, heard: ReadonlyMap<string, Heard> = new Map(), n = 0, address?: Address | null): Answer {
+export function ask(db: Db, med: ContentDb, call: CallTruth, qid: string, heard: ReadonlyMap<string, Heard> = new Map(), n = 0, address?: (Address & { landmark?: LandmarkKind }) | null): Answer {
   const q: Question | undefined = db.phone.questions[qid];
   if (!q) throw new Error(`ask: unknown question ${qid}`);
   const key = `${qid}:${n}`;
@@ -129,6 +131,10 @@ export function ask(db: Db, med: ContentDb, call: CallTruth, qid: string, heard:
   }
   if (q.about === 'location') {
     if (!address) return { words: unsure(db, call, key), learned: [] };
+    if (address.landmark) {
+      const words = LANDMARK_WORDS[address.landmark];
+      return { words: `${words.charAt(0).toUpperCase()}${words.slice(1)}.`, learned: [] };
+    }
     const words = address.far || !address.house ? q.answer! : q.place![call.where];
     return { words: say(db, call, words, key, { street: address.street, house: address.house }), learned: [] };
   }

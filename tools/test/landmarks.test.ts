@@ -1,7 +1,12 @@
 // Ориентиры по OSM (часть А). Координаты и названия в этих примерах вымышлены.
 import { expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { LANDMARKS_NN_CENTER } from '../../src/map/generated/nn-center.landmarks';
+import { loadMap } from '../../src/map/load';
 import type { MapData } from '../../src/map/format';
-import { type Area, landmarkQuery } from '../map/areas';
+import { area, type Area, landmarkQuery } from '../map/areas';
 import { buildLandmarks, moduleText } from '../map/landmarks';
 
 const district: Area = { id: 'test', name: 'Испытательный район', bbox: [0, 0, 0.01, 0.01] };
@@ -34,4 +39,40 @@ test('неполный ответ Overpass отклоняется; запрос 
   expect(landmarkQuery(district)).toContain('bus_stop');
   expect(landmarkQuery(district)).not.toContain('ambulance_station');
   expect(landmarkQuery(district)).not.toContain('hospital');
+});
+
+const root = join(import.meta.dir, '../..');
+const file = 'src/map/generated/nn-center.landmarks.ts';
+const input = join(root, 'map-src/nn-center.landmarks.osm.json');
+const sha = (value: string) => createHash('sha256').update(value).digest('hex');
+const passport = JSON.parse(readFileSync(join(root, 'assets/map/nn-center.landmarks.json'), 'utf8')) as {
+  licence: string;
+  source: { query: string; osmBase: string; sha256: string };
+  output: { file: string; sha256: string; covered: number };
+};
+const liveMap = loadMap('nn-center');
+
+test('ориентиры Нижнего Новгорода совпадают с паспортом и относятся к узлам той же карты', () => {
+  expect(passport.licence).toBe('ODbL-1.0');
+  expect(passport.source.osmBase).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  expect(passport.source.query).toBe(landmarkQuery(area('nn-center')));
+  expect(passport.output.file).toBe(file);
+  expect(passport.output.sha256).toBe(sha(readFileSync(join(root, file), 'utf8')));
+  expect(LANDMARKS_NN_CENTER.length).toBe(liveMap.nodes.x.length);
+  const populated = LANDMARKS_NN_CENTER.filter(p => p !== null);
+  expect(populated.length).toBe(passport.output.covered);
+  expect(populated.length).toBeGreaterThan(0);
+  for (const point of populated) {
+    expect(point.node).toBeGreaterThanOrEqual(0);
+    expect(point.node).toBeLessThan(liveMap.nodes.x.length);
+    expect(Object.keys(point).sort()).toEqual(['kind', 'node']);
+  }
+});
+
+test.skipIf(!existsSync(input))('та же выгрузка даёт тот же модуль ориентиров байт в байт', () => {
+  const raw = readFileSync(input, 'utf8');
+  const region = area('nn-center');
+  expect(sha(raw)).toBe(passport.source.sha256);
+  const { byNode } = buildLandmarks(region, raw, liveMap);
+  expect(sha(moduleText(region.id, byNode))).toBe(passport.output.sha256);
 });

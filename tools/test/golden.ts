@@ -35,7 +35,7 @@ if (import.meta.main && process.argv.includes('--write')) {
   const runs: Golden[] = (['rules', 'noQuestions'] as const).map((bot, i) => {
     const seed = 11 + i;
     const { s, log } = play(ctx, seed, BOTS[bot]);
-    return { bot, seed, t: s.t, log, state: printState(s), review: printReview(s), addressRules: 'street' };
+    return { bot, seed, t: s.t, log, state: printState(s), review: printReview(s), addressRules: 'landmarks' };
   });
   writeFileSync(GOLDEN, JSON.stringify(runs) + '\n');
   console.log(`золотые смены: ${runs.map(r => `${r.bot} — ${r.log.length} команд, ${r.state}/${r.review}`).join('; ')}`);

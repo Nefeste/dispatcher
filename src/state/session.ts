@@ -216,7 +216,7 @@ let lastSave = 0;
 async function save(): Promise<void> {
   if (!cur) return;
   lastSave = Date.now();
-  const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressRules: cur.ctx.addressRules ?? 'street' };
+  const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressRules: cur.ctx.addressRules ?? 'landmarks' };
   await writeRaw(KEYS.current, cur.s.over ? null : JSON.stringify(sv));
 }
 

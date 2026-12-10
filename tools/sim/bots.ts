@@ -48,8 +48,9 @@ export function botMove(ctx: ShiftCtx, s: Shift, bot: Bot): Command | null {
   const reserve = s.t < ctx.setup.length * 1000 ? bot.reserve : 0;
   if (s.open) {
     const call = callOf(s, s.open)!;
-    if (call.addressPending) return { c: 'ask', q: 'q.address' };
-    if (call.addr?.streetNode !== undefined && (bot.preciseAddress || (call.form === 'urgent' && bot.clinic !== false && clinicOpen(ctx, s) && !call.clinic))) return { c: 'ask', q: 'q.landmark' };
+    if (call.addressPending) return { c: 'ask', q: call.landmarkLesson ? 'q.landmark' : 'q.address' };
+    if (call.addr?.approxNode !== undefined && !call.addr.landmark && !call.asked.some(a => a.q === 'q.landmark')
+      && (bot.preciseAddress || (call.form === 'urgent' && bot.clinic !== false && clinicOpen(ctx, s) && !call.clinic))) return { c: 'ask', q: 'q.landmark' };
     const list = bot.questions === 'all' ? Object.keys(ctx.db.phone.questions).sort() : bot.questions;
     if (call.form === null) {
       const next = list.find(q => !call.asked.some(a => a.q === q));
@@ -62,7 +63,7 @@ export function botMove(ctx: ShiftCtx, s: Shift, bot: Bot): Command | null {
     const opts = crewOptions(ctx, s, call.id);
     if (call.form === 'emergency') return opts[0] ? { c: 'send', call: call.id, crew: opts[0].crew } : { c: 'hold', call: call.id };
     // неотложный в часы поликлиники — туда (срез, С5): бригады остаются экстренным
-    if (bot.clinic !== false && clinicOpen(ctx, s) && !call.clinic) return { c: 'pass', call: call.id };
+    if (bot.clinic !== false && clinicOpen(ctx, s) && !call.clinic && call.addr?.approxNode === undefined) return { c: 'pass', call: call.id };
     const emergencyWaits = s.calls.some(c => c.state === 'wait' && c.form === 'emergency');
     const ok = !bot.ordered || (!emergencyWaits && freeCount(s) > reserve);
     const opt = opts.find(o => !o.redirect && (!bot.ordered || general(s, o.crew)));

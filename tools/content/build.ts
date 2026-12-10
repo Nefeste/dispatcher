@@ -187,6 +187,7 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
       if (!(Number.isInteger(r.at) && r.at > prev && r.at < s.length)) err(`${s.id}: script times must go up inside the shift`);
       if (r.first && r.first !== 'clear' && r.first !== 'vague') err(`${s.id}: script ring at ${r.at}: first must be clear or vague`);
       if (r.askAddress !== undefined && r.askAddress !== true) err(`${s.id}: script ring at ${r.at}: askAddress must be true or absent`);
+      if (r.askLandmark !== undefined && (r.askLandmark !== true || r.where !== 'street' || r.askAddress)) err(`${s.id}: askLandmark requires a street call without askAddress`);
       for (const [k, v] of Object.entries(r.params ?? {})) if (med.conditions[r.condition]?.params?.[k]?.[v] === undefined) err(`${s.id}: script ring at ${r.at}: ${k}=${v} is not a parameter of ${r.condition}`);
       prev = r.at;
     }
