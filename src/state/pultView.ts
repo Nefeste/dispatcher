@@ -22,7 +22,7 @@ export interface RadioView {
   /** какая бригада говорила: касание рации — её карточка (и вставка, если она на месте) */
   id: string;
   /** `died` — доклад: больной умер до приезда бригады (срез, С3); слова «Мягкого исхода» выбирает экран */
-  what: Extract<NoticeKind, 'scene' | 'ask' | SnagKind | 'report' | 'auto' | 'free' | 'restock' | 'base' | 'recall'> | 'died';
+  what: Extract<NoticeKind, 'scene' | 'ask' | SnagKind | 'report' | 'auto' | 'free' | 'restock' | 'base' | 'recall'> | 'died' | 'streetSearch';
   /** у доклада: везут или помощь на месте */
   transport: boolean;
 }
@@ -88,7 +88,7 @@ export function pultView(ctx: ShiftCtx, s: Shift): PultView {
     const n = s.notices[i];
     if (!RADIO.includes(n.kind) || !n.crew) continue;
     const call = n.call ? s.calls.find(c => c.id === n.call) : undefined;
-    radio = { crew: crewNo(n.crew), id: n.crew, what: n.kind === 'report' && call?.died ? 'died' : (n.kind as RadioView['what']), transport: Boolean(call?.transport) };
+    radio = { crew: crewNo(n.crew), id: n.crew, what: n.kind === 'report' && call?.died ? 'died' : n.kind === 'address' && call?.snag?.streetSearch ? 'streetSearch' : (n.kind as RadioView['what']), transport: Boolean(call?.transport) };
     break;
   }
   const r = s.calls.find(c => c.state === 'report');

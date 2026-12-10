@@ -65,7 +65,7 @@ export type Mistake =
    *  (срез, С4, вторая половина) */
   | { kind: 'door'; waited: boolean }
   /** экстренный: адрес не тот, а уточнить у звонящего не стали — бригада искала сама */
-  | { kind: 'address' }
+  | { kind: 'address'; streetSearch?: true }
   /** экстренный: на месте второй пострадавший, свободная бригада была, а первая осталась одна — дольше на месте */
   | { kind: 'alone' }
   /** ко второму пострадавшему послали бригаду, пока экстренные ждали (388н, п. 12) */
@@ -239,7 +239,7 @@ function snagMistakes(ctx: ShiftCtx, s: Shift, call: CallRec): { m: Mistake; cos
     // минута на звонок за кодом — тоже цена: «как пройти» можно было спросить в разговоре
     return [{ m: { kind: 'door', waited: g.answer !== 'phone' }, cost: mins((g.done ?? s.t) - g.at) }];
   }
-  if (g.kind === 'address' && emergency && alone) return [{ m: { kind: 'address' }, cost: mins((g.done ?? s.t) - g.at - SNAG_PHONE) }];
+  if (g.kind === 'address' && emergency && alone) return [{ m: { kind: 'address', ...(g.streetSearch ? { streetSearch: g.streetSearch } : {}) }, cost: mins((g.done ?? s.t) - g.at - SNAG_PHONE) }];
   if (g.kind === 'victim' && emergency && alone && g.free) return [{ m: { kind: 'alone' }, cost: mins(g.wait) }];
   if (g.kind === 'victim' && g.answer === 'send' && g.bypassed.length) {
     const cost = g.bypassed.reduce((a, id) => {
