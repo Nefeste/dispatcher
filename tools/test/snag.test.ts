@@ -24,7 +24,7 @@ function playWith(ctx: ShiftCtx, seed: number, kind: SnagKind, policy: Policy, q
   const s = newShift(ctx, seed);
   for (let i = 0; i < 40000 && !s.over; i++) {
     for (const c of s.calls) if (c.state === 'ring' && s.calls.indexOf(c) >= ctx.setup.script.length) c.plan = kind;
-    const ask = s.calls.find(c => asking(c) !== null && asking(c) !== 'resus');
+    const ask = s.calls.find(c => asking(c) === kind);
     let cmd: Command | null;
     if (ask && policy === 'none') cmd = s.open || s.rings.length ? botMove(ctx, s, BOTS[questions]) : null;
     else if (ask && policy === 'send') {
@@ -131,7 +131,7 @@ describe('просьбы бригады на месте', () => {
       expect(sent.trail.some(t => t.crew === g.crew)).toBe(true);
     }
     const alone = playWith(ctx, 6, 'victim', 'wait');
-    const one = alone.calls.filter(c => c.snag?.answer === 'wait');
+    const one = alone.calls.filter(c => c.snag?.kind === 'victim' && c.snag.answer === 'wait');
     expect(one.length).toBeGreaterThan(0);
     // одна бригада: доклад позже ровно на `wait` — пока диспетчер решал, она работала, а не стояла
     for (const c of one) expect(c.reportAt! - c.inAt!).toBe(c.scene + c.snag!.wait);
