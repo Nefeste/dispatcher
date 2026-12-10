@@ -129,7 +129,7 @@ export function ask(db: Db, med: ContentDb, call: CallTruth, qid: string, heard:
   }
   if (q.about === 'location') {
     if (!address) return { words: unsure(db, call, key), learned: [] };
-    const words = address.far ? q.answer! : q.place![call.where];
+    const words = address.far || !address.house ? q.answer! : q.place![call.where];
     return { words: say(db, call, words, key, { street: address.street, house: address.house }), learned: [] };
   }
   if (q.about === 'place') return { words: say(db, call, q.place![call.where], key, call.door), learned: [] };

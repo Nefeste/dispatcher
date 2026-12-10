@@ -99,7 +99,7 @@ export function timeSearches(ctx: ShiftCtx, nodes: readonly number[], now: () =>
 export function benchMove(ctx: ShiftCtx, s: Shift): Command | null {
   if (s.open) {
     const v = callView(ctx, s, s.open);
-    if (v?.addressPending) return { c: 'ask', q: 'q.address' };
+    if (v?.addressPending) return { c: 'ask', q: 'q.landmark' };
     if (!v || v.form === null) return { c: 'form', form: 'emergency' };
     const opt = v.options[0];
     return opt ? { c: 'send', call: v.id, crew: opt.crew } : { c: 'hold', call: v.id };

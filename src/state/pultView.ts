@@ -22,7 +22,7 @@ export interface RadioView {
   /** какая бригада говорила: касание рации — её карточка (и вставка, если она на месте) */
   id: string;
   /** `died` — доклад: больной умер до приезда бригады (срез, С3); слова «Мягкого исхода» выбирает экран */
-  what: Extract<NoticeKind, 'scene' | 'ask' | SnagKind | 'report' | 'auto' | 'free' | 'restock' | 'base' | 'recall'> | 'died';
+  what: Extract<NoticeKind, 'scene' | 'ask' | SnagKind | 'report' | 'auto' | 'free' | 'restock' | 'base' | 'recall'> | 'died' | 'streetSearch';
   /** у доклада: везут или помощь на месте */
   transport: boolean;
 }
@@ -51,6 +51,7 @@ export interface ReportView {
  *  тот, второй пострадавший. Кого можно послать и сколько ещё ждёт ответа. */
 export interface AskView {
   kind: 'resus' | SnagKind;
+  streetSearch?: true;
   call: string;
   no: number;
   crew: number;
@@ -87,7 +88,7 @@ export function pultView(ctx: ShiftCtx, s: Shift): PultView {
     const n = s.notices[i];
     if (!RADIO.includes(n.kind) || !n.crew) continue;
     const call = n.call ? s.calls.find(c => c.id === n.call) : undefined;
-    radio = { crew: crewNo(n.crew), id: n.crew, what: n.kind === 'report' && call?.died ? 'died' : (n.kind as RadioView['what']), transport: Boolean(call?.transport) };
+    radio = { crew: crewNo(n.crew), id: n.crew, what: n.kind === 'report' && call?.died ? 'died' : n.kind === 'address' && call?.snag?.streetSearch ? 'streetSearch' : (n.kind as RadioView['what']), transport: Boolean(call?.transport) };
     break;
   }
   const r = s.calls.find(c => c.state === 'report');
@@ -108,7 +109,7 @@ export function pultView(ctx: ShiftCtx, s: Shift): PultView {
   const kind = a ? asking(a)! : null;
   const ask: AskView | null = a && kind
     ? {
-        kind, call: a.id, no: callNo(a.id), crew: crewNo(kind === 'resus' ? a.second!.by : a.snag!.by),
+        kind, ...(a.snag?.streetSearch ? { streetSearch: a.snag.streetSearch } : {}), call: a.id, no: callNo(a.id), crew: crewNo(kind === 'resus' ? a.second!.by : a.snag!.by),
         crews: kind === 'resus' || kind === 'victim'
           ? crewOptions(ctx, s, a.id)
               .filter(o => !o.redirect && (kind === 'victim' || s.crews.find(c => c.id === o.crew)?.kind === 'crew.resus'))

@@ -7,9 +7,9 @@ const nb = '\u00a0';
 /** Бригады по рации: «Четвёртая, на месте». */
 const ORDINAL = ['Первая', 'Вторая', 'Третья', 'Четвёртая', 'Пятая', 'Шестая', 'Седьмая', 'Восьмая'];
 
-export type RadioWhat = 'scene' | 'ask' | 'door' | 'address' | 'victim' | 'report' | 'died' | 'grave' | 'auto' | 'free' | 'restock' | 'base' | 'recall';
-const RADIO = { scene: 'на месте', ask: 'нужна реанимационная', door: 'не можем попасть в подъезд', address: 'адрес не тот', victim: 'на месте второй пострадавший, нужна бригада', report: 'везём, куда?', stay: 'помощь на месте, свободна', died: 'смерть до нашего приезда', grave: 'помощь опоздала, состояние тяжёлое', auto: 'везём в предложенную', free: 'свободна', restock: 'укладка пустая, едем пополнять', base: 'на подстанции', recall: 'разворачиваемся на экстренный' } as const;
-const RADIO_LCD = { scene: 'НА МЕСТЕ', ask: 'НУЖНА РЕАНИМ.', door: 'ПОДЪЕЗД', address: 'АДРЕС', victim: 'ВТОРОЙ', report: 'ДОКЛАД', stay: 'СВОБОДНА', died: 'СМЕРТЬ', grave: 'ТЯЖЁЛЫЙ', auto: 'ВЕЗЁТ', free: 'СВОБОДНА', restock: 'УКЛАДКА', base: 'НА ПОДСТАНЦИИ', recall: 'РАЗВОРОТ' } as const;
+export type RadioWhat = 'scene' | 'ask' | 'door' | 'address' | 'streetSearch' | 'victim' | 'report' | 'died' | 'grave' | 'auto' | 'free' | 'restock' | 'base' | 'recall';
+const RADIO = { scene: 'на месте', ask: 'нужна реанимационная', door: 'не можем попасть в подъезд', address: 'адрес не тот', streetSearch: 'не можем найти место', victim: 'на месте второй пострадавший, нужна бригада', report: 'везём, куда?', stay: 'помощь на месте, свободна', died: 'смерть до нашего приезда', grave: 'помощь опоздала, состояние тяжёлое', auto: 'везём в предложенную', free: 'свободна', restock: 'укладка пустая, едем пополнять', base: 'на подстанции', recall: 'разворачиваемся на экстренный' } as const;
+const RADIO_LCD = { scene: 'НА МЕСТЕ', ask: 'НУЖНА РЕАНИМ.', door: 'ПОДЪЕЗД', address: 'АДРЕС', streetSearch: 'ИЩЕМ МЕСТО', victim: 'ВТОРОЙ', report: 'ДОКЛАД', stay: 'СВОБОДНА', died: 'СМЕРТЬ', grave: 'ТЯЖЁЛЫЙ', auto: 'ВЕЗЁТ', free: 'СВОБОДНА', restock: 'УКЛАДКА', base: 'НА ПОДСТАНЦИИ', recall: 'РАЗВОРОТ' } as const;
 
 /** Секунды отсчёта: «1:05». */
 function mmss(s: number): string {
@@ -148,9 +148,10 @@ export const T = {
     addressLabel: 'Адрес',
     addressUnknown: 'адрес не узнан',
     hintAddress: 'Спросите адрес, чтобы послать бригаду',
+    hintStreet: 'Уточните ориентир, чтобы бригада не искала место',
     /** адрес вызова: «ул. Минина, 3А»; на улице — «у дома»; дом далеко — «около дома» */
-    address: (a: { street: string; house: string; outside: boolean; far: boolean }) =>
-      a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
+    address: (a: { street: string; house: string; outside: boolean; far: boolean; streetNode?: number }) =>
+      a.streetNode !== undefined ? `${a.street}, дом не узнан` : a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
     quote: (s: string) => `«${s}»`,
     tabLabel: (name: string) => `Вопросы: ${name}`,
     cost: (s: number) => `${s} с`,
@@ -245,6 +246,8 @@ export const T = {
   /** Просьбы бригады на месте не про медицину (срез, С4, вторая половина; решение владельца #34): одно касание */
   snag: {
     head: { door: 'не можем попасть в подъезд', address: 'адрес не тот', victim: 'на месте второй пострадавший' } as const,
+    streetHead: 'не можем найти место',
+    streetLead: 'Бригада на указанной улице. Можно уточнить ориентир у звонящего или дать бригаде время на поиск.',
     title: (crew: number, no: number, what: string) => `Бригада ${crew} · вызов № ${no}: ${what}`,
     says: {
       door: 'Домофон не отвечает, дверь закрыта. Перезвонить звонящему за кодом — минута вашего времени; ждать — пока кто-нибудь откроет.',
@@ -575,7 +578,9 @@ export const T = {
       noSecond: (no: number) => `Бригада ${no} просила реанимационную — свободная была, её не послали`,
       door: (min: number, waited: boolean) =>
         waited ? `Бригада ${min}${nb}мин стояла у закрытого подъезда: как пройти, не спросили, код не узнали` : `Бригада ${min}${nb}мин стояла у подъезда: «Подъезд, этаж, код?» не спросили`,
-      address: (min: number) => `Адрес оказался не тот, уточнять не стали — бригада искала ${min}${nb}мин`,
+      address: (min: number, streetSearch = false) => streetSearch
+        ? `Указали только улицу и не уточнили место — бригада искала ещё ${min}${nb}мин`
+        : `Адрес оказался не тот, уточнять не стали — бригада искала ${min}${nb}мин`,
       alone: (min: number) => `Второй пострадавший: свободная бригада была, а первая осталась одна — на ${min}${nb}мин дольше`,
       taken: (nos: number[]) => `Ко второму пострадавшему послали бригаду, пока ждали экстренные: № ${nos.join(', ')}`,
       overTriage: (said: string) => `Экстренная, а угрозы жизни не прозвучало${said ? `: «${said}»` : ''}`,
@@ -623,6 +628,7 @@ export const T = {
     crewBusy: 'Бригада занята',
     noRoute: 'Бригада туда не доедет',
     noAddress: 'Адрес не узнан. Бригаду некуда послать.',
+    approxAddress: 'Для передачи в поликлинику уточните дом.',
     notReport: 'Бригада уже не ждёт ответа',
     clinicClosed: 'Поликлиника принимает вызовы с 8 до 20',
     clinicBack: 'Поликлиника этот вызов уже вернула',

@@ -125,8 +125,8 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     panel = (
       <ProgramPanel
         testID={`snag-${kind}`}
-        title={T.snag.title(a.crew, a.no, T.snag.head[kind])}
-        lead={T.snag.says[kind]}
+        title={T.snag.title(a.crew, a.no, a.streetSearch ? T.snag.streetHead : T.snag.head[kind])}
+        lead={a.streetSearch ? T.snag.streetLead : T.snag.says[kind]}
         note={T.snag.auto[kind](a.left)}
         empty={kind === 'victim' ? T.snag.none : undefined}
         rows={a.crews.map((c, i) => ({

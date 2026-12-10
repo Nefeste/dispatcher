@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { DB } from '../content/generated/db';
 import { MED } from '../content/generated/med';
-import { type Command, type Lineup, type Logged, NO_LINEUP, type Notice, newShift, nextEvent, type Refusal, replay, type Shift, type ShiftCtx, shiftCtx, timesAt, advance as advanceShift, apply } from '../engine/shift';
+import { type AddressRules, type Command, type Lineup, type Logged, NO_LINEUP, type Notice, newShift, nextEvent, type Refusal, replay, type Shift, type ShiftCtx, shiftCtx, timesAt, advance as advanceShift, apply } from '../engine/shift';
 import { loadMap } from '../map/load';
 import { dbFor, freeOf, setupOf } from './free';
 import type { IntroNote } from './stationView';
@@ -162,9 +162,9 @@ interface Save {
   seed: number;
   t: number;
   log: Logged[];
-  /** учебный звонок раскрывает адрес только после вопроса; старые смены читаются без урока */
+  addressRules?: AddressRules;
+  /** Прежние поля сохранения для совместимости. */
   addressLesson?: boolean;
-  /** Обычные вызовы могут начинаться без известного адреса. */
   addressFlow?: boolean;
   /** время игры, мс */
   played?: number;
@@ -202,11 +202,8 @@ export async function resumeShift(autopause = true): Promise<Session | null> {
   const sv = raw ? parseSave(raw) : null;
   if (!sv) return null;
   const base = ctxOf(sv.setup);
-  const ctx: ShiftCtx = {
-    ...base,
-    ...(sv.addressLesson === true ? {} : { legacyAddresses: true }),
-    ...(sv.addressFlow === true ? {} : { legacyAddressFlow: true }),
-  };
+  const addressRules = sv.addressRules ?? (sv.addressFlow === true ? 'flow' : sv.addressLesson === true ? 'lesson' : 'original');
+  const ctx: ShiftCtx = { ...base, addressRules };
   const s = replay(ctx, sv.seed, sv.log, lineupFrom(sv.lineup));
   if (sv.t > s.t) advanceShift(ctx, s, sv.t - s.t);
   cur = { ctx, s, log: sv.log, speed: 0, looked: s.notices.length, autopause, resume: null, intro: false, note: null, played: sv.played ?? 0, v: 0 };
@@ -219,7 +216,7 @@ let lastSave = 0;
 async function save(): Promise<void> {
   if (!cur) return;
   lastSave = Date.now();
-  const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressLesson: !cur.ctx.legacyAddresses, addressFlow: !cur.ctx.legacyAddressFlow };
+  const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressRules: cur.ctx.addressRules ?? 'street' };
   await writeRaw(KEYS.current, cur.s.over ? null : JSON.stringify(sv));
 }
 

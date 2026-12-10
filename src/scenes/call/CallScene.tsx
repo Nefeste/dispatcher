@@ -75,6 +75,8 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
   const who = `${whoWord}${view.repeat && !view.clinic ? ` · ${T.call.repeat}` : ''}`;
   const timer = T.call.timer(view.seconds);
   // карточка: повод — всегда, дальше — последние ответы, сколько помещается
+  const streetOnly = view.address?.streetNode !== undefined;
+  const placeHint = view.addressPending ? T.call.hintAddress : streetOnly ? T.call.hintStreet : null;
   const address = view.address ? T.call.address(view.address) : view.addressPending ? T.call.addressUnknown : null;
   const addr: CardRow[] = address ? [{ label: T.call.addressLabel, value: address }] : [];
   const rest = L.rows - 1 - addr.length;
@@ -177,7 +179,7 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
                     <RoundedRect x={r.x} y={L.tabs.y + 8} width={r.w} height={L.tabs.h - 16} r={14} color={on ? UI.line : UI.panel} />
                     {small ? <Label font={small} variants={[tabNames[i]]} cx={r.x + r.w / 2} y={L.tabs.y + L.tabs.h / 2 + 4 * s} max={r.w - 8} color={on ? UI.text : UI.dim} /> : null}
                     {/* в группе есть вопрос, который может решить форму (docs/specs/2026-11-call-flow.md, §5) */}
-                    {(g.questions.some(q => q.hint) || (g.id === 'place' && view.addressPending)) ? <Circle cx={r.x + r.w - 7} cy={L.tabs.y + 13} r={3.5 * s} color={UI.amber} /> : null}
+                    {(g.questions.some(q => q.hint) || (g.id === 'place' && placeHint)) ? <Circle cx={r.x + r.w - 7} cy={L.tabs.y + 13} r={3.5 * s} color={UI.amber} /> : null}
                   </Group>
                 );
               })}
@@ -224,7 +226,7 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
               onPress={() => { tick(); setGroup(g.id); }}
               accessibilityRole="tab"
               accessibilityState={{ selected: g.id === group }}
-              accessibilityLabel={T.call.tabLabel(T.call.tabs[g.id]) + (g.id === 'place' && view.addressPending ? `. ${T.call.hintAddress}` : '')}
+              accessibilityLabel={T.call.tabLabel(T.call.tabs[g.id]) + (g.id === 'place' && placeHint ? `. ${placeHint}` : '')}
               testID={`call-tab-${g.id}`}
             />
           ))
@@ -270,7 +272,7 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
                 testID: `call-crew-${i}`,
               })),
             ]}
-            note={view.passClosed ? T.crews.passClosed(view.clinicHours[0], view.clinicHours[1]) : undefined}
+            note={view.passClosed ? T.crews.passClosed(view.clinicHours[0], view.clinicHours[1]) : streetOnly ? T.call.hintStreet : undefined}
             actions={[
               { label: T.crews.more, onPress: () => setAsking(true), testID: 'call-more' },
               { label: T.crews.hold, onPress: onHold, testID: 'call-hold' },

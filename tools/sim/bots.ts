@@ -20,6 +20,8 @@ export interface Bot {
   hospital?: 'suggested' | 'last';
   /** передаёт неотложные в поликлинику в её часы (срез, С5); false — никогда */
   clinic?: boolean;
+  /** Уточняет ориентир, если звонящий назвал только улицу. */
+  preciseAddress?: boolean;
 }
 
 /** Вопросы «по правилам»: сознание, дыхание, лицо и руки, боль, кожа — то, что открывает угрозу жизни; и как пройти к
@@ -27,7 +29,7 @@ export interface Bot {
 export const RULE_QUESTIONS = ['q.conscious', 'q.breathing', 'q.face', 'q.pain_where', 'q.skin', 'q.access'] as const;
 
 export const BOTS: Record<string, Bot> = {
-  rules: { name: 'по правилам', questions: RULE_QUESTIONS, form: 'known', ordered: true, reserve: 1 },
+  rules: { name: 'по правилам', questions: RULE_QUESTIONS, form: 'known', ordered: true, reserve: 1, preciseAddress: true },
   askAll: { name: 'спрашивает всё', questions: 'all', form: 'known', ordered: true, reserve: 1 },
   noQuestions: { name: 'без вопросов', questions: [], form: 'known', ordered: true, reserve: 1 },
   allEmergency: { name: 'всё экстренно', questions: [], form: 'emergency', ordered: true, reserve: 0 },
@@ -47,6 +49,7 @@ export function botMove(ctx: ShiftCtx, s: Shift, bot: Bot): Command | null {
   if (s.open) {
     const call = callOf(s, s.open)!;
     if (call.addressPending) return { c: 'ask', q: 'q.address' };
+    if (call.addr?.streetNode !== undefined && (bot.preciseAddress || (call.form === 'urgent' && bot.clinic !== false && clinicOpen(ctx, s) && !call.clinic))) return { c: 'ask', q: 'q.landmark' };
     const list = bot.questions === 'all' ? Object.keys(ctx.db.phone.questions).sort() : bot.questions;
     if (call.form === null) {
       const next = list.find(q => !call.asked.some(a => a.q === q));
