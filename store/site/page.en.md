@@ -55,8 +55,7 @@ This is a game, not training. If you need help in Russia, call 103 or 112.
 ## The call
 
 The caller is rarely the patient: a daughter, a neighbour, a passer-by. Each knows something different; some get
-confused, some say «I don't know». Every question costs minutes of the shift while others wait on the line. While you
-talk, the shift clock stands still.
+confused, some say «I don't know». Each question uses up shift time while other callers wait. The clock pauses while you decide what to ask.
 
 ## The city
 
@@ -72,5 +71,10 @@ guidelines. There is no first-aid advice and no doses in the game, and no blood 
 ## Done and in progress
 
 «The first week» is done: seven shifts in order, a station between shifts and a free shift after the week. In progress:
-a second district and a second week, flashing lights on the map, and a free shift with a
-choice of district. The game will come out in RuStore for Android, offline and without sign-up.
+finding out the address during the call, a second district, a second week and the option to choose a district in Free Shift.
+
+Ambulances on the map show their crew numbers. Their lights flash on the way to a call or while taking a patient to hospital.
+With Reduce Motion enabled, the lights stay on steadily. The title screen now shows the dispatch room at night, and the game
+has new sounds and redesigned shift and week summaries.
+
+The game will come out in RuStore for Android, offline and without sign-up.
