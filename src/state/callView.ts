@@ -56,6 +56,7 @@ export interface CallView {
   said: string;
   /** улица и дом; у карты без адресов — нет */
   address: CallAddress | null;
+  addressPending: boolean;
   rows: CardRow[];
   /** на линии в этом разговоре, игровых секунд */
   seconds: number;
@@ -142,10 +143,10 @@ export function callView(ctx: ShiftCtx, s: Shift, id: string): CallView | null {
         }))
       : [];
   return {
-    id: call.id, no: callNo(call.id), who: call.truth.relation.caller, picture: pictureOf(call), self: kind.self, repeat, said, address: addressOf(ctx, s, call), rows,
+    id: call.id, no: callNo(call.id), who: call.truth.relation.caller, picture: pictureOf(call), self: kind.self, repeat, said, address: addressOf(ctx, s, call), addressPending: !!call.addressPending, rows,
     seconds: Math.floor((s.t - (call.openedAt ?? s.t)) / 1000), groups, form: call.form, options,
-    pass: call.form === 'urgent' && clinicOpen(ctx, s) && !call.clinic,
-    passClosed: call.form === 'urgent' && ctx.setup.clinic && !clinicOpen(ctx, s) && !call.clinic,
+    pass: !call.addressPending && call.form === 'urgent' && clinicOpen(ctx, s) && !call.clinic,
+    passClosed: !call.addressPending && call.form === 'urgent' && ctx.setup.clinic && !clinicOpen(ctx, s) && !call.clinic,
     me: sinceOpen.length ? { kind: 'asked', text: db.phone.questions[sinceOpen[sinceOpen.length - 1].q].text } : dialed ? { kind: 'dial' } : { kind: 'answer' },
     dialed: dialed && !sinceOpen.length,
     clinicMin: [CLINIC_ARRIVE[0] / 60_000, CLINIC_ARRIVE[1] / 60_000],
