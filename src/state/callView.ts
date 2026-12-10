@@ -4,9 +4,8 @@
 import { QUESTION_GROUPS, type FormKind, type QuestionGroup } from '../content/types';
 import { fnv1a } from '../engine/core/hash';
 import { AGAIN, CLINIC_ARRIVE, CLINIC_HOURS } from '../engine/rules';
-import { type CallRec, crewOf, crewOptions, type Shift, type ShiftCtx, clinicOpen } from '../engine/shift';
+import { type CallAddress, type CallRec, crewOf, crewOptions, type Shift, type ShiftCtx, clinicOpen } from '../engine/shift';
 import { mayDecide } from '../engine/form';
-import { callAddress } from '../map/address';
 import { type Heard, render } from '../engine/talk';
 
 export interface QuestionView {
@@ -36,18 +35,11 @@ export interface CrewChoice {
   redirect: boolean;
 }
 
-/** Адрес вызова словами звонящего (игра владельца 22.11.2026): улица и дом из OpenStreetMap у точки вызова; на улице —
- *  «у дома»; ближайший дом дальше 150 м — «около дома». После «адрес не тот» — уже верный. */
-export interface CallAddress {
-  street: string;
-  house: string;
-  outside: boolean;
-  far: boolean;
-}
+export type { CallAddress } from '../engine/shift';
 
-export function addressOf(ctx: ShiftCtx, s: Shift, call: CallRec): CallAddress | null {
-  const a = callAddress(ctx.city.map, call.node, `${s.seed}:${call.id}`);
-  return a ? { street: a.street, house: a.house, far: a.far, outside: call.truth.where === 'street' } : null;
+/** Адрес, который назвал звонящий. До ответа на звонок адрес ещё неизвестен. */
+export function addressOf(_ctx: ShiftCtx, _s: Shift, call: CallRec): CallAddress | null {
+  return call.addr ?? null;
 }
 
 export interface CallView {
