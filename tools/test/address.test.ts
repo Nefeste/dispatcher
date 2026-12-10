@@ -220,7 +220,9 @@ describe('адрес вызова', () => {
       const addr = callView(ctx, s, call.id)!.address;
       if (addr?.streetNode === undefined) throw new Error('В карточке нет приблизительной точки');
       const point = addr.streetNode;
-      expect(point).toBe(middleOfStreet(map, addr.street));
+      const middle = middleOfStreet(map, addr.street);
+      if (middle === undefined) throw new Error('У улицы нет срединного узла');
+      expect(point).toBe(middle);
       expect(addr.house).toBe('');
       expect(T.call.address(addr)).toContain('дом не узнан');
       expect(apply(ctx, s, { c: 'ask', q: 'q.address' })).toBeNull();
