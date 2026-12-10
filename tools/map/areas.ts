@@ -24,6 +24,7 @@ export function area(id: string): Area {
 
 /** Зеркало Overpass, которое отвечает из сессий студии (основной overpass-api.de — нет), и запрос района. */
 export const OVERPASS = 'https://maps.mail.ru/osm/tools/overpass/api/interpreter';
+export const LANDMARK_OVERPASS = 'https://maps.vk.com/osm/tools/overpass/api/interpreter';
 
 export function overpassQuery(a: Area): string {
   const b = a.bbox.join(',');
@@ -50,3 +51,18 @@ export function addrQuery(a: Area): string {
   return `[out:json][timeout:180];(nwr["addr:housenumber"]["addr:street"](${a.bbox.join(',')}););out tags center;`;
 }
 
+
+/** Уличные ориентиры (часть А): виды мест, которым можно привязать известную точку вызова. */
+export function landmarkQuery(a: Area): string {
+  const b = a.bbox.join(',');
+  return [
+    '[out:json][timeout:90];(',
+    `nwr["highway"="bus_stop"](${b});`,
+    `nwr["amenity"~"^(school|kindergarten|marketplace|pharmacy)$"](${b});`,
+    `nwr["shop"~"^(supermarket|convenience|grocery)$"](${b});`,
+    `nwr["leisure"="park"](${b});`,
+    `way["bridge"]["highway"](${b});`,
+    `nwr["railway"="station"]["station"="subway"](${b});`,
+    ');out body center;',
+  ].join('');
+}

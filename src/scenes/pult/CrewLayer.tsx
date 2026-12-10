@@ -10,6 +10,7 @@ import type { Route } from '../../engine/road/pos';
 import type { Shift, ShiftCtx } from '../../engine/shift';
 import type { MapData } from '../../map/format';
 import { crewNo } from '../../state/callView';
+import { T } from '../../i18n';
 import { knownCallNode } from '../../engine/shift';
 import { useLessMotion } from '../../ui/motion';
 import { CallMark, CrewMark, PlaceMark, RouteLine } from '../../ui/map/Marks';
@@ -69,7 +70,7 @@ export function CrewLayer({ ctx, shift, pos, zoom }: { ctx: ShiftCtx; shift: Shi
         const node = knownCallNode(c);
         if (node === null) return null;
         const form = c.form === 'emergency' || c.form === 'urgent' ? c.form : null;
-        return <CallMark key={c.id} x={at(node)[0]} y={at(node)[1]} zoom={zoom} color={form ? FORM_MARK[form] : UNDECIDED} emergency={form === 'emergency'} street={c.addr?.streetNode === undefined ? undefined : c.addr.street} font={font} />;
+        return <CallMark key={c.id} x={at(node)[0]} y={at(node)[1]} zoom={zoom} color={form ? FORM_MARK[form] : UNDECIDED} emergency={form === 'emergency'} street={c.addr?.approxNode === undefined ? undefined : c.addr.landmark ? T.call.landmark[c.addr.landmark] : c.addr.street} font={font} />;
       })}
       {shift.crews.map((c, i) => (
         <CrewMark key={c.id} i={i} pos={pos} zoom={zoom} label={String(crewNo(c.id))} color={colorOf(c)} busy={busy(c)} siren={siren(c)} blink={blink} font={font} dx={off[i][0]} dy={off[i][1]} />

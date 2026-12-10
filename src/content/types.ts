@@ -60,6 +60,8 @@ export interface ScriptedRing {
   first?: 'clear' | 'vague';
   /** звонящий называет адрес только в ответ на вопрос о месте */
   askAddress?: true;
+  /** Учебный звонок с улицы уточняет ориентир отдельным вопросом. */
+  askLandmark?: true;
 }
 
 export interface ShiftSetup {

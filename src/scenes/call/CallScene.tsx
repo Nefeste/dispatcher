@@ -75,7 +75,7 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
   const who = `${whoWord}${view.repeat && !view.clinic ? ` · ${T.call.repeat}` : ''}`;
   const timer = T.call.timer(view.seconds);
   // карточка: повод — всегда, дальше — последние ответы, сколько помещается
-  const streetOnly = view.address?.streetNode !== undefined;
+  const streetOnly = view.address?.approxNode !== undefined && !view.address.landmark;
   const placeHint = view.addressPending ? T.call.hintAddress : streetOnly ? T.call.hintStreet : null;
   const address = view.address ? T.call.address(view.address) : view.addressPending ? T.call.addressUnknown : null;
   const addr: CardRow[] = address ? [{ label: T.call.addressLabel, value: address }] : [];

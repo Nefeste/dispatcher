@@ -1,6 +1,8 @@
 // Все строки для игрока (AGENTS.md): экраны читают `T.раздел.ключ` в момент отрисовки, не в константах модуля.
 // Тексты содержания (звонящие, вопросы, болезни) — в content/. В прототипе — только русский.
 import { APP_BUILD, APP_VERSION } from '../version';
+import type { LandmarkKind } from '../map/landmarks';
+import { LANDMARK_WORDS } from './landmarks';
 
 const nb = '\u00a0';
 
@@ -150,8 +152,9 @@ export const T = {
     hintAddress: 'Спросите адрес, чтобы послать бригаду',
     hintStreet: 'Уточните ориентир, чтобы бригада не искала место',
     /** адрес вызова: «ул. Минина, 3А»; на улице — «у дома»; дом далеко — «около дома» */
-    address: (a: { street: string; house: string; outside: boolean; far: boolean; streetNode?: number }) =>
-      a.streetNode !== undefined ? `${a.street}, дом не узнан` : a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
+    landmark: LANDMARK_WORDS,
+    address: (a: { street: string; house: string; outside: boolean; far: boolean; approxNode?: number; landmark?: LandmarkKind }) =>
+      a.landmark ? LANDMARK_WORDS[a.landmark] : a.approxNode !== undefined ? `${a.street}, дом не узнан` : a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
     quote: (s: string) => `«${s}»`,
     tabLabel: (name: string) => `Вопросы: ${name}`,
     cost: (s: number) => `${s} с`,
@@ -247,7 +250,7 @@ export const T = {
   snag: {
     head: { door: 'не можем попасть в подъезд', address: 'адрес не тот', victim: 'на месте второй пострадавший' } as const,
     streetHead: 'не можем найти место',
-    streetLead: 'Бригада на указанной улице. Можно уточнить ориентир у звонящего или дать бригаде время на поиск.',
+    streetLead: 'Бригада у указанного места. Можно уточнить ориентир у звонящего или дать бригаде время на поиск.',
     title: (crew: number, no: number, what: string) => `Бригада ${crew} · вызов № ${no}: ${what}`,
     says: {
       door: 'Домофон не отвечает, дверь закрыта. Перезвонить звонящему за кодом — минута вашего времени; ждать — пока кто-нибудь откроет.',
@@ -525,6 +528,7 @@ export const T = {
     formEmergency: 'Не отвечает — это угроза жизни. Решите: «Экстренная»',
     sendNearest: 'Экстренный — ближайшей бригаде: она первая в списке',
     askAddress: 'Спросите адрес во вкладке «Место».',
+    askLandmark: 'Спросите «Что рядом?» во вкладке «Место».',
     askSafe: 'Звонит сам больной. Убедитесь, что угрозы нет: «Сознание» → «Как дышит?»',
     formUrgent: 'Угрозы жизни не слышно — «Неотложная»',
     sendUrgent: 'Неотложному — общепрофильная бригада, когда экстренные не ждут. Можно и «Оставить ждать»',

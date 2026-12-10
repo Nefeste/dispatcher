@@ -12,6 +12,8 @@ import { ADDRESS_LOCAL_SEARCH, ADDRESS_SEARCH_RADIUS_M, AGAIN, ANSWER, ANSWER_OP
 import { advance, apply, knownCallNode, nextEvent, newShift, replay, shiftCtx } from '../../src/engine/shift';
 import { addressesAt, callAddress, middleOfStreet } from '../../src/map/address';
 import { UNIT_CM } from '../../src/map/format';
+import { landmarkAt } from '../../src/map/landmarks';
+import { callHint } from '../../src/state/tutorial';
 import { loadMap } from '../../src/map/load';
 import { addressOf, callView } from '../../src/state/callView';
 import { crewCard } from '../../src/state/crewView';
@@ -207,7 +209,7 @@ describe('адрес вызова', () => {
   });
 
   test('улица даёт приблизительную точку; поиск рядом и запрос вдали ведут к настоящему месту', () => {
-    const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
+    const ctx = { ...shiftCtx(DB, MED, weekShifts()[1].id, map), addressRules: 'street' } as const;
     const cases = new Set<'near' | 'far'>();
     for (let seed = 1; seed <= 400 && cases.size < 2; seed++) {
       const s = newShift(ctx, seed);
@@ -218,8 +220,8 @@ describe('адрес вызова', () => {
       expect(knownCallNode(call)).toBeNull();
       expect(apply(ctx, s, { c: 'ask', q: 'q.address' })).toBeNull();
       const addr = callView(ctx, s, call.id)!.address;
-      if (addr?.streetNode === undefined) throw new Error('В карточке нет приблизительной точки');
-      const point = addr.streetNode;
+      if (addr?.approxNode === undefined) throw new Error('В карточке нет приблизительной точки');
+      const point = addr.approxNode;
       const middle = middleOfStreet(map, addr.street);
       if (middle === undefined) throw new Error('У улицы нет срединного узла');
       expect(point).toBe(middle);
@@ -251,15 +253,43 @@ describe('адрес вызова', () => {
         expect(call.snag).toMatchObject({ kind: 'address', streetSearch: true, node: call.node });
         expect(apply(ctx, s, { c: 'snag', call: call.id, act: 'phone' })).toBeNull();
       }
-      expect(call.addr?.streetNode).toBeUndefined();
+      expect(call.addr?.approxNode).toBeUndefined();
       expect(knownCallNode(call)).toBe(call.node);
       cases.add(kind);
     }
     expect([...cases].sort()).toEqual(['far', 'near']);
   });
 
+  test('третий учебный звонок приводит к настоящему ориентиру на карте района', () => {
+    const ctx = shiftCtx(DB, MED, weekShifts()[0].id, map);
+    const s = newShift(ctx, 5);
+    for (let i = 0; i < 2; i++) {
+      advance(ctx, s, nextEvent(ctx, s));
+      expect(apply(ctx, s, { c: 'answer' })).toBeNull();
+      expect(apply(ctx, s, { c: 'form', form: 'none' })).toBeNull();
+    }
+    advance(ctx, s, nextEvent(ctx, s));
+    expect(apply(ctx, s, { c: 'answer' })).toBeNull();
+    const call = s.calls.find(c => c.id === s.open)!;
+    expect(callHint(ctx, s, call.id)).toBe('askLandmark');
+    expect(knownCallNode(call)).toBeNull();
+    expect(apply(ctx, s, { c: 'ask', q: 'q.landmark' })).toBeNull();
+    const landmark = landmarkAt(ctx.city.map, call.node);
+    const view = callView(ctx, s, call.id)!;
+    if (!landmark || !view.address) throw new Error('У учебного звонка нет ориентира');
+    expect(view.address).toMatchObject({ house: '', landmark: landmark.kind, approxNode: landmark.node });
+    expect(knownCallNode(call)).toBe(landmark.node);
+    const words = T.call.landmark[landmark.kind];
+    expect(view.said.toLowerCase()).toContain(words);
+    expect(T.call.address(view.address)).toBe(words);
+    expect(apply(ctx, s, { c: 'form', form: 'emergency' })).toBeNull();
+    const crew = callView(ctx, s, call.id)!.options[0].crew;
+    expect(apply(ctx, s, { c: 'send', call: call.id, crew })).toBeNull();
+    expect(s.crews.find(c => c.id === crew)?.route?.nodes.at(-1)).toBe(landmark.node);
+  });
+
   test('карточка вызова, бригада и окно ждущего — один адрес; на улице — «у дома»', () => {
-    const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
+    const ctx = { ...shiftCtx(DB, MED, weekShifts()[1].id, map), addressRules: 'street' } as const;
     const s = newShift(ctx, 5);
     for (let k = 0; k < 6; k++) {
       advance(ctx, s, nextEvent(ctx, s));

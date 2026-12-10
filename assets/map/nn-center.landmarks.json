@@ -1,0 +1,29 @@
+{
+  "id": "nn-center",
+  "bbox": [
+    56.275,
+    43.93,
+    56.355,
+    44.03
+  ],
+  "licence": "ODbL-1.0",
+  "attribution": "© участники OpenStreetMap — https://www.openstreetmap.org/copyright",
+  "source": {
+    "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+    "query": "[out:json][timeout:90];(nwr[\"highway\"=\"bus_stop\"](56.275,43.93,56.355,44.03);nwr[\"amenity\"~\"^(school|kindergarten|marketplace|pharmacy)$\"](56.275,43.93,56.355,44.03);nwr[\"shop\"~\"^(supermarket|convenience|grocery)$\"](56.275,43.93,56.355,44.03);nwr[\"leisure\"=\"park\"](56.275,43.93,56.355,44.03);way[\"bridge\"][\"highway\"](56.275,43.93,56.355,44.03);nwr[\"railway\"=\"station\"][\"station\"=\"subway\"](56.275,43.93,56.355,44.03););out body center;",
+    "osmBase": "2026-12-10T19:04:03Z",
+    "sha256": "05eb02539504f270ebc793aa512a09d11cc3d1d87591ce21747989d6dc51f63a",
+    "bytes": 477816
+  },
+  "rule": {
+    "radiusM": 150
+  },
+  "output": {
+    "file": "src/map/generated/nn-center.landmarks.ts",
+    "sha256": "214d41f109c7d44ea5c17864f7cbf960fa3905a10ec56892520e9a2c20bc7785",
+    "elements": 1126,
+    "used": 1006,
+    "covered": 2026
+  },
+  "builder": "tools/map/landmarks.ts"
+}

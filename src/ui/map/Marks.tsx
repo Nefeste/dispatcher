@@ -96,7 +96,7 @@ export function CallMark({ x, y, zoom, color, emergency, street, font }: { x: nu
       <Circle cx={0} cy={0} r={26} color={color} style="stroke" strokeWidth={2}>
         <DashPathEffect intervals={[4, 4]} />
       </Circle>
-      {font ? <Text x={-font.measureText(street).width / 2} y={40} text={street} font={font} color={color} /> : null}
+      {font ? <Text x={-font.getTextWidth(street) / 2} y={40} text={street} font={font} color={color} /> : null}
     </Group>
   );
   return (

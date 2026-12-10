@@ -240,6 +240,7 @@ try {
   const tap = (id: string) => page.getByTestId(id).first().click({ timeout: 1500 }).then(() => true, () => false);
   let addressChecked = false;
   let flowAddressChecked = false;
+  let landmarkChecked = false;
   let calls = 1, reports = 0, held = 0, picked = 0, shotReport = false, shotWaiting = false, dialed = 0, lastTile = 0, snags = 0, onsite = 0;
   for (let i = 0; i < 3000; i++) {
     if (await visible('end')) break;
@@ -294,7 +295,12 @@ try {
       const placeLabel = await page.getByTestId('call-tab-place').getAttribute('aria-label').catch(() => null);
       if (placeLabel?.includes('Спросите адрес')) {
         await page.getByTestId('call-tab-place').click();
-        await page.getByTestId('call-q-q.address').click();
+        await page.getByTestId(calls === 2 && !landmarkChecked ? 'call-q-q.landmark' : 'call-q-q.address').click();
+        if (calls === 2 && !landmarkChecked) {
+          const reply = (await page.getByTestId('call-said').getAttribute('aria-label')) ?? '';
+          if (!/у (остановки|школы|детского сада|магазина|рынка|аптеки|парка|моста|станции метро)/i.test(reply)) throw new Error(`Учебный звонок без ориентира: ${reply}`);
+          landmarkChecked = true;
+        }
         const label = await page.getByTestId('call-tab-place').getAttribute('aria-label');
         if (label?.includes('Спросите адрес')) throw new Error('Адрес остался неизвестным после вопроса');
         if (calls >= 3) flowAddressChecked = true;
@@ -337,6 +343,7 @@ try {
     } else await page.waitForTimeout(100);
   }
   if (!addressChecked) throw new Error('Учебный звонок об адресе не проверен');
+  if (!landmarkChecked) throw new Error('Учебный звонок об ориентире не проверен');
   if (!flowAddressChecked) throw new Error('Уточнение адреса в потоке звонков не проверено');
   await see(page, 'end-emergency', 'Экстренные с доездом до 20 минут');
   console.log(`смена: ${calls} звонков, ${reports} докладов с больницей, ${held} ждали, ${picked} посланы с пульта, ${dialed} перезвон, ${snags} просьб на месте, ${onsite} вставок на месте`);
