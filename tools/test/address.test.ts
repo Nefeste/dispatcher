@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
+import { arrival } from '../../src/engine/road/pos';
 import { ADDRESS_LOCAL_SEARCH, ADDRESS_SEARCH_RADIUS_M, AGAIN, ANSWER, ANSWER_OPENING } from '../../src/engine/rules';
 import { advance, apply, knownCallNode, nextEvent, newShift, replay, shiftCtx } from '../../src/engine/shift';
 import { addressesAt, callAddress, middleOfStreet } from '../../src/map/address';
@@ -233,8 +234,9 @@ describe('адрес вызова', () => {
       const crew = callView(ctx, s, call.id)!.options[0].crew;
       expect(apply(ctx, s, { c: 'send', call: call.id, crew })).toBeNull();
       const sent = s.crews.find(c => c.id === crew)!;
-      expect(sent.route?.nodes.at(-1) ?? sent.node).toBe(point);
-      advance(ctx, s, sent.until - s.t);
+      if (!sent.route) throw new Error('У бригады нет маршрута к улице');
+      expect(sent.route.nodes.at(-1)).toBe(point);
+      advance(ctx, s, Math.max(1, arrival(sent.route) - s.t));
       expect(call.arrivedAt).toBeNull();
       const t = s.t;
       if (near) {
