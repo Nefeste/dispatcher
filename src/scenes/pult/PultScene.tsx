@@ -46,7 +46,7 @@ export interface WaitingTile {
   minutes: number;
   /** сколько раз перезванивали */
   repeats: number;
-  addressPending: boolean;
+  addressPending?: boolean;
 }
 
 export interface PultProps {
