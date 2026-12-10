@@ -20,6 +20,7 @@ import {
 } from './rules';
 import { formByKnown, formByTruth, threatsHeard } from './form';
 import { ask as askCaller, type Answer, firstWords, type Heard, type Learned } from './talk';
+import { callAddress, type Address } from '../map/address';
 import type { MapData } from '../map/format';
 
 /** Что не меняется за смену: база, карта, дороги, город. Строится один раз (`shiftCtx`). */
@@ -144,6 +145,10 @@ export interface Decision {
   threats: string[];
 }
 
+export interface CallAddress extends Address {
+  outside: boolean;
+}
+
 export interface CallRec {
   id: string;
   /** правда вызова: экран её не видит (ADR 0005), ему — src/state/callView.ts */
@@ -157,6 +162,8 @@ export interface CallRec {
   openedAt: number | null;
   /** диспетчер сам перезвонил ждущему (игра владельца 22.11.2026): когда в последний раз; нет — не перезванивал */
   dialedAt?: number;
+  /** адрес, известный диспетчеру; отсутствует до ответа на звонок */
+  addr?: CallAddress | null;
   /** первые слова и повод */
   first: { reason: string; words: string; learned: Learned[] } | null;
   asked: Asked[];
@@ -316,6 +323,11 @@ export function newShift(ctx: ShiftCtx, seed: number, lineup: Lineup = NO_LINEUP
 
 export const callOf = (s: Shift, id: string) => s.calls.find(c => c.id === id);
 export const crewOf = (s: Shift, id: string) => s.crews.find(c => c.id === id);
+
+function updateAddress(ctx: ShiftCtx, s: Shift, call: CallRec): void {
+  const house = callAddress(ctx.city.map, call.node, `${s.seed}:${call.id}`);
+  call.addr = house ? { ...house, outside: call.truth.where === 'street' } : null;
+}
 const repeatIn = (s: Shift, key: string) => {
   const r = rngOf(s, `repeat:${key}`);
   return r.range(REPEAT[0], REPEAT[1]);
@@ -688,6 +700,7 @@ function fireAll(ctx: ShiftCtx, s: Shift): void {
     if (g.kind === 'door') reach(ctx, s, c, crew);
     else if (g.kind === 'address') {
       c.node = g.node!;
+      updateAddress(ctx, s, c);
       const sent = send(ctx.road, timesAt(ctx, t), crew, c.id, c.node, t);
       if (sent) {
         setCrew(s, sent);
@@ -850,6 +863,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
         call.answeredAt = s.t;
         const fw = firstWords(ctx.db, call.truth);
         call.first = { reason: fw.reason, words: fw.words, learned: fw.learned };
+        updateAddress(ctx, s, call);
         for (const l of fw.learned) call.heard[l.f] = l.heard;
       } else {
         // повторный звонок по вызову, который ждёт бригаду: тот же разговор, решение можно поменять
