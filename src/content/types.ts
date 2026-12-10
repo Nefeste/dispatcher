@@ -58,6 +58,8 @@ export interface ScriptedRing {
   params?: Record<string, string>;
   /** первые слова: `clear` — сразу о главном, `vague` — смутное «плохо»; нет — как у всех (доля `say` повода) */
   first?: 'clear' | 'vague';
+  /** звонящий называет адрес только в ответ на вопрос о месте */
+  askAddress?: true;
 }
 
 export interface ShiftSetup {
