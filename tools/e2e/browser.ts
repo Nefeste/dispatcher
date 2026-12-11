@@ -18,6 +18,7 @@ import { T } from '../../src/i18n';
 import { SAVE_V } from '../../src/state/session';
 import { afterShift, decide, lineupOf, newStation, reportOf } from '../../src/engine/station';
 import { keysOf } from '../../src/state/station';
+import { FREE, freeId } from '../../src/state/free';
 import { KEYS } from '../../src/state/storage';
 import { firstWeek, weekShifts } from '../../src/state/week';
 import { addEntry, entryOf, newWeekLog } from '../../src/state/weekLog';
@@ -601,6 +602,40 @@ try {
     await see(page, 'title-name');
   }
   await see(page, 'title-name');
+
+  // В свободной смене район и погода отличают номер смены и лучший итог. Сохранённый номер ведёт на ту же карту.
+  {
+    const oldId = freeId(FREE.first);
+    const snowId = freeId({ ...FREE.first, district: 'nn-avtozavod', weather: 'snow' });
+    const progress = JSON.parse(WEEK[6][KEYS.progress]);
+    progress.best[oldId] = { inNorm: 4, emergency: 9, urgentMedian: null, accepted: 12 };
+    progress.best[snowId] = { inNorm: 7, emergency: 9, urgentMedian: null, accepted: 12 };
+    await put({ ...WEEK[6], [KEYS.progress]: JSON.stringify(progress) });
+    await page.getByTestId('title-start').click();
+    await see(page, 'free-district', 'Центр и Канавино');
+    await see(page, 'week-free', 'Лучший итог такой смены: 4 из 9');
+    await page.getByTestId('free-district').click();
+    await see(page, 'free-district', 'Автозаводский и Ленинский районы');
+    await page.getByText('Лучший итог такой смены: 4 из 9').waitFor({ state: 'detached' });
+    await page.getByTestId('free-weather').click();
+    await see(page, 'free-weather', 'Гололёд');
+    await page.getByTestId('free-weather').click();
+    await see(page, 'free-weather', 'Снегопад');
+    await see(page, 'week-free', 'Лучший итог такой смены: 7 из 9');
+    await page.getByTestId('free-go').click();
+    await see(page, 'insert');
+    await page.getByTestId('insert').click();
+    await see(page, 'intro', 'Автозаводский и Ленинский районы');
+    await page.getByTestId('intro-go').click();
+    await see(page, 'shift-conditions', 'Снегопад');
+    await snap(page, 'free-avtozavod-snow');
+    await page.waitForFunction(([key, id]) => JSON.parse(localStorage.getItem(key) ?? 'null')?.setup === id, [KEYS.current, snowId]);
+    await page.reload();
+    await page.getByTestId('title-resume').click();
+    await see(page, 'shift-conditions', 'Снегопад');
+    await see(page, 'map-osm', 'OpenStreetMap');
+    await page.getByTestId('map-back').click();
+  }
 
   // Сохранённая очередь на узком экране с самым крупным текстом. До последнего вызова
   // с адресом нужно прокрутить список.

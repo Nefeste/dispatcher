@@ -93,7 +93,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     if (place) setScene({ place, line: view.line });
   };
   const hint = pultHint(ctx, s);
-  const district = ctx.setup.week ? T.map.districts[ctx.city.map] : undefined;
+  const district = T.map.districts[ctx.city.map];
   const closed = ctx.setup.hospitalClosed && ctx.db.cities[ctx.setup.city].hospitals.find(h => h.id === ctx.setup.hospitalClosed);
   const conditions = [
     ...(ctx.setup.weather ? [T.intro.weather[ctx.setup.weather]] : []),
