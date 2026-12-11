@@ -12,6 +12,7 @@ import { T } from '../i18n';
 import { textScale } from '../ui/textScale';
 import { GLASS, UI } from '../scenes/palette';
 import { pultLayout } from '../scenes/pult/layout';
+import { freeOf, setupOf } from '../state/free';
 import { LOAD_STEPS, type LoadStep, prepare } from '../state/session';
 import { weekRows, weeksOf } from '../state/week';
 import { useEased } from '../ui/anim';
@@ -35,13 +36,19 @@ const PICTURES: number[] = [
 // картинки не загрузились — игра идёт: сцена сама возьмёт файл, когда он понадобится
 const loadPictures = () => Asset.loadAsync(PICTURES).then(() => {}, () => {});
 
-/** «Понедельник, утро» и «Смена 1 · 08:00–10:00» — у смены недели; у свободной смены строк нет. */
+/** Название и время смены, а у свободной — ещё район. */
 function shiftLine(shiftId: string): { day: string; time: string } | null {
   for (const w of weeksOf()) {
     const r = weekRows({}, DB, w.id).find(x => x.id === shiftId);
     if (r) return { day: r.day, time: T.loading.shift(r.n, T.pult.clock(r.from), T.pult.clock(r.to)) };
   }
-  return null;
+  const choice = freeOf(shiftId);
+  const setup = choice ? setupOf(shiftId) : null;
+  if (!choice || !setup) return null;
+  const district = T.map.districts[DB.cities[setup.city].map];
+  const time = [district, T.pult.clock(setup.start) + '–' + T.pult.clock(setup.start + setup.length)];
+  if (choice.weather) time.push(T.free.weather[choice.weather]);
+  return { day: T.free.title, time: time.join(' · ') };
 }
 
 /** `hold` — для сценария в браузере: загружено — экран ждёт касания, а не уходит сам. */

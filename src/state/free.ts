@@ -1,14 +1,19 @@
 // «Свободная смена» (docs/08-game-design.md, §8: «После недели — «Свободная смена»: район, час, длина и число бригад по
-// выбору игрока»; срез, часть С8в): район пока один, остальное — выбор игрока. Запись смены собирается из выбора, а
-// выбор — из номера смены `shift.free.h<час>.l<часов>.g<общепрофильных>.r<реанимационных>`: так сохранение, разбор и
-// лучший итог работают с ней как с записью из `content/shifts/`. Открывается, когда пройдена вся «Первая неделя» —
-// у каждой её смены есть итог (неделя заново её не закрывает). Без React: проверяется тестом.
+// выбору игрока»; С8в и В4): запись смены собирается из её номера. Сохранение, разбор и лучший итог работают с ней
+// как с записью из content/shifts/. Открывается после «Первой недели», когда у каждой смены есть итог.
 import { DB } from '../content/generated/db';
-import type { Db, ShiftSetup } from '../content/types';
+import type { Db, ShiftSetup, ShiftWeather } from '../content/types';
 import type { Best } from './progress';
 import { firstWeek, weekPlayed, weekShifts } from './week';
 
+const DISTRICTS = ['nn-center', 'nn-avtozavod'] as const;
+type FreeDistrict = (typeof DISTRICTS)[number];
+
 export interface FreeChoice {
+  /** Без выбора — район первой недели. */
+  district?: FreeDistrict;
+  /** Без выбора — обычная скорость дорог. */
+  weather?: ShiftWeather;
   /** час начала, 0–23 */
   hour: number;
   /** длина, часов */
@@ -21,6 +26,8 @@ export interface FreeChoice {
 
 /** Что можно выбрать: границы — как в сменах недели (§8 геймдизайна: от 3 до 5 общепрофильных и одна реанимационная). */
 export const FREE = {
+  districts: DISTRICTS,
+  weather: [undefined, 'ice', 'snow'] as readonly (ShiftWeather | undefined)[],
   hours: [2, 4] as readonly number[],
   general: { min: 3, max: 6 },
   resus: { min: 0, max: 1 },
@@ -31,29 +38,37 @@ export const FREE = {
 const PREFIX = 'shift.free';
 
 export function freeId(c: FreeChoice): string {
-  return `${PREFIX}.h${c.hour}.l${c.hours}.g${c.general}.r${c.resus}`;
+  const base = `${PREFIX}.h${c.hour}.l${c.hours}.g${c.general}.r${c.resus}`;
+  const district = c.district ?? DISTRICTS[0];
+  // Центр с обычной скоростью и прежним временем года продолжает использовать старые сохранения и рекорды.
+  return district === DISTRICTS[0] && !c.weather ? base : `${base}.d${district}.w${c.weather ?? 'clear'}`;
 }
 
 /** Выбор из номера смены; не «свободная» или вне границ — null. */
 export function freeOf(id: string): FreeChoice | null {
-  const m = /^shift\.free\.h(\d{1,2})\.l(\d)\.g(\d)\.r(\d)$/.exec(id);
-  if (!m) return null;
-  const c = { hour: Number(m[1]), hours: Number(m[2]), general: Number(m[3]), resus: Number(m[4]) };
+  const m = /^shift\.free\.h(\d{1,2})\.l(\d)\.g(\d)\.r(\d)(?:\.d(nn-center|nn-avtozavod)\.w(clear|ice|snow))?$/.exec(id);
+  if (!m || (m[5] === DISTRICTS[0] && m[6] === 'clear')) return null;
+  const [, hour, hours, general, resus, district, weather] = m;
+  const c: FreeChoice = {
+    hour: Number(hour), hours: Number(hours), general: Number(general), resus: Number(resus),
+    ...(district === 'nn-avtozavod' ? { district } : {}),
+    ...(weather === 'ice' || weather === 'snow' ? { weather } : {}),
+  };
   const ok = c.hour >= 0 && c.hour <= 23 && FREE.hours.includes(c.hours)
     && c.general >= FREE.general.min && c.general <= FREE.general.max && c.resus >= FREE.resus.min && c.resus <= FREE.resus.max;
   return ok ? c : null;
 }
 
-/** Запись «свободной» смены: город и время года — как у недели, поток — 100 % кривой часа, все больницы, поликлиника в
- *  свои часы, учебных звонков нет. Бригады — по подстанциям по очереди, реанимационная — на последней. */
+/** Свободная смена пользуется картой и подстанциями выбранного района. Зимняя погода задаёт и сезон звонков. */
 export function freeSetup(c: FreeChoice, db: Db = DB): ShiftSetup {
-  const like = weekShifts(db)[0];
+  const like = weekShifts(db, c.district === 'nn-avtozavod' ? 'week.second' : firstWeek(db))[0];
   const bases = db.cities[like.city].bases.map(b => b.id);
   const crews: ShiftSetup['crews'] = [];
   for (let i = 0; i < c.general; i++) crews.push({ id: `crew.${crews.length + 1}`, kind: 'crew.general', base: bases[i % bases.length] });
   for (let i = 0; i < c.resus; i++) crews.push({ id: `crew.${crews.length + 1}`, kind: 'crew.resus', base: bases[(bases.length - 1 - i) % bases.length] });
   return {
-    id: freeId(c), city: like.city, start: c.hour * 3600, length: c.hours * 3600, season: like.season, crews, script: [],
+    id: freeId(c), city: like.city, start: c.hour * 3600, length: c.hours * 3600, season: c.weather ? 'winter' : like.season, crews, script: [],
+    ...(c.weather ? { weather: c.weather } : {}),
     flowPct: 100, hospitals: null, clinic: true, week: null,
   };
 }

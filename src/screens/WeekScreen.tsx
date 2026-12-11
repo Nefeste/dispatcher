@@ -100,25 +100,43 @@ function Step({ text, onLess, onMore, testID }: { text: string; onLess: () => vo
   );
 }
 
-/** «Свободная смена» (§8 геймдизайна; срез, С8в): после недели — час, длина, бригады; лучший итог такой смены. */
+/** «Свободная смена» (§8 геймдизайна, В4): район, погода, время и бригады. */
 function FreeCard({ open, best, onPick }: { open: boolean; best: Readonly<Record<string, Best>>; onPick: (shiftId: string) => void }) {
   const [c, setC] = useState<FreeChoice>(FREE.first);
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const set = (x: Partial<FreeChoice>) => setC({ ...c, ...x });
   const hoursAt = FREE.hours.indexOf(c.hours);
-  const mine = best[freeId(c)];
+  const id = freeId(c);
+  const mine = best[id];
+  const district = c.district ?? FREE.districts[0];
+  const districtText = T.free.district(T.map.districts[district]);
+  const roadText = T.free.roads(T.free.weather[c.weather ?? 'clear']);
   return (
     <Card style={[styles.free, !open && styles.locked]} testID="week-free">
       <Txt style={styles.head}>{T.free.title}</Txt>
       <Txt dim style={styles.what}>{T.free.lead}</Txt>
       {!open ? <Txt dim style={styles.lockedText}>{T.free.locked}</Txt> : (
         <>
+          <Row
+            label={T.free.nextOption(districtText)}
+            onPress={() => set({ district: FREE.districts[(FREE.districts.indexOf(district) + 1) % FREE.districts.length] })}
+            style={styles.option} testID="free-district">
+            <Txt style={styles.stepText}>{districtText}</Txt>
+            <Txt style={styles.stepSign}>↻</Txt>
+          </Row>
+          <Row
+            label={T.free.nextOption(roadText)}
+            onPress={() => set({ weather: FREE.weather[(FREE.weather.indexOf(c.weather) + 1) % FREE.weather.length] })}
+            style={styles.option} testID="free-weather">
+            <Txt style={styles.stepText}>{roadText}</Txt>
+            <Txt style={styles.stepSign}>↻</Txt>
+          </Row>
           <Step text={T.free.start(T.pult.clock(c.hour * 3600))} onLess={() => set({ hour: (c.hour + 23) % 24 })} onMore={() => set({ hour: (c.hour + 1) % 24 })} testID="free-hour" />
           <Step text={T.free.hours(c.hours)} onLess={() => set({ hours: FREE.hours[clamp(hoursAt - 1, 0, FREE.hours.length - 1)] })} onMore={() => set({ hours: FREE.hours[clamp(hoursAt + 1, 0, FREE.hours.length - 1)] })} testID="free-hours" />
           <Step text={T.free.general(c.general)} onLess={() => set({ general: clamp(c.general - 1, FREE.general.min, FREE.general.max) })} onMore={() => set({ general: clamp(c.general + 1, FREE.general.min, FREE.general.max) })} testID="free-general" />
           <Step text={T.free.resus(c.resus)} onLess={() => set({ resus: clamp(c.resus - 1, FREE.resus.min, FREE.resus.max) })} onMore={() => set({ resus: clamp(c.resus + 1, FREE.resus.min, FREE.resus.max) })} testID="free-resus" />
           {mine ? <Txt style={styles.best}>{T.free.best(mine.inNorm, mine.emergency)}</Txt> : null}
-          <Button label={T.free.go} onPress={() => onPick(freeId(c))} testID="free-go" />
+          <Button label={T.free.go} onPress={() => onPick(id)} testID="free-go" />
         </>
       )}
     </Card>
@@ -126,6 +144,7 @@ function FreeCard({ open, best, onPick }: { open: boolean; best: Readonly<Record
 }
 
 const styles = StyleSheet.create({
+  option: { flexDirection: 'row', alignItems: 'center', gap: G.s },
   step: { flexDirection: 'row', alignItems: 'center', gap: G.s },
   stepText: { flex: 1, fontSize: S.small },
   stepButton: { width: TOUCH, height: TOUCH, borderRadius: R.button, borderWidth: 1, borderColor: UI.line, backgroundColor: UI.bg, alignItems: 'center', justifyContent: 'center' },

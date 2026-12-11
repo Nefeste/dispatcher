@@ -65,8 +65,7 @@ function mapOf(shiftId: string): ShiftCtx['map'] {
 }
 function ctxOf(shiftId: string): ShiftCtx {
   let c = ctxCache.get(shiftId);
-  // «свободная» смена — запись из выбора игрока (src/state/free.ts); в памяти — только последняя: выборов почти две
-  // сотни, а смена недели — одна из семи (долгий прогон, tools/sim/soak.ts)
+  // В памяти только последний контекст «Свободной смены»: выбор района, погоды, времени и бригад даёт много записей.
   if (!c) {
     if (freeOf(shiftId)) for (const id of ctxCache.keys()) if (freeOf(id)) ctxCache.delete(id);
     ctxCache.set(shiftId, (c = shiftCtx(dbFor(shiftId), MED, shiftId, mapOf(shiftId))));
