@@ -44,7 +44,7 @@ describe('workflow', () => {
     const contents = kit('android-contents')!;
     expect(contents.with!['allow-file']).toBe('.github/apk-permissions.txt');
     expect(a.jobs.build.env.EXPO_PUBLIC_RUSTORE_APP_ID).toBe('${{ vars.RUSTORE_APP_ID }}');
-    expect(contents.with!.forbid).toBe("${{ vars.RUSTORE_APP_ID && 'FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' || 'INTERNET|NETWORK_STATE|FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' }}");
+    expect(contents.with!.forbid).toBe("${{ vars.RUSTORE_APP_ID && 'FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' || 'INTERNET|NETWORK_STATE|RECEIVE_BOOT_COMPLETED|FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' }}");
     // приставка свойств Gradle — та же, что читает плагин подписи
     expect(readFileSync(join(root, 'plugins/with-release-signing.js'), 'utf8')).toContain("'DISPATCHER_UPLOAD_STORE_FILE'");
     // выпуск — только с постоянным ключом
@@ -54,7 +54,7 @@ describe('workflow', () => {
   test('белый список разрешений: сеть для оплаты, звук и служебный приёмник', () => {
     const allow = readFileSync(join(root, '.github/apk-permissions.txt'), 'utf8').split('\n').filter(l => l && !l.startsWith('#'));
     expect(allow).toEqual([
-      'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE',
+      'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.RECEIVE_BOOT_COMPLETED',
       'android.permission.MODIFY_AUDIO_SETTINGS', 'games.gornitsa.dispatcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
     ]);
   });

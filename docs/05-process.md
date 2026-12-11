@@ -51,7 +51,7 @@
 
 **Разрешения.** Звук использует `MODIFY_AUDIO_SETTINGS` (`expo-audio`), а androidx — служебное
 `games.gornitsa.dispatcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Сборка с оплатой также содержит
-`INTERNET` и `ACCESS_NETWORK_STATE` для цены, оплаты и восстановления. Вибрация на звонке — системный
+`INTERNET` и `ACCESS_NETWORK_STATE` для цены, оплаты и восстановления и `RECEIVE_BOOT_COMPLETED` для отложенных задач SDK RuStore. Вибрация на звонке — системный
 виброотклик (`performHapticFeedback`), ему разрешение `VIBRATE` не нужно, и оно заблокировано в `app.json`. Новое
 разрешение — в белый список, сюда и в раздел игры в политике конфиденциальности (устав, `docs/05-rules.md`), ненужное
 — в `blockedPermissions` в `app.json`.

@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { withDangerousMod } = require('expo/config-plugins');
 
-const REMOVED = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE'];
+const REMOVED = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.RECEIVE_BOOT_COMPLETED'];
 
 const manifest = removed => `<?xml version="1.0" encoding="utf-8"?>
 <!-- Создано plugins/with-release-no-internet.js. Не править руками. -->

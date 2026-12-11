@@ -170,7 +170,7 @@ jobs:
         with:
           file: android/app/build/outputs/apk/release/app-release.apk
           allow-file: .github/apk-permissions.txt
-          forbid: ${{ vars.RUSTORE_APP_ID && 'FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' || 'INTERNET|NETWORK_STATE|FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' }}
+          forbid: ${{ vars.RUSTORE_APP_ID && 'FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' || 'INTERNET|NETWORK_STATE|RECEIVE_BOOT_COMPLETED|FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' }}
           backup: 'on'
           min-target-sdk: '36'
           only-arm64: 'true'
