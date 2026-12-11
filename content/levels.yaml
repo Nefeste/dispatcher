@@ -1,5 +1,5 @@
 # Множители и штрафы уровня (§9 геймдизайна, В4у). Множители — проценты, штрафы — рубли.
-calm:   { flow: 50,  severe: 70,  snags: 60,  fatal: 50,  complaint: 7500,  inquiry: 25000,  lateMinute: 0 }
+calm:   { flow: 40,  severe: 50,  snags: 60,  fatal: 50,  complaint: 7500,  inquiry: 25000,  lateMinute: 0 }
 normal: { flow: 100, severe: 100, snags: 100, fatal: 100, complaint: 15000, inquiry: 50000,  lateMinute: 0 }
 hard:   { flow: 105, severe: 125, snags: 150, fatal: 100, complaint: 22500, inquiry: 75000,  lateMinute: 1000 }
 expert: { flow: 105, severe: 140, snags: 150, fatal: 125, complaint: 30000, inquiry: 100000, lateMinute: 2000 }
