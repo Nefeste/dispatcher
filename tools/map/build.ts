@@ -133,7 +133,7 @@ export function build(a: Area, raw: string): Built {
     },
     water: lines(rings(ways, rels, t => t.natural === 'water' || t.waterway === 'riverbank', xm, ym, W, H), width, height),
     green: lines(rings(ways, [], t => t.leisure === 'park' || t.landuse === 'forest', xm, ym, W, H), width, height),
-    rail: lines(railRuns(ways, inside).map(pts => simplify(pts.map(p => [xm(p), ym(p)] as [number, number]))), width, height),
+    rail: lines(railRuns(ways, inside, a.tram).map(pts => simplify(pts.map(p => [xm(p), ym(p)] as [number, number]))), width, height),
   };
   // учреждения района — чтобы имена вымышленных не совпали с настоящими (docs/09-content.md, §3)
   const institutions = [...new Set(els.filter(x => x.tags && (x.tags.amenity === 'hospital' || x.tags.emergency === 'ambulance_station') && x.tags.name).map(x => x.tags!.name!))].sort();
@@ -226,10 +226,10 @@ function lines(list: [number, number][][], width: number, height: number): Polyl
 }
 
 /** Железные дороги: куски внутри рамки. */
-function railRuns(ways: Way[], inside: (p: LatLon) => boolean): LatLon[][] {
+function railRuns(ways: Way[], inside: (p: LatLon) => boolean, tram?: true): LatLon[][] {
   const out: LatLon[][] = [];
   for (const wy of ways) {
-    if (wy.tags?.railway !== 'rail' || !wy.geometry) continue;
+    if (!wy.geometry || (wy.tags?.railway !== 'rail' && !(tram && wy.tags?.railway === 'tram'))) continue;
     let cur: LatLon[] = [];
     for (const p of wy.geometry) {
       if (inside(p)) cur.push(p);

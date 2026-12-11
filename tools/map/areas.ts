@@ -6,6 +6,7 @@ export interface Area {
   name: string;
   /** юг, запад, север, восток */
   bbox: [number, number, number, number];
+  tram?: true;
 }
 
 export const AREAS: Area[] = [
@@ -13,6 +14,12 @@ export const AREAS: Area[] = [
     id: 'nn-center',
     name: 'Нижний Новгород: Нагорная часть у Стрелки и Канавино за Окой',
     bbox: [56.275, 43.93, 56.355, 44.03],
+  },
+  {
+    id: 'nn-avtozavod',
+    name: 'Нижний Новгород: Автозаводский и Ленинский районы',
+    bbox: [56.225, 43.824, 56.299, 43.944],
+    tram: true,
   },
 ];
 
@@ -35,7 +42,7 @@ export function overpassQuery(a: Area): string {
     `way["natural"="water"](${b});`,
     `way["waterway"="riverbank"](${b});`,
     `relation["natural"="water"](${b});`,
-    `way["railway"="rail"](${b});`,
+    a.tram ? `way["railway"~"^(rail|tram)$"](${b});` : `way["railway"="rail"](${b});`,
     `way["leisure"="park"](${b});`,
     `way["landuse"="forest"](${b});`,
     `nwr["amenity"="hospital"](${b});`,
