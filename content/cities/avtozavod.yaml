@@ -1,0 +1,9 @@
+# Игровой район В2 (#47, ADR 0004). Названия и места учреждений вымышлены. Точки — в полуметрах от угла карты.
+map: nn-avtozavod
+bases:
+  - { id: base.av-north, name: "Подстанция «Заречье»", short: "Заречье", at: [11779, 2257] }
+  - { id: base.av-south, name: "Подстанция «Молодёжная»", short: "Молодёжная", at: [4108, 12628] }
+hospitals:
+  - { id: hosp.71, name: "Городская больница № 71", at: [13208, 3871], profiles: [stroke, cardio, neuro, uro, general] }
+  - { id: hosp.72, name: "Больница скорой помощи № 72", at: [5410, 7279], profiles: [trauma, general] }
+  - { id: hosp.73, name: "Городская больница № 73", at: [5808, 14235], profiles: [infect, general] }

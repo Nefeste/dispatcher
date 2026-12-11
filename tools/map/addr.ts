@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import type { AddrData } from '../../src/map/address';
 import type { MapData } from '../../src/map/format';
 import { loadMap } from '../../src/map/load';
-import { addrQuery, area, type Area, OVERPASS } from './areas';
+import { addrQuery, area, type Area, overpassEndpoint } from './areas';
 
 /** Дома в этом радиусе от узла — кандидаты адреса вызова, м. */
 export const NEAR_M = 80;
@@ -148,7 +148,7 @@ if (import.meta.main) {
     bbox: a.bbox,
     licence: 'ODbL-1.0',
     attribution: '© участники OpenStreetMap — https://www.openstreetmap.org/copyright',
-    source: { endpoint: OVERPASS, query: addrQuery(a), osmBase: out.osmBase, sha256: sha(raw), bytes: Buffer.byteLength(raw) },
+    source: { endpoint: overpassEndpoint(a, 'addresses'), query: addrQuery(a), osmBase: out.osmBase, sha256: sha(raw), bytes: Buffer.byteLength(raw) },
     rule: { nearM: NEAR_M, farM: FAR_M, perNode: PER_NODE },
     output: { file: `src/map/generated/${id}.addr.ts`, sha256: sha(out.text), ...out.stats },
     builder: 'tools/map/addr.ts',

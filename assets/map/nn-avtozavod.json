@@ -1,0 +1,59 @@
+{
+  "id": "nn-avtozavod",
+  "name": "Нижний Новгород: Автозаводский и Ленинский районы",
+  "bbox": [
+    56.225,
+    43.824,
+    56.299,
+    43.944
+  ],
+  "licence": "ODbL-1.0",
+  "attribution": "© участники OpenStreetMap — https://www.openstreetmap.org/copyright",
+  "source": {
+    "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+    "query": "[out:json][timeout:180];(way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$\"](56.225,43.824,56.299,43.944);way[\"natural\"=\"water\"](56.225,43.824,56.299,43.944);way[\"waterway\"=\"riverbank\"](56.225,43.824,56.299,43.944);relation[\"natural\"=\"water\"](56.225,43.824,56.299,43.944);way[\"railway\"~\"^(rail|tram)$\"](56.225,43.824,56.299,43.944);way[\"leisure\"=\"park\"](56.225,43.824,56.299,43.944);way[\"landuse\"=\"forest\"](56.225,43.824,56.299,43.944);nwr[\"amenity\"=\"hospital\"](56.225,43.824,56.299,43.944);nwr[\"emergency\"=\"ambulance_station\"](56.225,43.824,56.299,43.944););out body geom;",
+    "osmBase": "2026-12-11T07:35:33Z",
+    "sha256": "1bd58ad962b3945bfb61583218c7ca94dd9c03e674a2a8473807138ef79d7549",
+    "bytes": 2028050
+  },
+  "output": {
+    "file": "src/map/generated/nn-avtozavod.ts",
+    "sha256": "b632c6a411bb9f1bbfc0f3c78c177e39e31402a1b911bb98b53bf8a1cee4ef47",
+    "nodes": 1404,
+    "edges": 1832,
+    "droppedEdges": 223,
+    "shapePoints": 5133,
+    "waterPoints": 2281,
+    "greenPoints": 126,
+    "railPoints": 3801,
+    "bytes": 87048,
+    "width": 14822,
+    "height": 16457
+  },
+  "institutionsInArea": [
+    "Больница РЖД",
+    "Больница №11",
+    "Больница №2",
+    "Больница №33",
+    "Больница №47, Хосписное отделение",
+    "Врачебно-физкультурный диспансер",
+    "Городская больница №24",
+    "Городская больница №37",
+    "Городская детская больница №25",
+    "Городская женская больница №21",
+    "Городская клиническая больница №29",
+    "Городская клиническая больница №40",
+    "Детская поликлиника №8",
+    "Дорожная клиническая больница",
+    "Дорожная клиническая больница, поликлиника №2",
+    "Инфекционная больница №23",
+    "Клиническая больница №4",
+    "Наркологическая больница",
+    "Поликлиника ОАО ГАЗ №1",
+    "Поликлиника №24",
+    "Противотуберкулезный диспансер",
+    "Противотуберкулёзный диспансер",
+    "Родильный дом №3"
+  ],
+  "builder": "tools/map/build.ts"
+}

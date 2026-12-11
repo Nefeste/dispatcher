@@ -1,0 +1,12 @@
+# Смена только для «Замера» второго района (В2). В «Вторую неделю» войдут отдельные записи (В3).
+city: city.avtozavod
+start: 61200
+length: 7200
+season: autumn
+crews:
+  - { id: crew.1, kind: crew.general, base: base.av-north }
+  - { id: crew.2, kind: crew.general, base: base.av-north }
+  - { id: crew.3, kind: crew.general, base: base.av-north }
+  - { id: crew.4, kind: crew.general, base: base.av-south }
+  - { id: crew.5, kind: crew.general, base: base.av-south }
+  - { id: crew.6, kind: crew.resus, base: base.av-south }

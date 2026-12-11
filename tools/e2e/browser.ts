@@ -502,6 +502,17 @@ try {
   console.log((await page.getByTestId('bench-result').innerText()).split('\n').map(l => `  ${l}`).join('\n'));
   await snap(page, 'bench');
   checks++;
+  await page.getByTestId('bench-district-avtozavod').click();
+  await see(page, 'bench-run', 'Начать замер');
+  await page.getByTestId('bench-run').click();
+  await see(page, 'bench-running', 'сдвиг карты');
+  await see(page, 'map-osm', '© участники OpenStreetMap');
+  await page.getByTestId('bench-running').filter({ hasText: 'смена на пульте' }).waitFor({ state: 'visible', timeout: 20000 });
+  await see(page, 'pult');
+  await see(page, 'bench-result', 'Район: Автозаводский и Ленинский районы');
+  await see(page, 'bench-result', 'Поиск пути по району');
+  console.log((await page.getByTestId('bench-result').innerText()).split('\n').map(l => `  ${l}`).join('\n'));
+  await snap(page, 'bench-avtozavod');
   await page.getByTestId('bench-back').click();
   await see(page, 'title-name');
 
