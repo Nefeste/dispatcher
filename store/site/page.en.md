@@ -37,12 +37,12 @@ card:
   text: An ambulance dispatcher's shift in Nizhny Novgorod. Question the caller, decide how urgent the call is and send a crew along real streets while others wait.
   points:
     - "Done: «The first week» — seven shifts, the station and the review"
-    - "In progress: a second district and a second week"
-    - No internet, no location, no medical advice
+    - The second week covers the Avtozavodsky and Leninsky districts
+    - Four difficulty levels and Free Shift mode
 facts:
   platform: Android
   players: one
-  internet: not needed
+  internet: for purchases and restoration
   languages: Russian
 ---
 
@@ -61,6 +61,9 @@ confused, some say «I don't know». Each question uses up shift time while othe
 
 Nizhny Novgorod: streets, rivers and bridges come from OpenStreetMap (© OpenStreetMap contributors). Substations and
 hospitals are fictional: the game says nothing about the real ambulance service.
+
+Two weeks, fourteen shifts. The winter week takes place in the Avtozavodsky and Leninsky districts.
+In Free Shift mode you choose the district, weather, start time and crews.
 
 ## The review
 

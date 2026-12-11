@@ -1,7 +1,6 @@
 // Порядок работы (ADR студии 0018, 0019, 0022): проверки PR — на каждом PR, имя проверки — то, что ждёт
 // автослияние; автослияние — из набора gornitsa-kit; во всех заданиях — ubuntu-24.04. По образцу shelter:
-// tools/test/guardrails.test.ts @ 396daee. Сборка APK — только по тегу (ADR студии 0019), без сети и по белому списку
-// разрешений (часть П9).
+// tools/test/guardrails.test.ts @ 396daee. Сборка APK — только по тегу (ADR студии 0019), по белому списку разрешений (П9, В5).
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,15 +43,19 @@ describe('workflow', () => {
     expect(kit('android-signature')).toBeDefined();
     const contents = kit('android-contents')!;
     expect(contents.with!['allow-file']).toBe('.github/apk-permissions.txt');
-    expect(contents.with!.forbid.split('|')).toContain('INTERNET');
+    expect(a.jobs.build.env.EXPO_PUBLIC_RUSTORE_APP_ID).toBe('${{ vars.RUSTORE_APP_ID }}');
+    expect(contents.with!.forbid).toBe("${{ vars.RUSTORE_APP_ID && 'FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' || 'INTERNET|NETWORK_STATE|FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' }}");
     // приставка свойств Gradle — та же, что читает плагин подписи
     expect(readFileSync(join(root, 'plugins/with-release-signing.js'), 'utf8')).toContain("'DISPATCHER_UPLOAD_STORE_FILE'");
     // выпуск — только с постоянным ключом
     expect(a.jobs.release.if).toBe("needs.key.outputs.ready == 'yes'");
   });
 
-  test('белый список разрешений: без сети, без звонков, без места', () => {
+  test('белый список разрешений: сеть для оплаты, звук и служебный приёмник', () => {
     const allow = readFileSync(join(root, '.github/apk-permissions.txt'), 'utf8').split('\n').filter(l => l && !l.startsWith('#'));
-    expect(allow).toEqual(['android.permission.MODIFY_AUDIO_SETTINGS', 'games.gornitsa.dispatcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION']);
+    expect(allow).toEqual([
+      'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE',
+      'android.permission.MODIFY_AUDIO_SETTINGS', 'games.gornitsa.dispatcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
+    ]);
   });
 });
