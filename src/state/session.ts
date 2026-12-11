@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { DB } from '../content/generated/db';
 import { MED } from '../content/generated/med';
-import { type AddressRules, type Command, type Lineup, type Logged, NO_LINEUP, type Notice, newShift, nextEvent, type Refusal, replay, type Shift, type ShiftCtx, shiftCtx, timesAt, advance as advanceShift, apply } from '../engine/shift';
+import { type AddressRules, CURRENT_ADDRESS_RULES, type Command, type Lineup, type Logged, NO_LINEUP, type Notice, newShift, nextEvent, type Refusal, replay, type Shift, type ShiftCtx, shiftCtx, timesAt, advance as advanceShift, apply } from '../engine/shift';
 import { loadMap } from '../map/load';
 import { dbFor, freeOf, setupOf } from './free';
 import type { IntroNote } from './stationView';
@@ -216,7 +216,7 @@ let lastSave = 0;
 async function save(): Promise<void> {
   if (!cur) return;
   lastSave = Date.now();
-  const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressRules: cur.ctx.addressRules ?? 'landmarks' };
+  const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressRules: cur.ctx.addressRules ?? CURRENT_ADDRESS_RULES };
   await writeRaw(KEYS.current, cur.s.over ? null : JSON.stringify(sv));
 }
 

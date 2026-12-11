@@ -118,6 +118,9 @@ export const T = {
     radioSays: (n: number, what: RadioWhat, transport = true) => `«${ORDINAL[n - 1] ?? n}, ${RADIO[what === 'report' && !transport ? 'stay' : what]}»`,
     radioIdle: 'ЭФИР',
     waitingHead: 'Ждут бригаду',
+    queue: (n: number) => `Все вызовы · ${n}`,
+    queueRow: (no: number, form: string, wait: string) => `№ ${no} · ${form} · ${wait}`,
+    queueLabel: (no: number, form: string, min: number, address: string) => `Вызов № ${no}, ${form}, ждёт ${min} минут. ${address}. Открыть вызов`,
     waitingNone: 'Все вызовы с бригадами',
     /** буква формы (цвет — не единственный знак) и слово */
     forms: { emergency: ['Э', 'экстренная'], urgent: ['Н', 'неотложная'] } as const,
@@ -558,6 +561,10 @@ export const T = {
     head: (no: number, clock: string) => `Вызов № ${no} · ${clock}`,
     who: (who: string, self: boolean) => (self ? 'Звонил сам больной' : `Звонил: ${who}`),
     talk: 'Разговор',
+    dispatchHead: 'Адрес при отправке',
+    dispatch: (clock: string, crew: number) => `${clock} · бригада № ${crew}`,
+    dispatchUnlisted: 'Точка на карте без подписанного адреса',
+    addressSearch: (min: number, found: boolean) => found ? `От прибытия в район до пациента: ${min} мин` : `К концу смены место ещё искали: ${min} мин`,
     first: 'Первые слова',
     decision: (decided: string, known: string) => `Решили: ${decided}. По услышанному в ту минуту — ${known}`,
     changed: (form: string) => `Потом поменяли на: ${form}`,
@@ -583,7 +590,7 @@ export const T = {
       door: (min: number, waited: boolean) =>
         waited ? `Бригада ${min}${nb}мин стояла у закрытого подъезда: как пройти, не спросили, код не узнали` : `Бригада ${min}${nb}мин стояла у подъезда: «Подъезд, этаж, код?» не спросили`,
       address: (min: number, streetSearch = false) => streetSearch
-        ? `Указали только улицу и не уточнили место — бригада искала ещё ${min}${nb}мин`
+        ? `Бригада попросила уточнить место и искала сама ещё ${min}${nb}мин`
         : `Адрес оказался не тот, уточнять не стали — бригада искала ${min}${nb}мин`,
       alone: (min: number) => `Второй пострадавший: свободная бригада была, а первая осталась одна — на ${min}${nb}мин дольше`,
       taken: (nos: number[]) => `Ко второму пострадавшему послали бригаду, пока ждали экстренные: № ${nos.join(', ')}`,

@@ -21,6 +21,8 @@ type Policy = 'phone' | 'wait' | 'none' | 'send';
 
 /** Играть ботом «по правилам», но каждому вызову потока — эта просьба, а ответ на неё — по `policy`. */
 function playWith(ctx: ShiftCtx, seed: number, kind: SnagKind, policy: Policy, questions: 'rules' | 'noQuestions' = 'noQuestions'): Shift {
+  // Случайная подмена точного адреса нужна только для проверки старых сохранений.
+  if (kind === 'address') ctx = { ...ctx, addressRules: 'landmarks' };
   const s = newShift(ctx, seed);
   for (let i = 0; i < 40000 && !s.over; i++) {
     for (const c of s.calls) if (c.state === 'ring' && s.calls.indexOf(c) >= ctx.setup.script.length) c.plan = kind;

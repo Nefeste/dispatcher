@@ -107,9 +107,15 @@ describe('исход и последствия', () => {
 
   test('смерть при решении против услышанного — служебная проверка; письмо доходит до ввода следующей смены, и только её', () => {
     const ctx = shiftCtx(deadly(DB), MED, week[1].id, map);
-    const { s } = play(ctx, 6, BOTS.allEmergency);
-    // всё экстренно — против услышанного не решали: смерти есть, проверок нет
-    const calm = reportOf(ctx, s);
+    // Ищем сценарий с опозданием. Это условие примера, а не свойство одного зерна.
+    let calm: ReturnType<typeof reportOf> | undefined;
+    for (let seed = 1; seed <= 32; seed++) {
+      const { s } = play(ctx, seed, BOTS.allEmergency);
+      calm = reportOf(ctx, s);
+      if (calm.deaths > 0) break;
+    }
+    if (!calm) throw new Error('Нет итога смены');
+    // Всё экстренно — против услышанного не решали: смерти есть, проверок нет.
     expect(calm.deaths).toBeGreaterThan(0);
     expect(calm.inquiries).toEqual([]);
     // отказ в выезде, когда повод был, — тяжёлая ошибка: письмо на ввод следующей смены

@@ -5,7 +5,7 @@ import { MED } from '../content/generated/med';
 import type { FormKind, Profile } from '../content/types';
 import { FAR, search } from '../engine/road/route';
 import { asking, crewOptions, type NoticeKind, type Shift, type ShiftCtx, type SnagKind, timesAt } from '../engine/shift';
-import { callNo, crewNo } from './callView';
+import { addressOf, type CallAddress, callNo, crewNo } from './callView';
 
 export interface WaitingView {
   id: string;
@@ -15,6 +15,7 @@ export interface WaitingView {
   minutes: number;
   repeats: number;
   addressPending?: true;
+  address: CallAddress | null;
 }
 
 export interface RadioView {
@@ -81,7 +82,7 @@ const RADIO: readonly NoticeKind[] = ['scene', 'ask', 'door', 'address', 'victim
 export function pultView(ctx: ShiftCtx, s: Shift): PultView {
   const waiting = s.calls
     .filter(c => c.state === 'wait' && (c.form === 'emergency' || c.form === 'urgent'))
-    .map(c => ({ id: c.id, no: callNo(c.id), form: c.form as FormKind, minutes: Math.floor((s.t - c.ringAt) / 60_000), repeats: c.repeats, ...(c.addressPending ? { addressPending: c.addressPending } : {}) }))
+    .map(c => ({ id: c.id, no: callNo(c.id), form: c.form as FormKind, minutes: Math.floor((s.t - c.ringAt) / 60_000), repeats: c.repeats, address: addressOf(ctx, s, c), ...(c.addressPending ? { addressPending: c.addressPending } : {}) }))
     .sort((a, b) => (a.form === b.form ? b.minutes - a.minutes : a.form === 'emergency' ? -1 : 1));
   let radio: RadioView | null = null;
   for (let i = s.notices.length - 1; i >= 0; i--) {
