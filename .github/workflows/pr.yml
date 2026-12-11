@@ -2,7 +2,7 @@
 # тесты — те же команды, что агент гоняет перед push (AGENTS.md). Без prebuild, Gradle и APK: сборка — по тегу,
 # с частью П9. Проверка нужна автослиянию (automerge.yml), поэтому отвечает на каждом PR, и на документах
 # тоже: `paths-ignore` здесь нет (ADR 0019).
-name: Браузерная проверка сложности (черновик)
+name: Проверки PR
 
 on:
   pull_request:
@@ -12,29 +12,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: browser-levels-${{ github.event.pull_request.number }}
+  group: pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  browser:
-    name: Браузерный сценарий
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.11
-      - run: npm ci
-      - run: npm run content
-      - run: npm run export:web
-      - run: npm install --prefix /tmp/dispatcher-browser --no-save playwright
-      - run: /tmp/dispatcher-browser/node_modules/.bin/playwright install --with-deps chromium
-      - run: NODE_PATH=/tmp/dispatcher-browser/node_modules bun tools/e2e/browser.ts
   checks:
     # Имя задания — имя обязательной проверки: менять вместе с automerge.yml.
     name: Типы, линтер, тесты
@@ -56,42 +37,3 @@ jobs:
         run: npm run lint
       - name: Тесты
         run: bun test tools/test
-
-      - name: Образец версии
-        run: |
-          bun tools/test/make-save-fixture.ts 0.38.0 --calm --out /tmp/dispatcher-fixture
-          printf 'FIXTURE '
-          base64 -w0 /tmp/dispatcher-fixture/0.38.0.json
-          printf '\n'
-  balance:
-    name: Баланс ${{ matrix.level }} ${{ matrix.label }} / ${{ matrix.week }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix: {"include":[{"level":"calm","week":"week.first","label":"40/50","n":100},{"level":"calm","week":"week.second","label":"40/50","n":100},{"level":"calm","flow":35,"severe":45,"snags":60,"week":"week.second","label":"35/45","n":100},{"level":"calm","flow":35,"severe":60,"snags":60,"week":"week.second","label":"35/60","n":100},{"level":"calm","flow":38,"severe":50,"snags":60,"week":"week.second","label":"38/50","n":100}]}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.11
-      - run: npm ci
-      - name: Модель недели
-        env:
-          GAME_LEVEL: ${{ matrix.level }}
-          GAME_WEEK: ${{ matrix.week }}
-          GAME_FLOW: ${{ matrix.flow }}
-          GAME_SEVERE: ${{ matrix.severe }}
-          GAME_SNAGS: ${{ matrix.snags }}
-          GAME_WEEKS: ${{ matrix.n }}
-        run: |
-          if [ -n "$GAME_FLOW" ]; then
-            sed -E -i "/^$GAME_LEVEL:/s/flow: [0-9]+, +severe: [0-9]+, +snags: [0-9]+/flow: $GAME_FLOW, severe: $GAME_SEVERE, snags: $GAME_SNAGS/" content/levels.yaml
-          fi
-          npm run content
-          bun -e 'import { levelVerdict, weekRuns } from "./tools/sim/week"; import { isLevel } from "./src/content/types"; const level=process.env.GAME_LEVEL; if (!isLevel(level)) throw Error("level"); const rows=weekRuns(Number(process.env.GAME_WEEKS),["rules","noQuestions"],process.env.GAME_WEEK,level); console.log(levelVerdict(rows,level).join("\n")); console.log("LEVEL_ROWS", JSON.stringify(rows));'
-
