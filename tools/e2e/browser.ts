@@ -694,6 +694,56 @@ try {
     await queue.close();
   }
 
+  // «Спокойно» — настоящее прохождение смены с отдельным итогом, затем сброс станции и продолжение «Эксперта».
+  {
+    const levels = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VS });
+    levels.on('pageerror', e => errors.push(e.message));
+    await levels.goto(`http://localhost:${server.port}/?pace=240&seed=7`);
+    await levels.evaluate(({ rows, key }) => {
+      for (const [k, value] of Object.entries(rows)) localStorage.setItem(k, value);
+      localStorage.setItem(key, JSON.stringify({ autopause: false, lessMotion: true }));
+    }, { rows: WEEK[6], key: KEYS.settings });
+    await levels.reload();
+    await levels.getByTestId('title-start').click();
+    await see(levels, 'week-second-level', 'Обычно');
+    for (const name of ['Трудно', 'Эксперт', 'Спокойно']) {
+      await levels.getByTestId('week-second-level').click();
+      await see(levels, 'week-second-level', name);
+    }
+    await levels.getByTestId('week-second-1').click();
+    await see(levels, 'insert');
+    await levels.getByTestId('insert').click();
+    await levels.getByTestId('intro-go').click();
+    await see(levels, 'pult');
+    await levels.getByTestId('pult-speed').click();
+    await levels.getByTestId('pult-speed').click();
+    await levels.getByTestId('end').waitFor({ state: 'visible', timeout: 60_000 });
+    await see(levels, 'end', 'Спокойно');
+    await levels.getByTestId('end-home').click();
+    await levels.getByTestId('station-week').click();
+    await see(levels, 'week-second-1', 'Лучший итог');
+    await see(levels, 'week-second-level', 'Спокойно');
+    if (await levels.getByTestId('week-second-level').getAttribute('aria-disabled') !== 'true') throw new Error('уровень меняется после начала недели');
+    await levels.getByTestId('week-second-reset').click();
+    await levels.getByRole('button', { name: 'Начать заново', exact: true }).click();
+    await levels.getByTestId('week-second-level').filter({ hasText: 'Обычно' }).waitFor({ state: 'visible' });
+    for (const name of ['Трудно', 'Эксперт']) {
+      await levels.getByTestId('week-second-level').click();
+      await see(levels, 'week-second-level', name);
+    }
+    await levels.getByTestId('week-second-1').click();
+    await see(levels, 'insert');
+    await levels.getByTestId('insert').click();
+    await levels.getByTestId('intro-go').click();
+    await levels.getByTestId('pult-clock').click();
+    if (!(await levels.getByTestId('pult-speed').getAttribute('aria-label'))?.includes('пауза')) throw new Error('у «Эксперта» не работает ручная пауза');
+    await levels.getByTestId('map-back').click();
+    await levels.getByTestId('title-resume').click();
+    await see(levels, 'pult');
+    if (!(await levels.getByTestId('pult-speed').getAttribute('aria-label'))?.includes('пауза')) throw new Error('продолженная смена не на паузе');
+    await levels.close();
+  }
+
   // Кампания на новом районе: весь первый цикл остаётся в хранилище, а станция второй недели ведёт своё расписание.
   await put(WEEK[6]);
   await page.getByTestId('title-start').click();

@@ -33,11 +33,11 @@ const files = readdirSync(DIR).filter(f => f.endsWith('.json')).sort();
 
 interface Seen {
   settings: Record<string, unknown>;
-  station: { fund: number; done: string[]; decided: number; extra: number; kits: Record<string, number> };
+  station: { fund: number; done: string[]; decided: number; extra: number; kits: Record<string, number>; level?: string };
   weekShifts: string[];
   best: Record<string, unknown>;
   crashlog: number;
-  shift: { setup: string; seed: number; commands: number; t: number };
+  shift: { setup: string; seed: number; commands: number; t: number; level?: string };
 }
 interface Fixture { version: string; saveV: number; keys: Record<string, string>; seen: Seen }
 interface Read extends Omit<Seen, 'shift'> { saveV: number; saved: string | null; shift: (Seen['shift'] & { over: boolean }) | null }

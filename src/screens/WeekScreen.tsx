@@ -123,7 +123,7 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: P
 }
 
 function LevelPicker({ level, expert, locked, busy, onChange, testID }: { level: Level; expert: boolean; locked?: boolean; busy?: boolean; onChange: (level: Level) => void; testID: string }) {
-  const choices = expert ? LEVELS : LEVELS.filter(value => value !== 'expert');
+  const choices: readonly Level[] = expert ? LEVELS : LEVELS.filter(value => value !== 'expert');
   const text = T.level.label(T.level.name[level]);
   return (
     <View style={styles.level}>

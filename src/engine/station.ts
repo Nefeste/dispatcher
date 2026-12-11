@@ -82,7 +82,7 @@ export function reportOf(ctx: ShiftCtx, s: Shift): ShiftReport {
   }
   const level = ctx.setup.level ?? DEFAULT_LEVEL;
   const rule = ctx.db.levels[level];
-  const bypassed = new Set(r.calls.flatMap(c => c.mistakes.flatMap(({ m }) => m.kind === 'order' || m.kind === 'taken' ? m.bypassed : [])));
+  const bypassed = new Set(rule.lateMinute ? r.calls.flatMap(c => c.mistakes.flatMap(({ m }) => m.kind === 'order' || m.kind === 'taken' ? m.bypassed : [])) : []);
   const mins = rule.lateMinute ? r.calls.reduce((sum, c) => {
     const late = Math.ceil(c.outcome.late / 60_000);
     if (c.outcome.form !== 'emergency' || !late) return sum;
