@@ -93,23 +93,23 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: P
               const resume = activeExpert === r.id;
               const done = level === 'expert' && st?.done.includes(r.id);
               return (
-              <Row
-                key={r.id}
-                disabled={busy || (!resume && (!r.open || Boolean(activeExpert)))}
-                onPress={() => onPick(r.id)}
-                label={resume ? T.level.resume : done ? T.level.expertDone : T.week.label(r.n, r.day, r.open)}
-                testID={`week-${tag}${r.n}`}
-                style={[styles.row, r.id === next && styles.next]}>
-                <View style={[styles.no, r.best ? styles.noDone : r.id === next ? styles.noNext : null]}>
-                  <Txt style={[styles.noText, r.id === next && styles.noTextNext]}>{r.best ? '✓' : String(r.n)}</Txt>
-                </View>
-                <View style={styles.rowText}>
-                  <Txt style={styles.head}>{T.week.name(r.day, T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
-                  <Txt dim style={styles.what}>{r.what}</Txt>
-                  {r.best ? <Txt style={styles.best}>{T.week.best(r.best.inNorm, r.best.emergency)}</Txt> : null}
-                  {resume || done || (!r.open && open) ? <Txt dim style={styles.lockedText}>{resume ? T.level.resume : done ? T.level.expertDone : T.week.locked(r.n - 1)}</Txt> : null}
-                </View>
-              </Row>
+                <Row
+                  key={r.id}
+                  disabled={busy || (!resume && (!r.open || Boolean(activeExpert)))}
+                  onPress={() => onPick(r.id)}
+                  label={resume ? T.level.resume : done ? T.level.expertDone : T.week.label(r.n, r.day, r.open)}
+                  testID={`week-${tag}${r.n}`}
+                  style={[styles.row, r.id === next && styles.next]}>
+                  <View style={[styles.no, r.best ? styles.noDone : r.id === next ? styles.noNext : null]}>
+                    <Txt style={[styles.noText, r.id === next && styles.noTextNext]}>{r.best ? '✓' : String(r.n)}</Txt>
+                  </View>
+                  <View style={styles.rowText}>
+                    <Txt style={styles.head}>{T.week.name(r.day, T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
+                    <Txt dim style={styles.what}>{r.what}</Txt>
+                    {r.best ? <Txt style={styles.best}>{T.week.best(r.best.inNorm, r.best.emergency)}</Txt> : null}
+                    {resume || done || (!r.open && open) ? <Txt dim style={styles.lockedText}>{resume ? T.level.resume : done ? T.level.expertDone : T.week.locked(r.n - 1)}</Txt> : null}
+                  </View>
+                </Row>
               );
             })}
           </View>

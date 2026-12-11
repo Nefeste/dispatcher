@@ -6,11 +6,10 @@
 // каждой принятой командой — по нему экран знает, что перерисовать; ход часов без событий его не меняет: часы экран
 // берёт из `t` (0.10.1 — раньше `rev` рос на каждом кадре, и пульт пересобирался целиком 60–120 раз в секунду). Сохранение — зерно и команды с их временем (src/state/session.ts).
 import type { ContentDb } from '../content/med';
-import type { City, Db, FormKind, ShiftSetup } from '../content/types';
+import { DEFAULT_LEVEL, type City, type Db, type FormKind, type Level, type ShiftSetup } from '../content/types';
 import { type CallTruth, newCall } from './callers';
 import { Rng } from './core/rng';
 import { atBase, atHospital, type Crew, crewAtBase, crewNext, free, home, hourPct, nodeNow, onScene, restocked, send, toHospital, used } from './crews';
-import { DEFAULT_LEVEL, type Level } from '../content/types';
 import { gapAfter } from './flow';
 import { edgeTimes, type Road, roadOf } from './road/graph';
 import { arrival, passed } from './road/pos';
