@@ -18,7 +18,7 @@
 
 - Используется общий набор [gornitsa-kit v1.1.0](https://github.com/Nefeste/gornitsa-kit/tree/v1.1.0/rustore-pay) с
   [RuStore Pay 11.1.0](https://www.rustore.ru/help/sdk/pay/react-native/history/11-1-0).
-  Один непотребляемый товар с идентификатором `full_campaign`. Оплата одним шагом.
+  Поля товара для Консоли — в [таблице RuStore Pay](../../store/forms.md#товары-rustore-pay). Оплата одним шагом.
 - Настройка Android берётся из переменной Actions `RUSTORE_APP_ID`, номер приложения из RuStore Консоли.
   Пока номер отсутствует, APK остаётся проверочным: весь контент открыт, SDK исключён, в разрешениях
   выпуска нет доступа к сети. В сборке с номером сеть нужна для оплаты, цены и восстановления.
