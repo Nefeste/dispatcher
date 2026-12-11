@@ -125,34 +125,36 @@ try {
     }, { rows: WEEK[6], key: KEYS.settings });
     await levels.reload();
     await levels.getByTestId('title-start').click();
-    await see(levels, 'week-second-level', 'Обычно');
+    const seeLevel = async (name: string) => {
+      await levels.getByTestId('week-second-level').filter({ hasText: name }).waitFor({ state: 'visible' });
+      checks++;
+    };
+    await seeLevel('Обычно');
     for (const name of ['Трудно', 'Эксперт', 'Спокойно']) {
       await levels.getByTestId('week-second-level').click();
-      await see(levels, 'week-second-level', name);
+      await seeLevel(name);
     }
     await levels.getByTestId('week-second-1').click();
     await see(levels, 'insert');
     await levels.getByTestId('insert').click();
     await levels.getByTestId('intro-go').click();
     await see(levels, 'pult');
-    await levels.getByTestId('pult-speed').click();
-    await levels.getByTestId('pult-speed').click();
     await levels.getByTestId('end').waitFor({ state: 'visible', timeout: 60_000 });
     await see(levels, 'end', 'Спокойно');
     await levels.getByTestId('end-home').click();
     await levels.getByTestId('station-week').click();
-    await see(levels, 'week-second-1', 'Лучший итог');
+    await see(levels, 'week-second-1', 'Пройдена');
     await see(levels, 'week-second-level', 'Спокойно');
     if (await levels.getByTestId('week-second-level').getAttribute('aria-disabled') !== 'true') throw new Error('уровень меняется после начала недели');
     await levels.getByTestId('week-second-reset').click();
     await levels.getByRole('button', { name: 'Начать заново', exact: true }).click();
-    await levels.getByTestId('week-second-level').filter({ hasText: 'Обычно' }).waitFor({ state: 'visible' });
+    await seeLevel('Обычно');
     await levels.evaluate(key => localStorage.setItem(key, JSON.stringify({ autopause: true, lessMotion: true })), KEYS.settings);
     await levels.reload();
     await levels.getByTestId('title-start').click();
     for (const name of ['Трудно', 'Эксперт']) {
       await levels.getByTestId('week-second-level').click();
-      await see(levels, 'week-second-level', name);
+      await seeLevel(name);
     }
     await levels.getByTestId('week-second-1').click();
     await see(levels, 'insert');
