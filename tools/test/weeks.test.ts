@@ -1,12 +1,11 @@
 // Несколько недель (путь к 1.0, В2а; docs/specs/2026-11-v1.md): неделя — запись content/weeks/, у каждой недели своя
 // станция и журнал; следующая неделя открывается, когда у каждой смены предыдущей есть итог; «Неделя заново» — только
-// своей недели. Вторая неделя здесь — из записей первой: своих записей до ответа на #47 нет.
+// своей недели. Проверяем обе выпущенные записи недель и их ключи.
 import { describe, expect, test } from 'bun:test';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DB } from '../../src/content/generated/db';
-import type { Db } from '../../src/content/types';
 import { newStation } from '../../src/engine/station';
 import { stationView } from '../../src/state/stationView';
 import { weekEnd } from '../../src/state/weekEnd';
@@ -17,21 +16,9 @@ import { buildDb } from '../content/build';
 const ROOT = join(import.meta.dir, '../..');
 const best = { emergency: 3, inNorm: 3, urgentMedian: 600_000, accepted: 5 };
 
-/** Вторая неделя из смен первой: свои номера смен, неделя `week.test`. */
-function twoWeeks(): Db {
-  const shifts = { ...DB.shifts };
-  const ids: string[] = [];
-  for (const s of weekShifts()) {
-    const id = s.id.replace('shift.week-', 'shift.test-');
-    shifts[id] = { ...s, id, week: { ...s.week!, of: 'week.test' } };
-    ids.push(id);
-  }
-  return { ...DB, shifts, weeks: { ...DB.weeks, 'week.test': { id: 'week.test', order: 2, title: 'Вторая неделя', city: DB.weeks['week.first'].city, shifts: ids } } };
-}
-
 describe('недели — записи', () => {
   test('«Первая неделя»: семь смен по порядку, у каждой — своя неделя и место в списке', () => {
-    expect(weeksOf().map(w => w.id)).toEqual(['week.first']);
+    expect(weeksOf().map(w => w.id)).toEqual(['week.first', 'week.second']);
     expect(firstWeek()).toBe('week.first');
     const w = DB.weeks['week.first'];
     expect(w.title).toBe('Первая неделя');
@@ -67,34 +54,34 @@ describe('недели — записи', () => {
 });
 
 describe('две недели', () => {
-  const db = twoWeeks();
+  const db = DB;
   const firstDone = Object.fromEntries(weekShifts(db, 'week.first').map(s => [s.id, best]));
 
   test('вторая открывается, когда у каждой смены первой есть итог; до того её смены закрыты', () => {
     expect(weekOpen({}, 'week.first', db)).toBe(true);
-    expect(weekOpen({}, 'week.test', db)).toBe(false);
-    expect(weekRows({}, db, 'week.test').every(r => !r.open)).toBe(true);
+    expect(weekOpen({}, 'week.second', db)).toBe(false);
+    expect(weekRows({}, db, 'week.second').every(r => !r.open)).toBe(true);
     const six = { ...firstDone };
     delete six['shift.week-7'];
-    expect(weekOpen(six, 'week.test', db)).toBe(false);
+    expect(weekOpen(six, 'week.second', db)).toBe(false);
     expect(weekPlayed(firstDone, 'week.first', db)).toBe(true);
-    expect(weekOpen(firstDone, 'week.test', db)).toBe(true);
+    expect(weekOpen(firstDone, 'week.second', db)).toBe(true);
     // внутри недели — по порядку, как в первой
-    expect(weekRows(firstDone, db, 'week.test').map(r => r.open)).toEqual([true, false, false, false, false, false, false]);
+    expect(weekRows(firstDone, db, 'week.second').map(r => r.open)).toEqual([true, false, false, false, false, false, false]);
     // строки первой недели — прежние
     expect(weekRows(firstDone, db).map(r => r.id)).toEqual(weekShifts().map(s => s.id));
   });
 
   test('станция и итог недели — по сменам своей недели', () => {
-    const st = { ...newStation(), done: ['shift.test-1'] };
-    expect(stationView(st, db, 'week.test').next?.id).toBe('shift.test-2');
+    const st = { ...newStation(), done: ['shift.second-1'] };
+    expect(stationView(st, db, 'week.second').next?.id).toBe('shift.second-2');
     expect(stationView(st, db, 'week.first').next?.id).toBe('shift.week-1');
-    const all = { ...newStation(), done: weekShifts(db, 'week.test').map(s => s.id) };
-    expect(stationView(all, db, 'week.test').complete).toBe(true);
+    const all = { ...newStation(), done: weekShifts(db, 'week.second').map(s => s.id) };
+    expect(stationView(all, db, 'week.second').complete).toBe(true);
     expect(stationView(all, db, 'week.first').complete).toBe(false);
-    const end = weekEnd(all, newWeekLog('', 0), {}, db, 'week.test');
+    const end = weekEnd(all, newWeekLog('', 0), {}, db, 'week.second');
     expect(end.complete).toBe(true);
-    expect(end.rows.map(r => r.id)).toEqual(weekShifts(db, 'week.test').map(s => s.id));
+    expect(end.rows.map(r => r.id)).toEqual(weekShifts(db, 'week.second').map(s => s.id));
   });
 
   test('хранилище: свои ключи у второй недели, у первой — прежние; «Неделя заново» не трогает другую', () => {
@@ -106,13 +93,13 @@ describe('две недели', () => {
       before: Record<string, { done: string[]; fund: number; log: string[] }>; after: Record<string, { done: string[]; fund: number; log: string[] }>;
     };
     expect(got.keys.first).toEqual({ station: 'dispatcher.station.v1', log: 'dispatcher.week.v1' });
-    expect(got.keys.test).toEqual({ station: 'dispatcher.station.test.v1', log: 'dispatcher.week.test.v1' });
-    expect(got.rows).toEqual(['dispatcher.station.test.v1', 'dispatcher.station.v1', 'dispatcher.week.test.v1', 'dispatcher.week.v1']);
+    expect(got.keys.second).toEqual({ station: 'dispatcher.station.second.v1', log: 'dispatcher.week.second.v1' });
+    expect(got.rows).toEqual(['dispatcher.station.second.v1', 'dispatcher.station.v1', 'dispatcher.week.second.v1', 'dispatcher.week.v1']);
     expect(got.before.first.done).toEqual(['shift.week-1']);
     expect(got.before.first.log).toEqual(['shift.week-1']);
-    expect(got.before.test.done).toEqual(['shift.test-1', 'shift.test-2']);
-    expect(got.before.test.log).toEqual(['shift.test-1', 'shift.test-2']);
+    expect(got.before.second.done).toEqual(['shift.second-1', 'shift.second-2']);
+    expect(got.before.second.log).toEqual(['shift.second-1', 'shift.second-2']);
     expect(got.after.first).toEqual(got.before.first);
-    expect(got.after.test).toEqual({ done: [], fund: newStation().fund, log: [] });
+    expect(got.after.second).toEqual({ done: [], fund: newStation().fund, log: [] });
   }, 60_000);
 });

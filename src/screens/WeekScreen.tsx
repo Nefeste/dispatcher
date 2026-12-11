@@ -37,7 +37,7 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: (
   const first = weeks[0].id;
   return (
     <Screen
-      title={weeks[0].title}
+      title={T.week.title}
       lead={T.week.lead}
       testID="week"
       footer={<Button label={T.common.back} kind="ghost" onPress={onBack} testID="week-back" />}>
@@ -45,12 +45,16 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: (
         // у первой недели — прежние метки сценария в браузере, у следующих — с именем недели
         const tag = w.id === first ? '' : `${w.id.replace(/^week\./, '')}-`;
         const open = best ? weekOpen(best, w.id) : i === 0;
+        const district = T.map.districts[DB.cities[w.city].map];
         const rows = best ? weekRows(best, DB, w.id) : [];
         // следующая смена — первая открытая без итога: она подсвечена
         const next = rows.find(r => r.open && !r.best)?.id;
         return (
           <View key={w.id} style={styles.week} testID={`week-section-${w.id}`}>
-            {i > 0 ? <Txt title style={styles.title}>{w.title}</Txt> : null}
+            <View>
+              <Txt title style={styles.title}>{w.title}</Txt>
+              {district ? <Txt dim>{district}</Txt> : null}
+            </View>
             {!open ? <Txt dim testID={`week-${tag}locked`}>{T.week.weekLocked(weeks[i - 1].title)}</Txt> : null}
             {complete[w.id] ? <Button label={T.week.end} onPress={() => onWeekEnd(w.id)} testID={`week-end-open${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
             {started[w.id] && !complete[w.id] ? <Button label={T.week.station} kind="ghost" onPress={() => onStation(w.id)} testID={`week-station${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}

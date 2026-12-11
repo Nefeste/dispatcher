@@ -67,7 +67,6 @@ export function TitleScreen({ onStart, onResume, onStation, onDesk, onBench, onS
           {saved ? <Button label={T.title.resume} onPress={onResume} testID="title-resume" /> : null}
           {going ? <Button label={T.title.continueWeek} kind={saved ? 'ghost' : 'primary'} onPress={() => onStation(going)} testID="title-week" /> : null}
           <Button label={T.title.start} kind={saved || going ? 'ghost' : 'primary'} onPress={onStart} testID="title-start" />
-          <Txt dim style={styles.shift}>{T.title.shift}</Txt>
           <View style={styles.row}>
             <View style={styles.half}><Button label={T.title.settings} kind="ghost" small onPress={onSettings} testID="title-settings" /></View>
             <View style={styles.half}><Button label={T.title.about} kind="ghost" small onPress={onAbout} testID="title-about" /></View>
@@ -100,7 +99,6 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   window: { flexShrink: 1, marginHorizontal: G.m, borderRadius: R.card + 4, backgroundColor: GLASS.window, borderWidth: 1, borderColor: UI.line, borderTopColor: GLASS.edge, overflow: 'hidden' },
   scroll: { padding: G.l, gap: G.m },
-  shift: { textAlign: 'center', fontSize: 13, lineHeight: 18 },
   probes: { borderTopWidth: 1, borderTopColor: UI.line, paddingTop: G.s, gap: 2 },
   probesHead: { textAlign: 'center', fontSize: 12, lineHeight: 16 },
   foot: { textAlign: 'center', color: UI.dim, fontSize: 13, lineHeight: 18, paddingHorizontal: G.l, paddingTop: G.m, paddingBottom: G.m },

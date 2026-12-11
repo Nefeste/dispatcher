@@ -93,6 +93,13 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     if (place) setScene({ place, line: view.line });
   };
   const hint = pultHint(ctx, s);
+  const district = ctx.setup.week ? T.map.districts[ctx.city.map] : undefined;
+  const closed = ctx.setup.hospitalClosed && ctx.db.cities[ctx.setup.city].hospitals.find(h => h.id === ctx.setup.hospitalClosed);
+  const conditions = [
+    ...(ctx.setup.weather ? [T.intro.weather[ctx.setup.weather]] : []),
+    ...(closed ? [T.intro.hospitalClosed(closed.name)] : []),
+  ];
+  const banner = conditions.length ? conditions.join(' ') : hint ? T.tutorial[hint] : '';
   let panel: React.ReactNode = null;
   if (x.intro) {
     // ввод новой смены (§3, шаг 3): три строки поверх карты; часы стоят, пока его не закрыли
@@ -100,7 +107,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       <ProgramPanel
         testID="intro"
         title={T.intro.lines[0]}
-        lead={[T.intro.lines[1], T.intro.lines[2], ...(x.note ? [T.intro.consequence(x.note.n, x.note.inquiries, x.note.refusals)] : [])].join('\n\n')}
+        lead={[...(district ? [T.intro.district(district)] : []), ...conditions, T.intro.lines[1], T.intro.lines[2], ...(x.note ? [T.intro.consequence(x.note.n, x.note.inquiries, x.note.refusals)] : [])].join('\n\n')}
         rows={[]}
         actions={[{ label: T.intro.go, onPress: dismissIntro, testID: 'intro-go' }]}
       />
@@ -271,7 +278,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           onSpeed={nextSpeed}
         />
       ) : null}
-      {size && !x.intro && hint ? <HintBar text={T.tutorial[hint]} top={pultLayout(size.w, size.h, textScale()).map.y + 8} /> : null}
+      {size && !x.intro && banner ? <HintBar text={banner} testID={conditions.length ? 'shift-conditions' : 'hint'} top={pultLayout(size.w, size.h, textScale()).map.y + 8} /> : null}
       <Pressable style={styles.back} onPress={onBack} accessibilityRole="button" testID="map-back">
         <Txt style={styles.backText}>{`‹ ${T.common.back}`}</Txt>
       </Pressable>

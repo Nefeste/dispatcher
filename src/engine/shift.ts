@@ -16,7 +16,7 @@ import { arrival, passed } from './road/pos';
 import { FAR, search } from './road/route';
 import {
   ADDRESS_CHANCE, ADDRESS_LANDMARK, ADDRESS_LOCAL_SEARCH, ADDRESS_OPENING, ADDRESS_SEARCH_RADIUS_M, ADDRESS_STREET, ANSWER_OPENING, KIT, KIT_PLUS, RESTOCK, RESTOCK_FAST, ADDRESS_NEAR, ADDRESS_SEARCH, AGAIN, ANSWER, ASK_AFTER, ASK_WAIT, CALLBACK, CALLBACK_SOON, CLINIC_ARRIVE, CLINIC_HOURS, DECIDE, DOOR_CHANCE, DOOR_WAIT, HANDOVER, NORM_EMERGENCY,
-  NORM_URGENT, REPEAT, REPORT_WAIT, SNAG_PHONE, VICTIM_CHANCE, VICTIM_EXTRA, VICTIM_SCENE,
+  NORM_URGENT, REPEAT, REPORT_WAIT, SNAG_PHONE, VICTIM_CHANCE, VICTIM_EXTRA, VICTIM_SCENE, WEATHER_SPEED,
 } from './rules';
 import { formByKnown, formByTruth, threatsHeard } from './form';
 import { ask as askCaller, type Answer, firstWords, type Heard, type Learned } from './talk';
@@ -47,13 +47,16 @@ export function shiftCtx(db: Db, med: ContentDb, setupId: string, map: MapData):
   if (!setup) throw new Error(`shiftCtx: unknown shift ${setupId}`);
   // больницы смены — часть больниц города (первая смена недели — одна)
   const all = db.cities[setup.city];
-  const city = setup.hospitals ? { ...all, hospitals: all.hospitals.filter(h => setup.hospitals!.includes(h.id)) } : all;
+  const city = setup.hospitals || setup.hospitalClosed
+    ? { ...all, hospitals: all.hospitals.filter(h => (!setup.hospitals || setup.hospitals.includes(h.id)) && h.id !== setup.hospitalClosed) }
+    : all;
   return { db, med, setup, city, map, road: roadOf(map), times: new Map() };
 }
 
-/** Время рёбер в момент `t` смены: по часу суток. */
+/** Время рёбер по часу суток и погоде смены. */
 export function timesAt(ctx: ShiftCtx, t: number): Uint32Array {
-  const pct = hourPct(ctx.db.roads.hours, ctx.setup.start + Math.floor(t / 1000));
+  const hour = hourPct(ctx.db.roads.hours, ctx.setup.start + Math.floor(t / 1000));
+  const pct = ctx.setup.weather ? Math.round(hour * WEATHER_SPEED[ctx.setup.weather] / 100) : hour;
   let x = ctx.times.get(pct);
   if (!x) ctx.times.set(pct, (x = edgeTimes(ctx.road, ctx.db.roads.kmh, pct)));
   return x;
