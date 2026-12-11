@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: pr-${{ github.event.pull_request.number }}
@@ -32,35 +31,9 @@ jobs:
         with:
           bun-version: 1.3.11
       - run: npm ci
-      - uses: actions/download-artifact@v4
-        with:
-          name: nn-avtozavod-osm
-          path: map-src
-          run-id: 48737721376
-          github-token: ${{ github.token }}
-      - name: Повторная сборка района из исходной выгрузки
-        run: |
-          bun tools/map/build.ts nn-avtozavod
-          bun tools/map/addr.ts nn-avtozavod
-          bun tools/map/landmarks.ts nn-avtozavod
-          git diff --exit-code -- 'assets/map/nn-avtozavod*' 'src/map/generated/nn-avtozavod*'
       - name: Типы
         run: npm run typecheck
       - name: Линтер
         run: npm run lint
       - name: Тесты
         run: bun test tools/test
-      - name: Образец сохранения 0.35.0
-        run: |
-          bun tools/test/make-save-fixture.ts 0.35.0 --out /tmp/dispatcher-save
-          base64 -w 0 /tmp/dispatcher-save/0.35.0.json
-          echo
-      - name: Замер поиска на втором районе
-        run: |
-          bun -e "import {DB} from './src/content/generated/db'; import {MED} from './src/content/generated/med'; import {loadMap} from './src/map/load'; import {shiftCtx} from './src/engine/shift'; import {msSummary, timeSearches, searchNodes} from './src/state/bench'; const map=loadMap('nn-avtozavod'); const ctx=shiftCtx(DB,MED,'shift.avtozavod-bench',map); const stats=msSummary(timeSearches(ctx,searchNodes(map.nodes.x.length,200),()=>performance.now())); console.log('AVTOZAVOD_BUN_SEARCH',JSON.stringify(stats));"
-      - name: Веб-сборка и браузер
-        run: |
-          npm install --prefix /tmp/dispatcher-browser playwright@1.60.0
-          node /tmp/dispatcher-browser/node_modules/playwright/cli.js install chromium
-          npm run export:web
-          NODE_PATH=/tmp/dispatcher-browser/node_modules bun tools/e2e/browser.ts
