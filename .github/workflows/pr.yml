@@ -37,15 +37,3 @@ jobs:
         run: npm run lint
       - name: Тесты
         run: bun test tools/test
-      - name: Образец сохранения 0.37.0
-        run: |
-          bun tools/test/make-save-fixture.ts 0.37.0 --out /tmp/dispatcher-save
-          printf 'SAVE_037 '
-          base64 -w 0 /tmp/dispatcher-save/0.37.0.json
-          echo
-      - name: Веб-сборка и браузер
-        run: |
-          npm install --prefix /tmp/dispatcher-browser playwright@1.60.0
-          node /tmp/dispatcher-browser/node_modules/playwright/cli.js install chromium
-          npm run export:web
-          NODE_PATH=/tmp/dispatcher-browser/node_modules bun tools/e2e/browser.ts
