@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS, type Settings, parseSettings } from './settings';
 /** Ключи хранилища — с версией: изменился смысл — новый ключ и шаг миграции (docs/04-data-model.md). */
 export const KEYS = {
   settings: 'dispatcher.settings.v1',
+  purchase: 'dispatcher.purchase.v1',
   current: 'dispatcher.shift.current.v1',
   history: 'dispatcher.shift.history.v1',
   progress: 'dispatcher.progress.v1',

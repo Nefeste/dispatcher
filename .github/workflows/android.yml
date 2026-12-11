@@ -98,6 +98,8 @@ jobs:
     needs: [key]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_RUSTORE_APP_ID: ${{ vars.RUSTORE_APP_ID }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -116,6 +118,9 @@ jobs:
       # Бандл JS берёт базу из src/content/generated — её собирает скрипт содержания (не в git).
       - name: Содержание
         run: npm run content
+      - name: Настройка RuStore Pay
+        run: |
+          node -e 'const appId = process.env.EXPO_PUBLIC_RUSTORE_APP_ID ?? ""; const major = Number(require("./app.json").expo.version.split(".")[0]); if (appId ? !/^[1-9][0-9]*$/.test(appId) : major >= 1) throw Error("Укажите числовой RUSTORE_APP_ID из RuStore Консоли");'
       - name: Нативный проект (expo prebuild)
         run: npx expo prebuild --platform android --no-install
       - name: Больше памяти Gradle
@@ -156,8 +161,8 @@ jobs:
           permanent: ${{ steps.keystore.outputs.permanent || 'no' }}
           keystore-file: ${{ steps.keystore.outputs.file }}
 
-      # Что внутри: разрешения ровно по белому списку .github/apk-permissions.txt и без сети (её вырезает из выпуска
-      # plugins/with-release-no-internet.js), запретные разрешения студии, резервная копия Android включена — только
+      # Разрешения по белому списку. Сеть в релизе включается только вместе с RuStore Pay.
+      # Запретные разрешения студии, резервная копия Android включена — только
       # хранилище игры (app.json, plugins/with-backup.js, ADR 0010), 16 КБ, только 64-битный ARM, target API, размер.
       # Нужное разрешение — в белый список и в docs/05-process.md, ненужное — в blockedPermissions в app.json.
       - name: Содержимое
@@ -165,7 +170,7 @@ jobs:
         with:
           file: android/app/build/outputs/apk/release/app-release.apk
           allow-file: .github/apk-permissions.txt
-          forbid: 'INTERNET|NETWORK_STATE|FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE'
+          forbid: ${{ vars.RUSTORE_APP_ID && 'FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' || 'INTERNET|NETWORK_STATE|FOREGROUND_SERVICE|INSTALL_REFERRER|VIBRATE' }}
           backup: 'on'
           min-target-sdk: '36'
           only-arm64: 'true'

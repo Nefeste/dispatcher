@@ -30,7 +30,7 @@ export function Logo({ size = 46 }: { size?: number }) {
   );
 }
 
-export function TitleScreen({ onStart, onResume, onStation, onDesk, onBench, onSettings, onAbout }: { onStart: () => void; onResume: () => void; onStation: (week: string) => void; onDesk: () => void; onBench: () => void; onSettings: () => void; onAbout: () => void }) {
+export function TitleScreen({ allowWeek, onStart, onResume, onStation, onDesk, onBench, onSettings, onAbout }: { allowWeek: (week: string) => boolean; onStart: () => void; onResume: () => void; onStation: (week: string) => void; onDesk: () => void; onBench: () => void; onSettings: () => void; onAbout: () => void }) {
   const [saved, setSaved] = useState(false);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // неделя начата и не пройдена — «Продолжить неделю» ведёт на станцию, к следующей смене (спецификация среза, §3, шаг 1);
@@ -39,12 +39,12 @@ export function TitleScreen({ onStart, onResume, onStation, onDesk, onBench, onS
   useEffect(() => {
     let alive = true;
     void hasSaved().then(x => { if (alive) setSaved(x); });
-    void Promise.all(weeksOf().map(async w => {
+    void Promise.all(weeksOf().filter(w => allowWeek(w.id)).map(async w => {
       const st = await readStation(w.id);
       return st.done.length > 0 && !stationView(st, DB, w.id).complete ? w.id : null;
     })).then(xs => { if (alive) setGoing(xs.filter(Boolean).pop() ?? null); });
     return () => { alive = false; };
-  }, []);
+  }, [allowWeek]);
   // «Замер»: первый кадр заглавного экрана после запуска — конец холодного старта
   useEffect(() => {
     const id = requestAnimationFrame(() => mark('title', true));
