@@ -5,36 +5,61 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { T } from '../i18n';
 import { type Best, readBest } from '../state/progress';
-import { readStation } from '../state/station';
+import { chooseWeekLevel, readStation, resetWeek } from '../state/station';
+import { savedRun } from '../state/session';
+import { DEFAULT_LEVEL, LEVELS, type Level } from '../content/types';
 import { stationView } from '../state/stationView';
 import { FREE, type FreeChoice, freeId, freeOpen } from '../state/free';
-import { weekOpen, weekRows, weeksOf } from '../state/week';
+import { bestKey, expertUnlocked, weekOfShift, weekOpen, weekRows, weeksOf } from '../state/week';
 import { DB } from '../content/generated/db';
 import { GLASS, UI } from '../scenes/palette';
 import { Button, Card, Row, Screen, Txt } from '../ui/kit';
+import { Dialog, type DialogSpec } from '../ui/dialog';
 import { G, R, S, TOUCH } from '../ui/theme';
 
-export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: (shiftId: string) => void; onBack: () => void; onWeekEnd: (week: string) => void; onStation: (week: string) => void }) {
+type WeekStation = Awaited<ReturnType<typeof readStation>>;
+type PickShift = (shiftId: string, level?: Level) => void;
+
+export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: PickShift; onBack: () => void; onWeekEnd: (week: string) => void; onStation: (week: string) => void }) {
   const [best, setBest] = useState<Record<string, Best> | null>(null);
-  // неделя этой станции пройдена — итог недели над сменами (срез, С8); у каждой недели своя станция (путь к 1.0, В2а);
-  // начата и не пройдена — «Станция» над сменами (игра владельца 22.11.2026: «как попасть в меню закупки?»)
-  const [complete, setComplete] = useState<Record<string, boolean>>({});
-  const [started, setStarted] = useState<Record<string, boolean>>({});
+  const [stations, setStations] = useState<Record<string, WeekStation>>({});
+  const [saved, setSaved] = useState<Awaited<ReturnType<typeof savedRun>>>(null);
+  const [busy, setBusy] = useState(false);
+  const [dialog, setDialog] = useState<DialogSpec | null>(null);
   useEffect(() => {
     let alive = true;
-    void readBest().then(b => { if (alive) setBest(b); });
-    void Promise.all(weeksOf().map(async w => {
-      const st = await readStation(w.id);
-      return [w.id, stationView(st, DB, w.id).complete, st.done.length > 0] as const;
-    })).then(xs => {
+    const stations = Promise.all(weeksOf().map(async w => [w.id, await readStation(w.id)] as const));
+    void Promise.all([readBest(), savedRun(), stations]).then(([b, active, items]) => {
       if (!alive) return;
-      setComplete(Object.fromEntries(xs.map(([w, c]) => [w, c])));
-      setStarted(Object.fromEntries(xs.map(([w, , s]) => [w, s])));
+      setStations(Object.fromEntries(items));
+      setSaved(active);
+      setBest(b);
     });
     return () => { alive = false; };
   }, []);
   const weeks = weeksOf();
   const first = weeks[0].id;
+  const expert = best ? expertUnlocked(best) : false;
+  const activeWeek = saved ? weekOfShift(saved.setup) : null;
+  const activeExpert = saved?.level === 'expert' ? saved.setup : null;
+  const update = async (week: string, job: () => Promise<WeekStation>) => {
+    setBusy(true);
+    try {
+      const station = await job();
+      setStations(prev => ({ ...prev, [week]: station }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const askReset = (week: string) => setDialog({
+    title: T.weekEnd.againAsk,
+    text: T.weekEnd.againText,
+    actions: [{ label: T.weekEnd.againYes, onPress: () => void update(week, async () => {
+      await resetWeek(week);
+      setSaved(await savedRun());
+      return readStation(week);
+    }) }],
+  });
   return (
     <Screen
       title={T.week.title}
@@ -46,9 +71,13 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: (
         const tag = w.id === first ? '' : `${w.id.replace(/^week\./, '')}-`;
         const open = best ? weekOpen(best, w.id) : i === 0;
         const district = T.map.districts[DB.cities[w.city].map];
-        const rows = best ? weekRows(best, DB, w.id) : [];
-        // следующая смена — первая открытая без итога: она подсвечена
-        const next = rows.find(r => r.open && !r.best)?.id;
+        const st = stations[w.id];
+        const level = st?.level ?? DEFAULT_LEVEL;
+        const started = Boolean(st?.done.length);
+        const complete = st ? stationView(st, DB, w.id).complete : false;
+        const locked = Boolean(st?.started || started || activeWeek === w.id);
+        const rows = best ? weekRows(best, DB, w.id, level, st?.done) : [];
+        const next = rows.find(r => r.open && (level === 'expert' || !r.best))?.id;
         return (
           <View key={w.id} style={styles.week} testID={`week-section-${w.id}`}>
             <View>
@@ -56,32 +85,54 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: (
               {district ? <Txt dim>{district}</Txt> : null}
             </View>
             {!open ? <Txt dim testID={`week-${tag}locked`}>{T.week.weekLocked(weeks[i - 1].title)}</Txt> : null}
-            {complete[w.id] ? <Button label={T.week.end} onPress={() => onWeekEnd(w.id)} testID={`week-end-open${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
-            {started[w.id] && !complete[w.id] ? <Button label={T.week.station} kind="ghost" onPress={() => onStation(w.id)} testID={`week-station${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
-            {rows.map(r => (
-              <Row
-                key={r.id}
-                disabled={!r.open}
-                onPress={() => onPick(r.id)}
-                label={T.week.label(r.n, r.day, r.open)}
-                testID={`week-${tag}${r.n}`}
-                style={[styles.row, r.id === next && styles.next]}>
-                <View style={[styles.no, r.best ? styles.noDone : r.id === next ? styles.noNext : null]}>
-                  <Txt style={[styles.noText, r.id === next && styles.noTextNext]}>{r.best ? '✓' : String(r.n)}</Txt>
-                </View>
-                <View style={styles.rowText}>
-                  <Txt style={styles.head}>{T.week.name(r.day, T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
-                  <Txt dim style={styles.what}>{r.what}</Txt>
-                  {r.best ? <Txt style={styles.best}>{T.week.best(r.best.inNorm, r.best.emergency)}</Txt> : null}
-                  {!r.open && open ? <Txt dim style={styles.lockedText}>{T.week.locked(r.n - 1)}</Txt> : null}
-                </View>
-              </Row>
-            ))}
+            {open && st ? <LevelPicker level={level} expert={expert} locked={locked} busy={busy} onChange={value => void update(w.id, () => chooseWeekLevel(w.id, value))} testID={`week-${tag}level`} /> : null}
+            {locked && !complete ? <Button label={T.weekEnd.again} kind="ghost" disabled={busy} onPress={() => askReset(w.id)} testID={`week-${tag}reset`} /> : null}
+            {complete ? <Button label={T.week.end} onPress={() => onWeekEnd(w.id)} testID={`week-end-open${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
+            {started && !complete ? <Button label={T.week.station} kind="ghost" onPress={() => onStation(w.id)} testID={`week-station${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
+            {rows.map(r => {
+              const resume = activeExpert === r.id;
+              const done = level === 'expert' && st?.done.includes(r.id);
+              return (
+                <Row
+                  key={r.id}
+                  disabled={busy || (!resume && (!r.open || Boolean(activeExpert)))}
+                  onPress={() => onPick(r.id)}
+                  label={resume ? T.level.resume : done ? T.level.expertDone : T.week.label(r.n, r.day, r.open)}
+                  testID={`week-${tag}${r.n}`}
+                  style={[styles.row, r.id === next && styles.next]}>
+                  <View style={[styles.no, r.best ? styles.noDone : r.id === next ? styles.noNext : null]}>
+                    <Txt style={[styles.noText, r.id === next && styles.noTextNext]}>{r.best ? '✓' : String(r.n)}</Txt>
+                  </View>
+                  <View style={styles.rowText}>
+                    <Txt style={styles.head}>{T.week.name(r.day, T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
+                    <Txt dim style={styles.what}>{r.what}</Txt>
+                    {r.best ? <Txt style={styles.best}>{T.week.best(r.best.inNorm, r.best.emergency)}</Txt> : null}
+                    {resume || done || (!r.open && open) ? <Txt dim style={styles.lockedText}>{resume ? T.level.resume : done ? T.level.expertDone : T.week.locked(r.n - 1)}</Txt> : null}
+                  </View>
+                </Row>
+              );
+            })}
           </View>
         );
       })}
-      {best ? <FreeCard open={freeOpen(best)} best={best} onPick={onPick} /> : null}
+      {activeExpert ? <Txt dim>{T.level.expertContinue}</Txt> : null}
+      {best ? <FreeCard open={freeOpen(best)} expert={expert} active={activeExpert} best={best} onPick={onPick} /> : null}
+      <Dialog spec={dialog} onClose={() => setDialog(null)} />
     </Screen>
+  );
+}
+
+function LevelPicker({ level, expert, locked, busy, onChange, testID }: { level: Level; expert: boolean; locked?: boolean; busy?: boolean; onChange: (level: Level) => void; testID: string }) {
+  const choices: readonly Level[] = expert ? LEVELS : LEVELS.filter(value => value !== 'expert');
+  const text = T.level.label(T.level.name[level]);
+  return (
+    <View style={styles.level}>
+      <Row disabled={locked || busy} label={locked ? text : T.free.nextOption(text)} onPress={() => onChange(choices[(choices.indexOf(level) + 1) % choices.length])} style={styles.option} testID={testID}>
+        <Txt style={styles.stepText}>{text}</Txt>
+        {!locked ? <Txt style={styles.stepSign}>↻</Txt> : null}
+      </Row>
+      {locked || !expert ? <Txt dim style={styles.lockedText}>{locked ? T.level.weekLocked : T.level.expertLocked}</Txt> : null}
+    </View>
   );
 }
 
@@ -101,13 +152,15 @@ function Step({ text, onLess, onMore, testID }: { text: string; onLess: () => vo
 }
 
 /** «Свободная смена» (§8 геймдизайна, В4): район, погода, время и бригады. */
-function FreeCard({ open, best, onPick }: { open: boolean; best: Readonly<Record<string, Best>>; onPick: (shiftId: string) => void }) {
+function FreeCard({ open, expert, active, best, onPick }: { open: boolean; expert: boolean; active: string | null; best: Readonly<Record<string, Best>>; onPick: PickShift }) {
+  const [level, setLevel] = useState(DEFAULT_LEVEL);
   const [c, setC] = useState<FreeChoice>(FREE.first);
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const set = (x: Partial<FreeChoice>) => setC({ ...c, ...x });
   const hoursAt = FREE.hours.indexOf(c.hours);
   const id = freeId(c);
-  const mine = best[id];
+  const mine = best[bestKey(id, level)];
+  const done = level === 'expert' && Boolean(mine);
   const district = c.district ?? FREE.districts[0];
   const districtText = T.free.district(T.map.districts[district]);
   const roadText = T.free.roads(T.free.weather[c.weather ?? 'clear']);
@@ -131,12 +184,16 @@ function FreeCard({ open, best, onPick }: { open: boolean; best: Readonly<Record
             <Txt style={styles.stepText}>{roadText}</Txt>
             <Txt style={styles.stepSign}>↻</Txt>
           </Row>
+          <LevelPicker level={level} onChange={setLevel} expert={expert} testID="free-level" />
           <Step text={T.free.start(T.pult.clock(c.hour * 3600))} onLess={() => set({ hour: (c.hour + 23) % 24 })} onMore={() => set({ hour: (c.hour + 1) % 24 })} testID="free-hour" />
           <Step text={T.free.hours(c.hours)} onLess={() => set({ hours: FREE.hours[clamp(hoursAt - 1, 0, FREE.hours.length - 1)] })} onMore={() => set({ hours: FREE.hours[clamp(hoursAt + 1, 0, FREE.hours.length - 1)] })} testID="free-hours" />
           <Step text={T.free.general(c.general)} onLess={() => set({ general: clamp(c.general - 1, FREE.general.min, FREE.general.max) })} onMore={() => set({ general: clamp(c.general + 1, FREE.general.min, FREE.general.max) })} testID="free-general" />
           <Step text={T.free.resus(c.resus)} onLess={() => set({ resus: clamp(c.resus - 1, FREE.resus.min, FREE.resus.max) })} onMore={() => set({ resus: clamp(c.resus + 1, FREE.resus.min, FREE.resus.max) })} testID="free-resus" />
           {mine ? <Txt style={styles.best}>{T.free.best(mine.inNorm, mine.emergency)}</Txt> : null}
-          <Button label={T.free.go} onPress={() => onPick(id)} testID="free-go" />
+          {done ? <Txt dim>{T.level.expertDone}</Txt> : null}
+          {active && !weekOfShift(active) ? <Button label={T.level.resume} onPress={() => onPick(active, 'expert')} testID="free-resume" /> : (
+            <Button label={T.free.go} disabled={done || Boolean(active)} onPress={() => onPick(id, level)} testID="free-go" />
+          )}
         </>
       )}
     </Card>
@@ -144,6 +201,7 @@ function FreeCard({ open, best, onPick }: { open: boolean; best: Readonly<Record
 }
 
 const styles = StyleSheet.create({
+  level: { gap: G.s },
   option: { flexDirection: 'row', alignItems: 'center', gap: G.s },
   step: { flexDirection: 'row', alignItems: 'center', gap: G.s },
   stepText: { flex: 1, fontSize: S.small },

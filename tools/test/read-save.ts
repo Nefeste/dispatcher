@@ -28,11 +28,11 @@ const x = await resumeShift(true);
 console.log(JSON.stringify({
   saveV: SAVE_V,
   settings,
-  station: { fund: station.fund, done: station.done, decided: station.decided, extra: station.extra.length, kits: station.kits },
+  station: { fund: station.fund, done: station.done, decided: station.decided, extra: station.extra.length, kits: station.kits, ...(station.level ? { level: station.level } : {}) },
   weekShifts: week.shifts.map(e => e.shift),
   best,
   crashlog: crashlog?.length ?? -1,
   saved,
-  shift: x ? { setup: x.ctx.setup.id, seed: x.s.seed, commands: x.log.length, t: x.s.t, over: x.s.over } : null,
+  shift: x ? { setup: x.ctx.setup.id, seed: x.s.seed, commands: x.log.length, t: x.s.t, over: x.s.over, ...(x.ctx.setup.level ? { level: x.ctx.setup.level } : {}) } : null,
 }));
 process.exit(0);

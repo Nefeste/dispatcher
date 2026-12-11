@@ -66,7 +66,31 @@ export interface ScriptedRing {
 
 export type ShiftWeather = 'ice' | 'snow';
 
+export const LEVELS = ['calm', 'normal', 'hard', 'expert'] as const;
+export type Level = (typeof LEVELS)[number];
+export const DEFAULT_LEVEL: Level = 'normal';
+
+export function showsHints(level?: Level): boolean {
+  return level !== 'hard' && level !== 'expert';
+}
+
+export interface LevelRule {
+  flow: number;
+  severe: number;
+  snags: number;
+  fatal: number;
+  complaint: number;
+  inquiry: number;
+  lateMinute: number;
+}
+
+export function isLevel(value: unknown): value is Level {
+  return LEVELS.some(level => level === value);
+}
+
 export interface ShiftSetup {
+  /** У сохранений до В4у — «Обычно». */
+  level?: Level;
   id: string;
   city: string;
   /** начало, секунды от полуночи */
@@ -294,6 +318,7 @@ export interface Phone {
 }
 
 export interface Db {
+  levels: Record<Level, LevelRule>;
   roads: Roads;
   flow: Flow;
   crews: Record<string, CrewKind>;

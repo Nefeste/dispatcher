@@ -111,9 +111,102 @@ const see = async (p: Page, id: string, text?: string) => {
   checks++;
 };
 
+// Короткая смена без снимков. Все звонки обслуживаются, иначе смена не закроется.
+async function finishShortShift(p: Page): Promise<void> {
+  const by = (id: string) => p.getByTestId(id).first();
+  const visible = (id: string) => by(id).isVisible();
+  const tap = (id: string) => by(id).click({ timeout: 1000 }).catch(() => {});
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline && !(await visible('end'))) {
+    if (await visible('insert')) await tap('insert');
+    else if (await visible('call-crews')) {
+      await tap(await visible('call-crew-0') ? 'call-crew-0' : 'call-hold');
+    } else if (await visible('call')) {
+      const place = await by('call-tab-place').getAttribute('aria-label', { timeout: 1000 }).catch(() => null);
+      if (place?.includes('Спросите адрес')) {
+        await tap('call-tab-place');
+        await tap(await visible('call-q-q.landmark') ? 'call-q-q.landmark' : 'call-q-q.address');
+      }
+      await tap('call-form-emergency');
+    } else if (await visible('report-h-0')) await tap('report-h-0');
+    else if (await visible('snag-wait')) await tap('snag-wait');
+    else if (await visible('ask-own')) await tap('ask-own');
+    else if (await visible('crews')) await tap(await visible('crews-0') ? 'crews-0' : 'crews-close');
+    else if (await visible('pult')) {
+      const phone = await by('pult-phone').getAttribute('aria-label', { timeout: 1000 }).catch(() => null);
+      if (Number(/на линии (\d+)/.exec(phone ?? '')?.[1] ?? 0)) await tap('pult-phone');
+      else if (await visible('pult-waiting-0')) await tap('pult-waiting-0');
+      else await p.waitForTimeout(100);
+    } else await p.waitForTimeout(100);
+  }
+  await see(p, 'end');
+}
+
 // WebGL без видеокарты — программный SwiftShader через ANGLE: без флагов Chromium без окна сцену не покажет
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
+  // «Спокойно» — настоящее прохождение смены с отдельным итогом, затем сброс станции и продолжение «Эксперта».
+  {
+    const levels = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VS });
+    levels.on('pageerror', e => errors.push(e.message));
+    await levels.goto(`http://localhost:${server.port}/?pace=30&seed=7`);
+    await levels.evaluate(({ rows, key }) => {
+      for (const [k, value] of Object.entries(rows)) localStorage.setItem(k, value);
+      localStorage.setItem(key, JSON.stringify({ autopause: false, lessMotion: true }));
+    }, { rows: WEEK[6], key: KEYS.settings });
+    await levels.reload();
+    await levels.getByTestId('title-start').click();
+    const seeLevel = async (name: string) => {
+      await levels.getByTestId('week-second-level').filter({ hasText: name }).waitFor({ state: 'visible' });
+      checks++;
+    };
+    await seeLevel('Обычно');
+    for (const name of ['Трудно', 'Эксперт', 'Спокойно']) {
+      await levels.getByTestId('week-second-level').click();
+      await seeLevel(name);
+    }
+    await levels.getByTestId('week-second-1').click();
+    await see(levels, 'insert');
+    await levels.getByTestId('insert').click();
+    await levels.getByTestId('intro-go').click();
+    await see(levels, 'pult');
+    await finishShortShift(levels);
+    await see(levels, 'end', 'Спокойно');
+    await levels.getByTestId('end-home').click();
+    await levels.getByTestId('station-week').click();
+    await levels.getByTestId('week-second-1').filter({ hasText: /Лучший итог|Пройдена/ }).waitFor({ state: 'visible' });
+    await see(levels, 'week-second-level', 'Спокойно');
+    if (await levels.getByTestId('week-second-level').getAttribute('aria-disabled') !== 'true') throw new Error('уровень меняется после начала недели');
+    await levels.getByTestId('week-second-reset').click();
+    await levels.getByRole('button', { name: 'Начать заново', exact: true }).click();
+    await seeLevel('Обычно');
+    await levels.evaluate(key => localStorage.setItem(key, JSON.stringify({ autopause: true, lessMotion: true })), KEYS.settings);
+    await levels.reload();
+    await levels.getByTestId('title-start').click();
+    for (const name of ['Трудно', 'Эксперт']) {
+      await levels.getByTestId('week-second-level').click();
+      await seeLevel(name);
+    }
+    await levels.getByTestId('week-second-1').click();
+    await see(levels, 'insert');
+    await levels.getByTestId('insert').click();
+    await levels.getByTestId('intro-go').click();
+    await levels.getByTestId('pult-clock').click();
+    if (!(await levels.getByTestId('pult-speed').getAttribute('aria-label'))?.includes('пауза')) throw new Error('у «Эксперта» не работает ручная пауза');
+    await levels.getByTestId('map-back').click();
+    await levels.getByTestId('title-resume').click();
+    await see(levels, 'pult');
+    if (!(await levels.getByTestId('pult-speed').getAttribute('aria-label'))?.includes('пауза')) throw new Error('продолженная смена не на паузе');
+    await levels.getByTestId('pult-clock').click();
+    await finishShortShift(levels);
+    await see(levels, 'end', 'Эксперт');
+    if (await levels.getByTestId('review-again').count()) throw new Error('на «Эксперте» доступно переигрывание');
+    await levels.getByTestId('end-home').click();
+    await levels.getByTestId('station-week').click();
+    await see(levels, 'week-second-1', 'Смена пройдена на «Эксперте»');
+    await levels.close();
+  }
+
   // телефон в портрете (ADR 0006); снимки для людей — с плотностью 2
   const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VS });
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

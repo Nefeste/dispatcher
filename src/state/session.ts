@@ -7,7 +7,11 @@
 import { useSyncExternalStore } from 'react';
 import { DB } from '../content/generated/db';
 import { MED } from '../content/generated/med';
+import { DEFAULT_LEVEL, isLevel, type Level } from '../content/types';
 import { type AddressRules, CURRENT_ADDRESS_RULES, type Command, type Lineup, type Logged, NO_LINEUP, type Notice, newShift, nextEvent, type Refusal, replay, type Shift, type ShiftCtx, shiftCtx, timesAt, advance as advanceShift, apply } from '../engine/shift';
+import { totals } from '../engine/totals';
+import { recordShiftBestOnce } from './progress';
+import { recordShiftOnce } from './station';
 import { loadMap } from '../map/load';
 import { dbFor, freeOf, setupOf } from './free';
 import type { IntroNote } from './stationView';
@@ -72,6 +76,10 @@ function ctxOf(shiftId: string): ShiftCtx {
   }
   return c;
 }
+function atLevel(base: ShiftCtx, level: Level): ShiftCtx {
+  return level === DEFAULT_LEVEL ? base : { ...base, setup: { ...base.setup, level } };
+}
+
 /** Смены «Замера» проходят через тот же контекст района, что и обычные смены. */
 export function shiftContext(shiftId = PROTO_SHIFT): ShiftCtx {
   return ctxOf(shiftId);
@@ -135,9 +143,9 @@ export function useSession(): Session | null {
 
 /** Новая смена `shiftId` с тем, что дала станция. Зерно — от часов телефона: случайность смены живёт в состоянии,
  *  движок её не берёт сам. */
-export function startShift(shiftId: string, seed = fixedSeed ?? (Date.now() ^ 0x5bd1e995) >>> 0, autopause = true, lineup: Lineup = NO_LINEUP, note: IntroNote | null = null): Session {
-  const ctx = ctxOf(shiftId);
-  cur = { ctx, s: newShift(ctx, seed, lineup), log: [], speed: 0, looked: 0, autopause, resume: null, intro: true, note, played: 0, v: 0 };
+export function startShift(shiftId: string, seed = fixedSeed ?? (Date.now() ^ 0x5bd1e995) >>> 0, autopause = true, lineup: Lineup = NO_LINEUP, note: IntroNote | null = null, level: Level = DEFAULT_LEVEL): Session {
+  const ctx = atLevel(ctxOf(shiftId), level);
+  cur = { ctx, s: newShift(ctx, seed, lineup), log: [], speed: 0, looked: 0, autopause: autopause && level !== 'expert', resume: null, intro: true, note, played: 0, v: 0 };
   lastTouch = Date.now();
   void save();
   emit();
@@ -151,8 +159,14 @@ export async function hasSaved(): Promise<boolean> {
 
 /** Какая смена сохранена незаконченной; нет — null. */
 export async function savedShift(): Promise<string | null> {
+  return (await savedRun())?.setup ?? null;
+}
+
+export async function savedRun(): Promise<{ setup: string; level: Level } | null> {
+  await finishingExpert;
   const raw = await readRaw(KEYS.current);
-  return (raw && parseSave(raw)?.setup) || null;
+  const sv = raw ? parseSave(raw) : null;
+  return sv ? { setup: sv.setup, level: sv.level ?? DEFAULT_LEVEL } : null;
 }
 
 interface Save {
@@ -162,6 +176,7 @@ interface Save {
   t: number;
   log: Logged[];
   addressRules?: AddressRules;
+  level?: Level;
   /** Прежние поля сохранения для совместимости. */
   addressLesson?: boolean;
   addressFlow?: boolean;
@@ -189,7 +204,7 @@ function lineupFrom(x: unknown): Lineup {
 function parseSave(raw: string): Save | null {
   try {
     const x = JSON.parse(raw) as Save;
-    return x.v === SAVE_V && Boolean(setupOf(x.setup)) && Number.isInteger(x.seed) && Array.isArray(x.log) ? x : null;
+    return x.v === SAVE_V && Boolean(setupOf(x.setup)) && Number.isInteger(x.seed) && Array.isArray(x.log) && (x.level === undefined || isLevel(x.level)) ? x : null;
   } catch {
     return null;
   }
@@ -200,22 +215,33 @@ export async function resumeShift(autopause = true): Promise<Session | null> {
   const raw = await readRaw(KEYS.current);
   const sv = raw ? parseSave(raw) : null;
   if (!sv) return null;
-  const base = ctxOf(sv.setup);
+  const base = atLevel(ctxOf(sv.setup), sv.level ?? DEFAULT_LEVEL);
   const addressRules = sv.addressRules ?? (sv.addressFlow === true ? 'flow' : sv.addressLesson === true ? 'lesson' : 'original');
   const ctx: ShiftCtx = { ...base, addressRules };
   const s = replay(ctx, sv.seed, sv.log, lineupFrom(sv.lineup));
   if (sv.t > s.t) advanceShift(ctx, s, sv.t - s.t);
-  cur = { ctx, s, log: sv.log, speed: 0, looked: s.notices.length, autopause, resume: null, intro: false, note: null, played: sv.played ?? 0, v: 0 };
+  cur = { ctx, s, log: sv.log, speed: 0, looked: s.notices.length, autopause: autopause && sv.level !== 'expert', resume: null, intro: false, note: null, played: sv.played ?? 0, v: 0 };
   lastTouch = Date.now();
   emit();
   return cur;
 }
 
 let lastSave = 0;
+let finishingExpert: Promise<void> | undefined;
 async function save(): Promise<void> {
   if (!cur) return;
   lastSave = Date.now();
   const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressRules: cur.ctx.addressRules ?? CURRENT_ADDRESS_RULES };
+  if (cur.ctx.setup.level) sv.level = cur.ctx.setup.level;
+  if (cur.s.over && sv.level === 'expert') {
+    const { ctx, s } = cur;
+    finishingExpert ??= Promise.all([
+      recordShiftBestOnce(ctx.setup.id, s.seed, 'expert', totals(ctx, s)),
+      ...(ctx.setup.week ? [recordShiftOnce(ctx, s)] : []),
+    ]).then(() => writeRaw(KEYS.current, null)).finally(() => { finishingExpert = undefined; });
+    await finishingExpert;
+    return;
+  }
   await writeRaw(KEYS.current, cur.s.over ? null : JSON.stringify(sv));
 }
 
@@ -239,7 +265,7 @@ export const softOutcome = (): boolean => soft;
 
 /** Настройка «Автопауза» поменялась — идущая смена слушается сразу. */
 export function setAutopause(on: boolean): void {
-  if (cur) cur.autopause = on;
+  if (cur) cur.autopause = on && cur.ctx.setup.level !== 'expert';
 }
 
 /** Закрыть ввод новой смены: часы пошли. */
@@ -252,8 +278,9 @@ export function dismissIntro(): void {
 
 /** Закончить: сохранение больше не нужно. */
 export function closeShift(): void {
+  const keep = cur?.ctx.setup.level === 'expert';
   cur = null;
-  void writeRaw(KEYS.current, null);
+  if (!keep) void writeRaw(KEYS.current, null);
   emit();
 }
 
@@ -309,7 +336,7 @@ export function tick(realMs: number): void {
     if (fresh.length) look(x, fresh);
   }
   const changed = Math.floor(x.s.t / 60_000) !== minute;
-  if (changed && Date.now() - lastSave > 5000) void save();
+  if ((x.s.over && x.ctx.setup.level === 'expert') || (changed && Date.now() - lastSave > 5000)) void save();
   // доклад ждёт ответа (автопауза выключена): его отсчёт в секундах — на экране, перерисовать раз в четверть секунды
   const now = Date.now();
   const countdown = now - lastCountdown >= COUNTDOWN_MS && x.s.calls.some(c => c.state === 'report' || c.state === 'ask');

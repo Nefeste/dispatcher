@@ -3,6 +3,7 @@
 // итог (`ShiftReport`: три числа, жалобы, ошибки с ценой, укладки) — правду о больных она не читает (критерий 3 среза).
 // Чистый TypeScript: состояние — обычный объект, каждая функция возвращает новое; та же цепочка итогов и решений — та же
 // станция байт в байт (золотая неделя).
+import { DEFAULT_LEVEL, type Level } from '../content/types';
 import { capOf } from './crews';
 import { type Mistake, review } from './review';
 import { KIT, KIT_PLUS, NORM_URGENT } from './rules';
@@ -43,6 +44,8 @@ export const EXTRA_IDS = ['crew.7', 'crew.8'] as const;
 
 /** Что станция знает о смене: из итога и разбора закрытой смены. */
 export interface ShiftReport {
+  level?: Level;
+  penalties?: { complaint: number; inquiry: number; late: number };
   shift: string;
   emergency: number;
   inNorm: number;
@@ -77,9 +80,23 @@ export function reportOf(ctx: ShiftCtx, s: Shift): ShiftReport {
       if (c.mistakes.some(m => AGAINST_HEARD.includes(m.m.kind))) inquiries.push(Number(c.id.split('.')[1]));
     }
   }
+  const level = ctx.setup.level ?? DEFAULT_LEVEL;
+  const rule = ctx.db.levels[level];
+  const bypassed = new Set(rule.lateMinute ? r.calls.flatMap(c => c.mistakes.flatMap(({ m }) => m.kind === 'order' || m.kind === 'taken' ? m.bypassed : [])) : []);
+  const mins = rule.lateMinute ? r.calls.reduce((sum, c) => {
+    const late = Math.ceil(c.outcome.late / 60_000);
+    if (c.outcome.form !== 'emergency' || !late) return sum;
+    if (bypassed.has(c.id)) return sum + late;
+    const cost = c.mistakes.reduce((max, { m, cost }) =>
+      ['underTriage', 'missedQuestion', 'noDispatch', 'address'].includes(m.kind) ? Math.max(max, cost) : max, 0);
+    return sum + Math.min(cost, late);
+  }, 0) : 0;
   const kits: Record<string, number> = {};
   for (const c of s.crews) kits[c.id] = c.state === 'restock' ? capOf(c) : c.kit;
-  return { shift: s.setup, emergency: t.emergency, inNorm: t.inNorm, longWaits, refusals, costly, deaths, inquiries, kits };
+  return {
+    shift: s.setup, emergency: t.emergency, inNorm: t.inNorm, longWaits, refusals, costly, deaths, inquiries, kits,
+    ...(level !== DEFAULT_LEVEL ? { level, penalties: { complaint: rule.complaint, inquiry: rule.inquiry, late: mins * rule.lateMinute } } : {}),
+  };
 }
 
 /** Ошибки, где решение шло против услышанного: из-за них смерть ведёт к служебной проверке. */
@@ -102,7 +119,7 @@ export interface Letter {
   fine: number;
 }
 
-export type EntryKind = 'shift' | 'thanks' | 'complaint' | 'inquiry' | 'crew' | 'resus' | 'kits' | 'plus' | 'stock';
+export type EntryKind = 'shift' | 'late' | 'thanks' | 'complaint' | 'inquiry' | 'crew' | 'resus' | 'kits' | 'plus' | 'stock';
 
 /** Строка журнала фонда: что пришло или ушло, рубли со знаком. */
 export interface Entry {
@@ -124,6 +141,9 @@ export interface StationCrew {
 }
 
 export interface Station {
+  level?: Level;
+  /** Станция уже отправляла бригады на первую смену этой недели. */
+  started?: true;
   fund: number;
   extra: StationCrew[];
   /** общепрофильные бригады, обученные до реанимационных и пересаженные на машину класса C (срез, С4): номера */
@@ -158,15 +178,19 @@ export function missingOf(st: Pick<Station, 'plus' | 'kits'>, crew: string): num
 
 /** Итог смены пришёл на станцию: доход, письмо, укладки. Повтор пройденной смены станцию не меняет. */
 export function afterShift(st: Station, rep: ShiftReport): Station {
-  if (st.done.includes(rep.shift)) return st;
+  if (st.done.includes(rep.shift) || ((st.started || st.done.length) && (st.level ?? DEFAULT_LEVEL) !== (rep.level ?? DEFAULT_LEVEL))) return st;
+  const complaint = rep.penalties?.complaint ?? STATION.complaint;
+  const inquiry = rep.penalties?.inquiry ?? STATION.inquiry;
+  const late = rep.penalties?.late ?? 0;
   const income = STATION.perShift + STATION.perInNorm * rep.inNorm;
   const thanks = rep.costly === 0;
   const complaints = rep.longWaits + rep.refusals;
   const journal: Entry[] = [...st.journal, { kind: 'shift', amount: income, after: rep.shift }];
   if (thanks) journal.push({ kind: 'thanks', amount: STATION.thanks, after: rep.shift });
-  for (let i = 0; i < complaints; i++) journal.push({ kind: 'complaint', amount: -STATION.complaint, after: rep.shift });
-  for (let i = 0; i < rep.inquiries.length; i++) journal.push({ kind: 'inquiry', amount: -STATION.inquiry, after: rep.shift });
-  const fine = complaints * STATION.complaint + rep.inquiries.length * STATION.inquiry;
+  for (let i = 0; i < complaints; i++) journal.push({ kind: 'complaint', amount: -complaint, after: rep.shift });
+  for (let i = 0; i < rep.inquiries.length; i++) journal.push({ kind: 'inquiry', amount: -inquiry, after: rep.shift });
+  if (late) journal.push({ kind: 'late', amount: -late, after: rep.shift });
+  const fine = complaints * complaint + rep.inquiries.length * inquiry + late;
   const fund = st.fund + income + (thanks ? STATION.thanks : 0) - fine;
   const kits: Record<string, number> = { ...st.kits };
   for (const [id, n] of Object.entries(rep.kits)) {
@@ -174,7 +198,7 @@ export function afterShift(st: Station, rep: ShiftReport): Station {
     else kits[id] = n;
   }
   return {
-    ...st, fund, kits, journal,
+    ...st, ...(rep.level ? { level: rep.level } : {}), fund, kits, journal,
     letter: {
       after: rep.shift, emergency: rep.emergency, inNorm: rep.inNorm, income, thanks, longWaits: rep.longWaits, refusals: rep.refusals,
       deaths: rep.deaths, inquiries: rep.inquiries, fine,

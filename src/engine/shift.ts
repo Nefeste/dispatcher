@@ -6,7 +6,7 @@
 // каждой принятой командой — по нему экран знает, что перерисовать; ход часов без событий его не меняет: часы экран
 // берёт из `t` (0.10.1 — раньше `rev` рос на каждом кадре, и пульт пересобирался целиком 60–120 раз в секунду). Сохранение — зерно и команды с их временем (src/state/session.ts).
 import type { ContentDb } from '../content/med';
-import type { City, Db, FormKind, ShiftSetup } from '../content/types';
+import { DEFAULT_LEVEL, type City, type Db, type FormKind, type Level, type ShiftSetup } from '../content/types';
 import { type CallTruth, newCall } from './callers';
 import { Rng } from './core/rng';
 import { atBase, atHospital, type Crew, crewAtBase, crewNext, free, home, hourPct, nodeNow, onScene, restocked, send, toHospital, used } from './crews';
@@ -42,9 +42,10 @@ export interface ShiftCtx {
   times: Map<number, Uint32Array>;
 }
 
-export function shiftCtx(db: Db, med: ContentDb, setupId: string, map: MapData): ShiftCtx {
-  const setup = db.shifts[setupId];
-  if (!setup) throw new Error(`shiftCtx: unknown shift ${setupId}`);
+export function shiftCtx(db: Db, med: ContentDb, setupId: string, map: MapData, level?: Level): ShiftCtx {
+  const base = db.shifts[setupId];
+  if (!base) throw new Error(`shiftCtx: unknown shift ${setupId}`);
+  const setup = level && level !== DEFAULT_LEVEL ? { ...base, level } : base;
   // больницы смены — часть больниц города (первая смена недели — одна)
   const all = db.cities[setup.city];
   const city = setup.hospitals || setup.hospitalClosed
@@ -355,7 +356,7 @@ export function newShift(ctx: ShiftCtx, seed: number, lineup: Lineup = NO_LINEUP
   };
   // поток — после последнего учебного звонка
   const last = ctx.setup.script.length ? ctx.setup.script[ctx.setup.script.length - 1].at * 1000 : 0;
-  s.nextRing = last + gapAfter(ctx.db.flow, ctx.setup.start + Math.floor(last / 1000), rngOf(s, 'flow:0'), ctx.setup.flowPct);
+  s.nextRing = last + gapAfter(ctx.db.flow, ctx.setup.start + Math.floor(last / 1000), rngOf(s, 'flow:0'), levelFlow(ctx));
   return s;
 }
 
@@ -386,6 +387,10 @@ const repeatIn = (s: Shift, key: string) => {
 
 // --- события -----------------------------------------------------------------------------------------------------
 
+function levelFlow(ctx: ShiftCtx): number {
+  return Math.round(ctx.setup.flowPct * ctx.db.levels[ctx.setup.level ?? DEFAULT_LEVEL].flow / 100);
+}
+
 function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | null): void {
   s.n += 1;
   const id = `call.${s.n}`;
@@ -395,6 +400,16 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
     ...(scripted ? { condition: scripted.condition, caller: scripted.caller, where: scripted.where, ...(scripted.params ? { params: scripted.params } : {}), ...(scripted.first ? { first: scripted.first } : {}) } : {}),
   };
   let truth = newCall(ctx.db, ctx.med, r.fork('seed').u32(), opts);
+  const rule = ctx.db.levels[ctx.setup.level ?? DEFAULT_LEVEL];
+  if (!scripted && rule.severe !== 100) {
+    // Принимаем кандидатов с весом их фактической срочности. Уровень меняет состав потока, а не больного или его ответы.
+    const maxWeight = Math.max(100, rule.severe);
+    for (let i = 0; i < 8; i++) {
+      const weight = formByTruth(ctx.db, truth) === 'emergency' ? rule.severe : 100;
+      if (r.fork(`level:accept:${i}`).int(maxWeight) < weight) break;
+      truth = newCall(ctx.db, ctx.med, r.fork(`level:call:${i}`).u32(), opts);
+    }
+  }
   // учебный звонок — случай без редкостей: у болезни есть свой признак, о котором можно спросить, а у экстренной —
   // свой признак угрозы (иначе первый урок учит не тому)
   for (let k = 1; scripted && k < 16 && !typical(ctx, truth); k++) truth = newCall(ctx.db, ctx.med, r.fork(`seed:${k}`).u32(), opts);
@@ -436,7 +451,7 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
   }
   // просьба не про медицину — только у вызовов потока (учебный звонок учит своему) и не там, где попросят реанимационную
   if (!scripted && !needsResus(ctx, call)) {
-    const plan = planOf(r.fork('snag').int(10_000));
+    const plan = planOf(r.fork('snag').int(10_000), rule.snags);
     // До 0.34.0 точный адрес мог измениться на месте. Старые журналы повторяют этот бросок.
     if (plan !== 'address' || addressRules !== 'review') call.plan = plan;
   }
@@ -445,10 +460,11 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
 }
 
 /** Какая просьба не про медицину случится на вызове — по броску 0…9999 (§9 геймдизайна). */
-function planOf(u: number): SnagKind | null {
+function planOf(u: number, pct: number): SnagKind | null {
   if (u < ADDRESS_CHANCE) return 'address';
-  if (u < ADDRESS_CHANCE + VICTIM_CHANCE) return 'victim';
-  if (u < ADDRESS_CHANCE + VICTIM_CHANCE + DOOR_CHANCE) return 'door';
+  const victim = ADDRESS_CHANCE + Math.round(VICTIM_CHANCE * pct / 100);
+  if (u < victim) return 'victim';
+  if (u < victim + Math.round(DOOR_CHANCE * pct / 100)) return 'door';
   return null;
 }
 
@@ -697,7 +713,7 @@ function diedBefore(ctx: ShiftCtx, s: Shift, call: CallRec): boolean {
   if (!Object.entries(f.when ?? {}).every(([k, vs]) => vs.includes(params[k]))) return false;
   const norm = formByTruth(ctx.db, call.truth) === 'emergency' ? NORM_EMERGENCY : NORM_URGENT;
   if (s.t - call.ringAt - norm <= f.late * 60_000) return false;
-  return rngOf(s, `fatal:${call.id}`).chance(f.chance);
+  return rngOf(s, `fatal:${call.id}`).chance(Math.min(10_000, Math.round(f.chance * ctx.db.levels[ctx.setup.level ?? DEFAULT_LEVEL].fatal / 100)));
 }
 
 /** Нужна ли реанимационная по записи болезни (`resus`) и её параметрам. */
@@ -753,7 +769,7 @@ function fireAll(ctx: ShiftCtx, s: Shift): void {
   } else if (!script && s.nextRing === t && t < end) {
     ring(ctx, s, null);
     s.flowN += 1;
-    s.nextRing = t + gapAfter(ctx.db.flow, ctx.setup.start + Math.floor(t / 1000), rngOf(s, `flow:${s.flowN}`), ctx.setup.flowPct);
+    s.nextRing = t + gapAfter(ctx.db.flow, ctx.setup.start + Math.floor(t / 1000), rngOf(s, `flow:${s.flowN}`), levelFlow(ctx));
   }
   for (const c of [...s.crews]) if (crewNext(c) === t) crewEvent(ctx, s, crewOf(s, c.id)!);
   for (const c of s.calls) {

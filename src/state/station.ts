@@ -2,10 +2,12 @@
 // недели своя (путь к 1.0, В2а; у первой — ключ `station`). Итог смены приходит на станцию один раз (повтор экрана итога и «Ещё раз» его не удваивают — повтор
 // пройденной смены станцию не меняет, src/engine/station.ts). Без React: проверяется тестом.
 import { DB } from '../content/generated/db';
+import { DEFAULT_LEVEL, isLevel, type Level } from '../content/types';
 import type { Shift, ShiftCtx } from '../engine/shift';
 import { afterShift, capFor, decide as decideStation, type Decision, newStation, reportOf, type Station, type StationRefusal } from '../engine/station';
 import { KEYS, readRaw, weekKey, writeRaw } from './storage';
-import { firstWeek, weekOfShift } from './week';
+import { readBest } from './progress';
+import { expertUnlocked, firstWeek, weekOfShift } from './week';
 import { addEntry, entryOf, newWeekLog, parseWeekLog, type WeekLog } from './weekLog';
 
 /** Прочитать станцию из строки хранилища: не та форма — станция с начала недели. */
@@ -25,6 +27,8 @@ export function parseStation(raw: string | null): Station {
     return {
       fund: Math.round(x.fund), extra, trained, kits, plus, stock, journal: x.journal, letter: x.letter ?? null, done,
       decided: Number.isInteger(x.decided) ? Math.max(0, x.decided!) : 0,
+      ...(isLevel(x.level) ? { level: x.level } : {}),
+      ...(x.started === true ? { started: true as const } : {}),
     };
   } catch {
     return newStation();
@@ -60,6 +64,33 @@ async function write(week: string, st: Station): Promise<void> {
   await writeRaw(keysOf(week).station, JSON.stringify(st));
 }
 
+export async function chooseWeekLevel(week: string, level: Level): Promise<Station> {
+  const current = await readRaw(KEYS.current);
+  const canPlay = level !== 'expert' || expertUnlocked(await readBest());
+  const st = await readStation(week);
+  if (!canPlay || st.started || st.done.length || weekOfShift(currentSetup(current) ?? '') === week) return st;
+  const next = { ...st, level };
+  await write(week, next);
+  return next;
+}
+
+export async function lockWeekLevel(week: string): Promise<Station> {
+  const st = await readStation(week);
+  if (st.started) return st;
+  const next = { ...st, started: true as const };
+  await write(week, next);
+  return next;
+}
+
+function currentSetup(raw: string | null): string | null {
+  try {
+    const setup: unknown = raw ? JSON.parse(raw).setup : null;
+    return typeof setup === 'string' ? setup : null;
+  } catch {
+    return null;
+  }
+}
+
 // итог одной смены приходит один раз: экран итога может открыться снова (из разбора вызова)
 const applied = new Map<string, Promise<Station>>();
 
@@ -67,7 +98,7 @@ const applied = new Map<string, Promise<Station>>();
  *  укладки). Один раз на смену и её зерно; повторно — та же станция. Смена не из недели станцию не трогает. */
 export function recordShiftOnce(ctx: ShiftCtx, s: Shift): Promise<Station> {
   const week = ctx.setup.week?.of ?? firstWeek();
-  const key = `${ctx.setup.id}:${s.seed}`;
+  const key = `${ctx.setup.id}:${s.seed}:${ctx.setup.level ?? DEFAULT_LEVEL}`;
   let p = applied.get(key);
   if (!p) {
     const rep = reportOf(ctx, s);
@@ -106,14 +137,9 @@ export async function readWeekLog(week: string = firstWeek()): Promise<WeekLog> 
  *  тоже. Незаконченная смена этой недели забыта: её бригады и укладки — со старой станции. */
 export async function resetWeek(week: string = firstWeek()): Promise<void> {
   await pending;
-  for (const k of [...applied.keys()]) if (weekOfShift(k.slice(0, k.lastIndexOf(':'))) === week) applied.delete(k);
+  for (const k of [...applied.keys()]) if (weekOfShift(k.split(':')[0]) === week) applied.delete(k);
   await write(week, newStation());
   await writeRaw(keysOf(week).log, JSON.stringify(newWeekLog('', 0)));
-  const saved = await readRaw(KEYS.current);
-  try {
-    const setup = saved ? (JSON.parse(saved) as { setup?: string }).setup : null;
-    if (setup && weekOfShift(setup) === week) await writeRaw(KEYS.current, null);
-  } catch {
-    // сохранение не читается — его и так не продолжить
-  }
+  const setup = currentSetup(await readRaw(KEYS.current));
+  if (setup && weekOfShift(setup) === week) await writeRaw(KEYS.current, null);
 }

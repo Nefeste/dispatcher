@@ -5,6 +5,7 @@ import { QUESTION_GROUPS, type FormKind, type QuestionGroup } from '../content/t
 import { fnv1a } from '../engine/core/hash';
 import { AGAIN, CLINIC_ARRIVE, CLINIC_HOURS } from '../engine/rules';
 import { type CallAddress, type CallRec, crewOf, crewOptions, type Shift, type ShiftCtx, clinicOpen } from '../engine/shift';
+import { showsHints } from '../content/types';
 import { mayDecide } from '../engine/form';
 import { type Heard, render } from '../engine/talk';
 
@@ -121,7 +122,7 @@ export function callView(ctx: ShiftCtx, s: Shift, id: string): CallView | null {
   }
   rows.push(...byQ.values());
   // подсказка «может решить форму» — только по услышанному: что сказали «да», о чём ещё не спрашивали
-  const hints = mayDecide(db, ctx.med, new Map(Object.entries(call.heard)), new Set(call.asked.map(a => a.q)));
+  const hints = showsHints(ctx.setup.level) ? mayDecide(db, ctx.med, new Map(Object.entries(call.heard)), new Set(call.asked.map(a => a.q))) : null;
   const groups = QUESTION_GROUPS.map(g => ({
     id: g,
     questions: Object.values(db.phone.questions)
@@ -129,7 +130,7 @@ export function callView(ctx: ShiftCtx, s: Shift, id: string): CallView | null {
       .sort((a, b) => a.rank - b.rank)
       .map(q => {
         const asked = call.asked.some(a => a.q === q.id);
-        return { id: q.id, text: render(call.truth, q.text), cost: asked ? AGAIN / 1000 : q.cost, asked, hint: hints.has(q.id) };
+        return { id: q.id, text: render(call.truth, q.text), cost: asked ? AGAIN / 1000 : q.cost, asked, hint: hints?.has(q.id) ?? false };
       }),
   }));
   const options =

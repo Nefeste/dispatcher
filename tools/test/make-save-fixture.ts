@@ -9,7 +9,7 @@
 // Образец 0.24.0 записан кодом тега `v0.24.0` этим же файлом и `phone.ts`, положенными в его рабочую копию.
 //
 //   bun tools/test/make-save-fixture.ts 0.24.0             → tools/test/fixtures/saves/0.24.0.json и строка для SEALED
-//   bun tools/test/make-save-fixture.ts 0.24.0 --out /tmp  → туда же, не трогая образцы
+//   bun tools/test/make-save-fixture.ts 0.38.0 --calm --out /tmp  → образец «Спокойно» вне репозитория
 //
 // Только в релизном PR версии и только для новой версии: прежние образцы не пересоздаются (их SHA-256 закреплён).
 import { createHash } from 'node:crypto';
@@ -19,6 +19,7 @@ import { memoryPhone, settle } from './phone';
 
 const version = process.argv[2];
 if (!version || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('версия: X.Y.Z');
+const level = process.argv.includes('--calm') ? 'calm' : undefined;
 const outAt = process.argv.indexOf('--out');
 const dir = outAt > 0 ? process.argv[outAt + 1] : join(import.meta.dir, 'fixtures/saves');
 const file = join(dir, `${version}.json`);
@@ -38,7 +39,7 @@ const { recordBest, readBest } = await import('../../src/state/progress');
 const session = await import('../../src/state/session');
 const { decideAndSave, readStation, readWeekLog, recordShiftOnce } = await import('../../src/state/station');
 const { saveSettings } = await import('../../src/state/storage');
-const { weekShifts } = await import('../../src/state/week');
+const { bestKey, weekShifts } = await import('../../src/state/week');
 const { BOTS, botMove, play } = await import('../sim/bots');
 
 const week = weekShifts();
@@ -49,11 +50,11 @@ const settings = { autopause: true, sound: false, haptics: true, softOutcome: tr
 await saveSettings(settings);
 
 // первая смена — до конца, итог на станцию и в лучшие
-const ctx1 = shiftCtx(DB, MED, week[0].id, map);
+const ctx1 = shiftCtx(DB, MED, week[0].id, map, level);
 const { s: s1 } = play(ctx1, 101, BOTS.rules);
 await recordShiftOnce(ctx1, s1);
 const t1 = totals(ctx1, s1);
-await recordBest(week[0].id, { emergency: t1.emergency, inNorm: t1.inNorm, urgentMedian: t1.urgentMedian, accepted: t1.accepted });
+await recordBest(level ? bestKey(week[0].id, level) : week[0].id, { emergency: t1.emergency, inNorm: t1.inNorm, urgentMedian: t1.urgentMedian, accepted: t1.accepted });
 // решение на станции — какое возможно: укладки бригад, у которых неполные, иначе ничего
 await decideAndSave({ d: 'kits', crews: Object.keys((await readStation()).kits) });
 
@@ -65,7 +66,7 @@ if (crash) {
 
 // вторая смена идёт: команды через сессию, как у игрока; сохранение пишет сама игра после каждой команды
 const st = await readStation();
-session.startShift(week[1].id, 202, true, lineupOf(st), null);
+session.startShift(week[1].id, 202, true, lineupOf(st), null, level);
 session.dismissIntro();
 session.setPace(20);
 session.setSpeed(4);
@@ -109,11 +110,11 @@ const keys = Object.fromEntries([...rows].sort(([a], [b]) => a.localeCompare(b))
 const station = await readStation();
 const seen = {
   settings,
-  station: { fund: station.fund, done: station.done, decided: station.decided, extra: station.extra.length, kits: station.kits },
+  station: { fund: station.fund, done: station.done, decided: station.decided, extra: station.extra.length, kits: station.kits, ...(level ? { level: station.level } : {}) },
   weekShifts: (await readWeekLog()).shifts.map(e => e.shift),
   best: await readBest(),
   crashlog: crash ? (await crash.readCrashlog())?.length ?? 0 : 0,
-  shift: { setup: x.ctx.setup.id, seed: x.s.seed, commands: x.log.length, t: JSON.parse(keys['dispatcher.shift.current.v1']).t as number },
+  shift: { setup: x.ctx.setup.id, seed: x.s.seed, commands: x.log.length, t: JSON.parse(keys['dispatcher.shift.current.v1']).t as number, ...(level ? { level: x.ctx.setup.level } : {}) },
 };
 const out = JSON.stringify({ version, saveV: JSON.parse(keys['dispatcher.shift.current.v1']).v as number, keys, seen }, null, 1) + '\n';
 mkdirSync(dir, { recursive: true });

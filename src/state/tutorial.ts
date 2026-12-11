@@ -2,6 +2,7 @@
 // учебных звонков смены (`script` записи смены): первый — «отец не отвечает» (спросить, как дышит, — экстренная —
 // ближайшая бригада), второй — сам больной с температурой (неотложная; бригада — когда освободится), третий —
 // прохожий, который не знает болезней (что спросить, чтобы решить). Слова — src/i18n (T.tutorial); здесь — какой шаг.
+import { showsHints } from '../content/types';
 import type { Shift, ShiftCtx } from '../engine/shift';
 import { callNo } from './callView';
 
@@ -19,6 +20,7 @@ export function lessonOf(ctx: ShiftCtx, id: string): number | null {
 
 /** Подсказка в разговоре. */
 export function callHint(ctx: ShiftCtx, s: Shift, id: string): Hint | null {
+  if (!showsHints(ctx.setup.level)) return null;
   const k = lessonOf(ctx, id);
   const call = s.calls.find(c => c.id === id);
   if (k === null || !call) return null;
@@ -34,6 +36,7 @@ export function callHint(ctx: ShiftCtx, s: Shift, id: string): Hint | null {
 
 /** Подсказка на пульте: учебный звонок на линии, доклад по учебному вызову, первая бригада уехала. */
 export function pultHint(ctx: ShiftCtx, s: Shift): Hint | null {
+  if (!showsHints(ctx.setup.level)) return null;
   if (s.rings.some(r => !r.repeat && lessonOf(ctx, r.call) !== null)) return 'ring';
   if (s.calls.some(c => c.state === 'report' && lessonOf(ctx, c.id) !== null)) return 'report';
   if (s.calls.length === 1 && s.calls[0].sentAt !== null) return 'clock';

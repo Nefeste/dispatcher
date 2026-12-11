@@ -25,6 +25,7 @@ const SEALED: Record<string, string> = {
   '0.35.0': 'bd0f6a888337c05cccb286235327c5b54de63a64c76a8a0880b5f310c8e8a340',
   '0.36.0': 'e6b869968be4e20a19dbac85bfb0afbbf981a45544c1b8aa33bc498f22248de2',
   '0.37.0': '342505721844a7b3c7c8d5f88674d4c8978ae678239933aa6073a3d7d039a9ca',
+  '0.38.0': '448d3c0bf7a85ea6dc015cad9fde9135a286cc7d7ffab1ef5943278c8b370de8',
 };
 
 const DIR = join(import.meta.dir, 'fixtures/saves');
@@ -33,11 +34,11 @@ const files = readdirSync(DIR).filter(f => f.endsWith('.json')).sort();
 
 interface Seen {
   settings: Record<string, unknown>;
-  station: { fund: number; done: string[]; decided: number; extra: number; kits: Record<string, number> };
+  station: { fund: number; done: string[]; decided: number; extra: number; kits: Record<string, number>; level?: string };
   weekShifts: string[];
   best: Record<string, unknown>;
   crashlog: number;
-  shift: { setup: string; seed: number; commands: number; t: number };
+  shift: { setup: string; seed: number; commands: number; t: number; level?: string };
 }
 interface Fixture { version: string; saveV: number; keys: Record<string, string>; seen: Seen }
 interface Read extends Omit<Seen, 'shift'> { saveV: number; saved: string | null; shift: (Seen['shift'] & { over: boolean }) | null }

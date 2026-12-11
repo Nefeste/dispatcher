@@ -100,7 +100,7 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
   } else if (open === 'ledger') {
     const rows = view.journal.map(e => {
       const what =
-        e.kind === 'shift' ? S.ledger.shift(e.n) : e.kind === 'thanks' ? S.ledger.thanks(e.n) : e.kind === 'complaint' ? S.ledger.complaint(e.n) : e.kind === 'inquiry' ? S.ledger.inquiry(e.n)
+        e.kind === 'shift' ? S.ledger.shift(e.n) : e.kind === 'thanks' ? S.ledger.thanks(e.n) : e.kind === 'complaint' ? S.ledger.complaint(e.n) : e.kind === 'inquiry' ? S.ledger.inquiry(e.n) : e.kind === 'late' ? S.ledger.late(e.n)
           : e.kind === 'crew' ? S.ledger.crew(e.no ?? 0, e.baseName ?? '') : e.kind === 'resus' ? S.ledger.resus(e.no ?? 0)
           : e.kind === 'plus' ? S.ledger.plus(e.no ?? 0) : e.kind === 'stock' ? S.ledger.stock(e.baseName ?? '') : S.ledger.kits((e.crews ?? []).map(no));
       return `${what}: ${S.ledger.amount(e.amount)}`;
