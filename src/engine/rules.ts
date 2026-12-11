@@ -3,10 +3,10 @@
 const S = 1000;
 const MIN = 60 * S;
 
-/** Принять звонок, услышать адрес и повод. */
 /** Доля обычной скорости в зимнюю погоду (docs/08-game-design.md, §9). */
 export const WEATHER_SPEED = { ice: 80, snow: 70 } as const;
 
+/** Принять звонок, услышать адрес и повод. */
 export const ANSWER = 30 * S;
 /** Приём обычного звонка, пока адрес выясняется отдельно (§9 геймдизайна). */
 export const ANSWER_OPENING = 20 * S;

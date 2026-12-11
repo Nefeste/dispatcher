@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
-import { advance, apply, newShift, nextEvent, replay, shiftCtx, timesAt } from '../../src/engine/shift';
+import { advance, apply, replay, shiftCtx, timesAt } from '../../src/engine/shift';
 import { loadMap } from '../../src/map/load';
 import { weekShifts } from '../../src/state/week';
 import { BOTS, play } from '../sim/bots';
@@ -35,13 +35,15 @@ test('закрытая больница недоступна, инфекцион
   const ctx = context('shift.second-3');
   expect(ctx.city.hospitals.map(h => h.id)).toEqual(['hosp.71', 'hosp.72']);
   expect(ctx.city.hospitals.filter(h => h.profiles.includes('infect')).map(h => h.id)).toEqual(['hosp.72']);
-  const s = newShift(ctx, 7);
-  advance(ctx, s, nextEvent(ctx, s));
-  expect(apply(ctx, s, { c: 'answer' })).toBeNull();
-  const call = s.calls.find(c => c.id === s.open)!;
-  // Проверяем отказ команды именно в окне выбора, когда вызов уже приняла бригада.
-  call.state = 'report';
-  expect(apply(ctx, s, { c: 'hospital', call: call.id, hospital: 'hosp.73' })).toBe('unknown');
+  const { log } = play(ctx, 7, BOTS.rules);
+  const i = log.findIndex(entry => entry.cmd.c === 'hospital');
+  const event = log[i];
+  if (event?.cmd.c !== 'hospital') throw new Error('Не было доклада с выбором больницы');
+  const s = replay(ctx, 7, log.slice(0, i));
+  advance(ctx, s, event.t - s.t);
+  const callId = event.cmd.call;
+  expect(s.calls.find(call => call.id === callId)?.state).toBe('report');
+  expect(apply(ctx, s, { ...event.cmd, hospital: 'hosp.73' })).toBe('unknown');
 });
 
 test('команды зимней смены воспроизводят те же маршруты и исход', () => {
