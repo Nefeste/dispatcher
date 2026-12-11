@@ -3,7 +3,7 @@
 // итогом; следующая неделя — когда у каждой смены предыдущей есть итог; пройдена — у смены есть лучший итог
 // (src/state/progress.ts). Без React: проверяется тестом.
 import { DB } from '../content/generated/db';
-import type { Db, ShiftSetup, WeekDef } from '../content/types';
+import { DEFAULT_LEVEL, LEVELS, type Db, type Level, type ShiftSetup, type WeekDef } from '../content/types';
 import type { Best } from './progress';
 
 export interface WeekRow {
@@ -38,9 +38,19 @@ export function weekShifts(db: Db = DB, week: string = firstWeek(db)): ShiftSetu
   return (db.weeks[week]?.shifts ?? []).map(id => db.shifts[id]);
 }
 
-/** У каждой смены недели есть итог. */
+/** Ключ «Обычно» сохраняет совместимость со старыми итогами. */
+export function bestKey(shift: string, level: Level = DEFAULT_LEVEL): string {
+  return level === DEFAULT_LEVEL ? shift : `${shift}#${level}`;
+}
+
+/** У каждой смены недели есть итог на одном общем уровне. */
 export function weekPlayed(best: Readonly<Record<string, Best>>, week: string, db: Db = DB): boolean {
-  return weekShifts(db, week).every(s => Boolean(best[s.id]));
+  const shifts = weekShifts(db, week);
+  return shifts.length > 0 && LEVELS.some(level => shifts.every(s => Boolean(best[bestKey(s.id, level)])));
+}
+
+export function expertUnlocked(best: Readonly<Record<string, Best>>, db: Db = DB): boolean {
+  return weekPlayed(best, firstWeek(db), db);
 }
 
 /** Неделя открыта: первая — всегда, следующая — когда у каждой смены предыдущей есть итог. */
@@ -51,12 +61,14 @@ export function weekOpen(best: Readonly<Record<string, Best>>, week: string, db:
 }
 
 /** Строки выбора смены по лучшим итогам; закрытая неделя — все её смены закрыты. */
-export function weekRows(best: Readonly<Record<string, Best>>, db: Db = DB, week: string = firstWeek(db)): WeekRow[] {
+export function weekRows(best: Readonly<Record<string, Best>>, db: Db = DB, week: string = firstWeek(db), level: Level = DEFAULT_LEVEL, done: readonly string[] = []): WeekRow[] {
   const shifts = weekShifts(db, week);
   const open = weekOpen(best, week, db);
   return shifts.map((s, i) => ({
     id: s.id, n: s.week!.n, day: s.week!.day, what: s.week!.what, from: s.start, to: s.start + s.length,
-    best: best[s.id] ?? null,
-    open: open && (i === 0 || Boolean(best[shifts[i - 1].id])),
+    best: best[bestKey(s.id, level)] ?? null,
+    open: open && (level === 'expert'
+      ? !done.includes(s.id) && (i === 0 || done.includes(shifts[i - 1].id))
+      : i === 0 || Boolean(best[bestKey(shifts[i - 1].id, level)])),
   }));
 }

@@ -80,7 +80,7 @@ export function WeekEndScreen({ week, onWeek }: { week: string; onWeek: () => vo
   ].filter(Boolean);
   return (
     <Screen
-      overline={DB.weeks[week].title}
+      overline={`${DB.weeks[week].title} · ${T.level.name[view.level]}`}
       title={W.title}
       lead={W.lead}
       testID="week-end"

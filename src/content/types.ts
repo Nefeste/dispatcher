@@ -70,6 +70,10 @@ export const LEVELS = ['calm', 'normal', 'hard', 'expert'] as const;
 export type Level = (typeof LEVELS)[number];
 export const DEFAULT_LEVEL: Level = 'normal';
 
+export function showsHints(level?: Level): boolean {
+  return level !== 'hard' && level !== 'expert';
+}
+
 export interface LevelRule {
   flow: number;
   severe: number;

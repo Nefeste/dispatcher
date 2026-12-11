@@ -2,6 +2,7 @@
 // оценки — по известному и по правде, не смешанные (ADR 0005).
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { DEFAULT_LEVEL } from '../content/types';
 import { T } from '../i18n';
 import { reviewView } from '../state/reviewView';
 import { softOutcome, useSession } from '../state/session';
@@ -13,10 +14,11 @@ import { mistakeText, mistakeWhy, tierWord } from './reviewWords';
 export function CallReviewScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const x = useSession();
   const d = useMemo(() => (x ? reviewView(x.ctx, x.s).detail(id) : null), [x, id]);
-  if (!d) return null;
+  if (!d || !x) return null;
   const clock = (sec: number) => T.pult.clock(sec);
   return (
     <Screen
+      overline={T.level.label(T.level.name[x.ctx.setup.level ?? DEFAULT_LEVEL])}
       title={T.review.head(d.row.no, clock(d.row.clock))}
       testID="call-review"
       footer={<Button label={T.common.back} kind="ghost" onPress={onBack} testID="call-review-back" />}>

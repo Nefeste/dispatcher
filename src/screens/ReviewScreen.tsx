@@ -14,7 +14,8 @@ import type { ReviewRow } from '../state/reviewView';
 import { mistakeText, mistakeWhy, tierWord } from './reviewWords';
 import { reviewView } from '../state/reviewView';
 import { shiftSnapshot } from '../scenes/snapshot';
-import { type Best, recordBestOnce } from '../state/progress';
+import { DEFAULT_LEVEL } from '../content/types';
+import { type Best, recordShiftBestOnce } from '../state/progress';
 import { recordShiftOnce } from '../state/station';
 import { softOutcome, useSession } from '../state/session';
 import { saveImage } from '../ui/saveImage';
@@ -76,12 +77,13 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
   const shift = x?.ctx.setup.id;
   const seed = x?.s.seed;
   const totals = view?.totals;
+  const level = x?.ctx.setup.level ?? DEFAULT_LEVEL;
   useEffect(() => {
     if (!shift || seed === undefined || !totals) return;
     let alive = true;
-    void recordBestOnce(`${shift}:${seed}`, shift, totals).then(r => { if (alive) setBest(r); });
+    void recordShiftBestOnce(shift, seed, level, totals).then(r => { if (alive) setBest(r); });
     return () => { alive = false; };
-  }, [shift, seed, totals]);
+  }, [shift, seed, level, totals]);
   // конец смены — три тихие ноты, один раз на смену (возврат из разбора вызова их не повторяет)
   useEffect(() => {
     if (!shift || seed === undefined) return;
@@ -120,12 +122,13 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
     <Screen
       overline={T.end.shift(w.week?.day ?? T.free.day, T.pult.clock(w.start), T.pult.clock(w.start + w.length))}
       title={T.end.title}
+      lead={T.level.label(T.level.name[level])}
       testID="end"
       footer={
         <>
           <Button label={w.week ? T.week.toStation : T.week.toWeek} onPress={onHome} testID="end-home" />
           <View style={styles.actions}>
-            <View style={styles.half}><Button label={T.review.again} kind="ghost" small onPress={onAgain} testID="review-again" /></View>
+            {level !== 'expert' ? <View style={styles.half}><Button label={T.review.again} kind="ghost" small onPress={onAgain} testID="review-again" /></View> : null}
             <View style={styles.half}><Button label={T.end.snapshot} kind="ghost" small onPress={onSnapshot} disabled={!title || !body || !small} testID="end-snapshot" /></View>
           </View>
           {snap ? <Txt dim style={styles.center} testID="end-snapshot-done">{snap}</Txt> : null}

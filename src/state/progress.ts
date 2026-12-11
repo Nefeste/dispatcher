@@ -2,7 +2,9 @@
 // звёзд нет»). Лучше — больше экстренных в норму по доле, при равной — короче ожидание неотложных. Хранилище — ключ
 // `progress` (docs/04-data-model.md, §3), без дат.
 import type { Totals } from '../engine/totals';
+import type { Level } from '../content/types';
 import { KEYS, readRaw, writeRaw } from './storage';
+import { bestKey } from './week';
 
 export type Best = Pick<Totals, 'emergency' | 'inNorm' | 'urgentMedian' | 'accepted'>;
 
@@ -47,6 +49,11 @@ export function recordBestOnce(key: string, shift: string, t: Best): Promise<{ b
     recorded.set(key, p);
   }
   return p;
+}
+
+export function recordShiftBestOnce(shift: string, seed: number, level: Level, t: Best) {
+  const key = bestKey(shift, level);
+  return recordBestOnce(`${key}:${seed}`, key, t);
 }
 
 /** Лучшие итоги всех смен. */

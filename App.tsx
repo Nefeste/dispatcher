@@ -23,15 +23,17 @@ import { type InsertKind, InsertScreen } from './src/screens/InsertScreen';
 import { TitleScreen } from './src/screens/TitleScreen';
 import { WeekEndScreen } from './src/screens/WeekEndScreen';
 import { StationScreen } from './src/screens/StationScreen';
+import { DEFAULT_LEVEL, type Level } from './src/content/types';
 import { NO_LINEUP } from './src/engine/shift';
 import { lineupOf } from './src/engine/station';
-import { readStation } from './src/state/station';
-import { firstWeek, weekOfShift } from './src/state/week';
+import { lockWeekLevel } from './src/state/station';
+import { readBest } from './src/state/progress';
+import { bestKey, expertUnlocked, firstWeek, weekOfShift } from './src/state/week';
 import { introNote } from './src/state/stationView';
 import { cue, preloadSounds, setAmbience, setFeedback } from './src/audio/feedback';
 import { mark } from './src/state/marks';
 import { hideSplash, keepSplash } from './src/state/splash';
-import { closeShift, resumeShift, session, setCue, setPace, setSeed, setSoftOutcome, startShift, FIRST_SHIFT, savedShift } from './src/state/session';
+import { closeShift, resumeShift, session, setCue, setPace, setSeed, setSoftOutcome, startShift, FIRST_SHIFT, savedRun, savedShift } from './src/state/session';
 import { DEFAULT_SETTINGS, lessMotionOf, type Settings } from './src/state/settings';
 import { loadSettings } from './src/state/storage';
 import { FONT_FILES } from './src/ui/fonts';
@@ -107,25 +109,35 @@ export default function App() {
   const resuming = useRef(false);
   // какую смену недели грузить (выбор смены или сохранённая)
   const [picked, setPicked] = useState(FIRST_SHIFT);
+  const [freeLevel, setFreeLevel] = useState<Level>(DEFAULT_LEVEL);
   // какая неделя на станции и в итоге недели (путь к 1.0, В2а): у каждой недели своя станция
   const [week, setWeek] = useState(firstWeek());
   const onLoaded = useCallback(() => {
-    if (resuming.current) {
-      resuming.current = false;
-      departed.current = true;
-      void resumeShift(settings.current.autopause).then(x => setScreen(x ? 'map' : 'title'));
-      return;
-    }
-    departed.current = false;
-    mark('loaded');
-    // смена недели выходит с бригадами и укладками станции (срез, С2)
-    const of = weekOfShift(picked);
-    void readStation(of ?? firstWeek()).then(st => {
-      startShift(picked, undefined, settings.current.autopause, of ? lineupOf(st) : NO_LINEUP, of ? introNote(st, picked) : null);
+    const load = async () => {
+      const saved = await savedRun();
+      if (resuming.current || saved?.level === 'expert') {
+        resuming.current = false;
+        departed.current = true;
+        const x = saved?.setup === picked ? await resumeShift(settings.current.autopause) : null;
+        setScreen(x ? 'map' : 'title');
+        return;
+      }
+      const of = weekOfShift(picked);
+      const station = of ? await lockWeekLevel(of) : null;
+      const level = station ? station.level ?? DEFAULT_LEVEL : freeLevel;
+      if (level === 'expert') {
+        const best = await readBest();
+        const played = station ? station.done.includes(picked) : Boolean(best[bestKey(picked, level)]);
+        if (played || !expertUnlocked(best)) { setScreen('week'); return; }
+      }
+      departed.current = false;
+      mark('loaded');
+      startShift(picked, undefined, settings.current.autopause, station ? lineupOf(station) : NO_LINEUP, station ? introNote(station, picked) : null, level);
       setInsert('start');
       setScreen('insert');
-    });
-  }, [picked]);
+    };
+    void load();
+  }, [picked, freeLevel]);
   const toCall = useCallback(() => setScreen('call'), []);
   const toEnd = useCallback(() => setScreen('end'), []);
 
@@ -182,9 +194,10 @@ export default function App() {
               ) : null}
               {screen === 'week' ? (
                 <WeekScreen
-                  onPick={id => {
+                  onPick={(id, level) => {
                     mark('startTap');
                     setPicked(id);
+                    setFreeLevel(level ?? DEFAULT_LEVEL);
                     setScreen('loading');
                   }}
                   onBack={() => setScreen('title')}
@@ -223,7 +236,7 @@ export default function App() {
                 <ReviewScreen
                   onCall={id => { setReviewed(id); setScreen('callReview'); }}
                   onAgain={() => {
-                    // «Ещё раз» — та же смена с новым зерном (§3, шаг 10)
+                    setFreeLevel(session()?.ctx.setup.level ?? DEFAULT_LEVEL);
                     closeShift();
                     setScreen('loading');
                   }}
