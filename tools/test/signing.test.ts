@@ -60,14 +60,17 @@ describe('подпись релиза', () => {
 });
 
 describe('выпускная сборка без сети', () => {
-  test('манифест варианта release вырезает INTERNET и состояние сети, отладочный не трогает', () => {
+  test('без настройки оплаты из release удаляются разрешения SDK, отладочный вариант сохраняет сеть', () => {
     const { REMOVED } = require('../../plugins/with-release-no-internet.js') as { REMOVED: string[] };
-    expect(REMOVED).toEqual(['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE']);
+    expect(REMOVED).toEqual([
+      'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.RECEIVE_BOOT_COMPLETED',
+    ]);
   });
-  test('оба плагина подключены в app.json', () => {
+  test('плагины подписи и оплаты подключены в app.json', () => {
     const app = require('../../app.json') as { expo: { plugins: (string | unknown[])[] } };
     const names = app.expo.plugins.map(p => (typeof p === 'string' ? p : String(p[0])));
     expect(names).toContain('./plugins/with-release-signing.js');
     expect(names).toContain('./plugins/with-release-no-internet.js');
+    expect(app.expo.plugins).toContainEqual(['@gornitsa/kit/rustore-pay/plugin', { scheme: 'gornitsadispatcherpay', noAppId: 'skip' }]);
   });
 });
