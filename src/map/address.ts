@@ -3,6 +3,7 @@
 // какой из этих домов назвал звонящий — по номеру вызова и зерну смены, всегда тот же. Движок записывает услышанный
 // адрес при ответе на звонок.
 import { fnv1a } from '../engine/core/hash';
+import { ADDR_NN_AVTOZAVOD } from './generated/nn-avtozavod.addr';
 import { ADDR_NN_CENTER } from './generated/nn-center.addr';
 import type { MapData } from './format';
 
@@ -20,7 +21,7 @@ export interface Address {
   far: boolean;
 }
 
-const SOURCES: Record<string, AddrData> = { 'nn-center': ADDR_NN_CENTER };
+const SOURCES: Record<string, AddrData> = { 'nn-center': ADDR_NN_CENTER, 'nn-avtozavod': ADDR_NN_AVTOZAVOD };
 const parsed = new Map<string, Address[][]>();
 const streetNodes = new WeakMap<MapData, Map<string, number>>();
 

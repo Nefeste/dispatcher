@@ -17,7 +17,8 @@ import { PultScene } from '../scenes/pult/PultScene';
 import { BENCH_SHIFT, BUDGET, benchShift, benchStep, type FrameSummary, frameSummary, framesOk, msSummary, searchNodes, timeSearches } from '../state/bench';
 import { jsHeap, marks, processStart, startTimes } from '../state/marks';
 import { pultView } from '../state/pultView';
-import { shiftContext } from '../state/session';
+import { PROTO_SHIFT, shiftContext } from '../state/session';
+import { Press } from '../ui/anim';
 import { FONTS } from '../ui/fonts';
 import { Button, Txt } from '../ui/kit';
 import { MapView } from '../ui/map/MapView';
@@ -29,6 +30,8 @@ import { positions } from './PultScreen';
 
 type Scene = 'pan' | 'zoom' | 'pult' | 'search';
 const SCENES: Scene[] = ['pan', 'zoom', 'pult', 'search'];
+const BENCH_DISTRICTS = { center: PROTO_SHIFT, avtozavod: 'shift.avtozavod-bench' } as const;
+type District = keyof typeof BENCH_DISTRICTS;
 
 /** Длительность сцен с кадрами и число поисков: полный замер и быстрый (сценарий в браузере, `?bench=quick`). */
 const PLAN = {
@@ -59,8 +62,8 @@ interface Result {
 const pct = (x: number) => (x * 100).toFixed(1);
 
 /** Итог текстом: то, что владелец пришлёт в журнал. */
-function report(r: Result): string {
-  const lines = [T.bench.head(APP_VERSION), T.bench.screen(r.w, r.h, PixelRatio.get())];
+function report(r: Result, district: District): string {
+  const lines = [T.bench.head(APP_VERSION), T.bench.district(T.bench.districts[district]), T.bench.screen(r.w, r.h, PixelRatio.get())];
   for (const row of r.rows) {
     const what = T.bench.scenes[row.scene];
     lines.push(T.bench.verdict(framesOk(row.ui), T.bench.frames(`${what}, ${T.bench.ui}`, row.ui.fps, pct(row.ui.long), row.ui.worst, row.ui.n)));
@@ -70,6 +73,8 @@ function report(r: Result): string {
   lines.push(r.heap === null ? T.bench.noHeap : T.bench.verdict(r.heap <= BUDGET.heapBytes, T.bench.heap(r.heap / 1024 / 1024)));
   const st = startTimes(marks(), processStart());
   lines.push(st.cold === null ? T.bench.noCold : T.bench.cold(st.cold));
+  // Отметки загрузки относятся к обычной смене в центре. Во втором районе пока есть только сцены «Замера».
+  if (district !== 'center') return lines.join('\n');
   if (st.load === null) lines.push(T.bench.noLoad);
   else {
     lines.push(T.bench.load(st.load));
@@ -132,7 +137,8 @@ function BenchPult({ ctx, s, width, height }: { ctx: ShiftCtx; s: Shift; width: 
 
 export function BenchScreen({ onBack, quick = false }: { onBack: () => void; quick?: boolean }) {
   const plan = quick ? PLAN.quick : PLAN.full;
-  const ctx = useMemo(() => shiftContext(), []);
+  const [district, setDistrict] = useState<District>('center');
+  const ctx = useMemo(() => shiftContext(BENCH_DISTRICTS[district]), [district]);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [scene, setScene] = useState<Scene | null>(null);
   const [step, setStep] = useState(0);
@@ -221,7 +227,7 @@ export function BenchScreen({ onBack, quick = false }: { onBack: () => void; qui
     setShift(null);
     setResult({ rows, search: msSummary(ms), heap: jsHeap(), w: size.w, h: size.h });
   };
-  const text = result ? report(result) : null;
+  const text = result ? report(result, district) : null;
   const share = () => {
     if (text) Share.share({ message: text }).catch(() => {});
   };
@@ -250,6 +256,15 @@ export function BenchScreen({ onBack, quick = false }: { onBack: () => void; qui
           ) : (
             <Txt style={styles.lead}>{T.bench.lead}</Txt>
           )}
+          <View style={styles.districts}>
+            {(Object.keys(BENCH_DISTRICTS) as District[]).map(id => (
+              <Press key={id} accessibilityRole="radio" accessibilityState={{ checked: district === id }}
+                style={[styles.district, district === id && styles.districtSelected]} testID={`bench-district-${id}`}
+                onPress={() => { if (district !== id) { setDistrict(id); setResult(null); } }}>
+                <Txt style={styles.districtText}>{T.bench.districts[id]}</Txt>
+              </Press>
+            ))}
+          </View>
           <Button label={text ? T.bench.again : T.bench.run} onPress={() => void run()} disabled={!size} testID="bench-run" />
           {text ? <Button label={T.bench.share} kind="onDark" onPress={share} testID="bench-share" /> : null}
           <Button label={T.common.back} kind="onDark" onPress={onBack} testID="bench-back" />
@@ -263,6 +278,10 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: SCENE.hallTop },
   page: { padding: 24, paddingTop: 48, gap: 14 },
   title: { color: UI.text },
+  districts: { gap: 8 },
+  district: { minHeight: 46, justifyContent: 'center', borderWidth: 1, borderColor: UI.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
+  districtSelected: { borderColor: UI.amber, backgroundColor: UI.panel },
+  districtText: { color: UI.text },
   lead: { color: UI.text },
   result: { color: UI.text, fontFamily: FONTS.body, fontSize: 13, lineHeight: 19 },
   badge: { position: 'absolute', top: 64, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(20,26,31,0.82)' },

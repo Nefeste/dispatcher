@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { Landmark, LandmarkKind } from '../../src/map/landmarks';
 import { UNIT_CM, type MapData } from '../../src/map/format';
 import { loadMap } from '../../src/map/load';
-import { area, LANDMARK_OVERPASS, landmarkQuery, type Area } from './areas';
+import { area, overpassEndpoint, landmarkQuery, type Area } from './areas';
 
 export const LANDMARK_RADIUS_M = 150;
 const EARTH_RADIUS_M = 6371008.8;
@@ -105,7 +105,7 @@ export function moduleText(id: string, byNode: readonly (Landmark | null)[]): st
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
-export function landmarkFiles(district: Area, raw: string, map: MapData, endpoint = LANDMARK_OVERPASS) {
+export function landmarkFiles(district: Area, raw: string, map: MapData, endpoint = overpassEndpoint(district, 'landmarks')) {
   const { byNode, osmBase, elements, used, covered } = buildLandmarks(district, raw, map);
   const text = moduleText(district.id, byNode);
   const file = `src/map/generated/${district.id}.landmarks.ts`;

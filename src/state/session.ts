@@ -73,9 +73,9 @@ function ctxOf(shiftId: string): ShiftCtx {
   }
   return c;
 }
-/** Смена прототипа — для «Замера». */
-export function shiftContext(): ShiftCtx {
-  return ctxOf(PROTO_SHIFT);
+/** Смены «Замера» проходят через тот же контекст района, что и обычные смены. */
+export function shiftContext(shiftId = PROTO_SHIFT): ShiftCtx {
+  return ctxOf(shiftId);
 }
 
 export type LoadStep = 'pictures' | 'map' | 'roads' | 'paths' | 'medicine';

@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type MapData, type Polylines, writeMap } from '../../src/map/format';
-import { area, type Area, OVERPASS, overpassQuery } from './areas';
+import { area, type Area, overpassEndpoint, overpassQuery } from './areas';
 
 interface LatLon { lat: number; lon: number }
 interface Way { type: 'way'; id: number; nodes: number[]; geometry: LatLon[]; tags?: Record<string, string> }
@@ -344,7 +344,7 @@ if (import.meta.main) {
     licence: 'ODbL-1.0',
     attribution: '© участники OpenStreetMap — https://www.openstreetmap.org/copyright',
     source: {
-      endpoint: OVERPASS,
+      endpoint: overpassEndpoint(a, 'roads'),
       query: overpassQuery(a),
       osmBase: out.osmBase,
       sha256: sha(raw),

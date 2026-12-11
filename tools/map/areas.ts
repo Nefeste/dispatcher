@@ -7,7 +7,13 @@ export interface Area {
   /** юг, запад, север, восток */
   bbox: [number, number, number, number];
   tram?: true;
+  sources?: Partial<Record<MapLayer, string>>;
 }
+
+type MapLayer = 'roads' | 'addresses' | 'landmarks';
+
+export const OVERPASS = 'https://maps.mail.ru/osm/tools/overpass/api/interpreter';
+export const LANDMARK_OVERPASS = 'https://maps.vk.com/osm/tools/overpass/api/interpreter';
 
 export const AREAS: Area[] = [
   {
@@ -20,6 +26,7 @@ export const AREAS: Area[] = [
     name: 'Нижний Новгород: Автозаводский и Ленинский районы',
     bbox: [56.225, 43.824, 56.299, 43.944],
     tram: true,
+    sources: { roads: LANDMARK_OVERPASS, landmarks: OVERPASS },
   },
 ];
 
@@ -29,9 +36,10 @@ export function area(id: string): Area {
   return a;
 }
 
-/** Зеркало Overpass, которое отвечает из сессий студии (основной overpass-api.de — нет), и запрос района. */
-export const OVERPASS = 'https://maps.mail.ru/osm/tools/overpass/api/interpreter';
-export const LANDMARK_OVERPASS = 'https://maps.vk.com/osm/tools/overpass/api/interpreter';
+/** Зеркало Overpass для слоя района. Паспорт записывает тот же адрес, откуда берётся выгрузка. */
+export function overpassEndpoint(a: Area, layer: MapLayer): string {
+  return a.sources?.[layer] ?? (layer === 'landmarks' ? LANDMARK_OVERPASS : OVERPASS);
+}
 
 export function overpassQuery(a: Area): string {
   const b = a.bbox.join(',');

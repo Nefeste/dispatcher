@@ -1,0 +1,29 @@
+{
+  "id": "nn-avtozavod",
+  "bbox": [
+    56.225,
+    43.824,
+    56.299,
+    43.944
+  ],
+  "licence": "ODbL-1.0",
+  "attribution": "© участники OpenStreetMap — https://www.openstreetmap.org/copyright",
+  "source": {
+    "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "query": "[out:json][timeout:90];(nwr[\"highway\"=\"bus_stop\"](56.225,43.824,56.299,43.944);nwr[\"amenity\"~\"^(school|kindergarten|marketplace|pharmacy)$\"](56.225,43.824,56.299,43.944);nwr[\"shop\"~\"^(supermarket|convenience|grocery)$\"](56.225,43.824,56.299,43.944);nwr[\"leisure\"=\"park\"](56.225,43.824,56.299,43.944);way[\"bridge\"][\"highway\"](56.225,43.824,56.299,43.944);nwr[\"railway\"=\"station\"][\"station\"=\"subway\"](56.225,43.824,56.299,43.944););out body center;",
+    "osmBase": "2026-12-11T07:35:33Z",
+    "sha256": "0d3299ce3c2da855ddbe01b14e9fd2198325e50703a22ddccdfc6d95349595dd",
+    "bytes": 433202
+  },
+  "rule": {
+    "radiusM": 150
+  },
+  "output": {
+    "file": "src/map/generated/nn-avtozavod.landmarks.ts",
+    "sha256": "a1d194ffdf80123bd3ae5312ddc8a97a7ff0956d201270749cc12e46be3c7211",
+    "elements": 1036,
+    "used": 785,
+    "covered": 1070
+  },
+  "builder": "tools/map/landmarks.ts"
+}
