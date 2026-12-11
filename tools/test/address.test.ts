@@ -237,6 +237,7 @@ describe('адрес вызова', () => {
 
       expect(apply(ctx, s, { c: 'form', form: 'emergency' })).toBeNull();
       const crew = callView(ctx, s, call.id)!.options[0].crew;
+      const sentAt = s.t;
       expect(apply(ctx, s, { c: 'send', call: call.id, crew })).toBeNull();
       const sent = s.crews.find(c => c.id === crew)!;
       if (!sent.route) throw new Error('У бригады нет маршрута к улице');
@@ -245,7 +246,7 @@ describe('адрес вызова', () => {
       expect(call.arrivedAt).toBeNull();
       const t = s.t;
       expect(call.addressSearchAt).toBe(t);
-      expect(call.dispatchAddresses).toEqual([{ at: call.sentAt, crew, node: point, address: addr }]);
+      expect(call.dispatchAddresses).toEqual([{ at: sentAt, crew, node: point, address: addr }]);
       if (near) {
         if (call.nearAddressAt === undefined) throw new Error('Бригада не начала искать рядом');
         expect(call.snag).toBeNull();
