@@ -14,11 +14,12 @@ import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
 import { shiftCtx, type ShiftCtx } from '../../src/engine/shift';
 import { afterShift, canDecide, decide, type Decision, lineupOf, newStation, reportOf, type Station } from '../../src/engine/station';
+import { firstWeek, weekShifts } from '../../src/state/week';
 import { loadMap } from '../../src/map/load';
 import { BOTS, play } from './bots';
 import { pct, simulate } from './shift';
 
-export const WEEK = Object.values(DB.shifts).filter(s => s.week).sort((a, b) => a.week!.n - b.week!.n);
+export const WEEK = weekShifts();
 
 /** Как станция решает в перерыве. */
 export type Policy = 'none' | 'best';
@@ -43,7 +44,7 @@ export function policyMoves(st: Station, next: string | null, policy: Policy): D
   if (short.length) tryDo({ d: 'kits', crews: short });
   for (;;) {
     const count = (b: string) => setup.crews.filter(c => c.base === b).length + x.extra.filter(c => c.base === b).length;
-    const base = count('base.north') <= count('base.south') ? 'base.north' : 'base.south';
+    const base = DB.cities[setup.city].bases.reduce((best, b) => count(b.id) < count(best.id) ? b : best).id;
     if (!tryDo({ d: 'crew', base })) break;
   }
   return out;
@@ -84,10 +85,11 @@ const ctxOf = (id: string) => {
 };
 
 /** Одна неделя бота с правилом станции: зёрна смен — от номера недели. */
-export function runWeek(w: number, bot: string, policy: Policy): { st: Station; emergency: number; inNorm: number; decisions: number; deaths: number; asks: number; asksSent: number; snags: number; arrived: number } {
+export function runWeek(w: number, bot: string, policy: Policy, week = firstWeek()): { st: Station; emergency: number; inNorm: number; decisions: number; deaths: number; asks: number; asksSent: number; snags: number; arrived: number } {
   let st = newStation();
   let emergency = 0, inNorm = 0, decisions = 0, deaths = 0, asks = 0, asksSent = 0, snags = 0, arrived = 0;
-  WEEK.forEach((sh, i) => {
+  const shifts = weekShifts(DB, week);
+  shifts.forEach((sh, i) => {
     const ctx = ctxOf(sh.id);
     const { s } = play(ctx, w * 100 + i + 1, BOTS[bot], lineupOf(st));
     const rep = reportOf(ctx, s);
@@ -99,7 +101,7 @@ export function runWeek(w: number, bot: string, policy: Policy): { st: Station; 
     snags += s.calls.filter(c => c.snag).length;
     arrived += s.calls.filter(c => c.arrivedAt !== null).length;
     st = afterShift(st, rep);
-    for (const d of policyMoves(st, WEEK[i + 1]?.id ?? null, policy)) {
+    for (const d of policyMoves(st, shifts[i + 1]?.id ?? null, policy)) {
       const y = decide(st, d);
       if (typeof y !== 'string') {
         st = y;
@@ -110,14 +112,14 @@ export function runWeek(w: number, bot: string, policy: Policy): { st: Station; 
   return { st, emergency, inNorm, decisions, deaths, asks, asksSent, snags, arrived };
 }
 
-export function weekRuns(weeks: number, bots: readonly string[]): WeekRow[] {
+export function weekRuns(weeks: number, bots: readonly string[], week = firstWeek()): WeekRow[] {
   const rows: WeekRow[] = [];
   for (const bot of bots) {
     for (const policy of ['none', 'best'] as const) {
       const r: WeekRow = { bot, policy, weeks, emergency: 0, inNorm: 0, fund: 0, extra: 0, decisions: 0, thanks: 0, complaints: 0, deaths: 0, inquiries: 0, asks: 0, asksSent: 0, snags: 0, onsite: 0 };
       let arrived = 0;
       for (let w = 1; w <= weeks; w++) {
-        const x = runWeek(w, bot, policy);
+        const x = runWeek(w, bot, policy, week);
         r.emergency += x.emergency;
         r.inNorm += x.inNorm;
         r.fund += x.st.fund / 1000;
@@ -182,9 +184,9 @@ export function weekVerdict(rows: readonly WeekRow[]): string[] {
   return out;
 }
 
-export function weekReport(n: number, bots: readonly string[]): string {
+export function weekReport(n: number, bots: readonly string[], week = firstWeek()): string {
   const rows: string[] = ['| Смена | Диспетчер | Экстренных в норму | Неотложные ждут, медиана | Звонков | Смена кончается |', '|---|---|---|---|---|---|'];
-  for (const sh of WEEK) {
+  for (const sh of weekShifts(DB, week)) {
     for (const r of simulate(n, bots, 1, sh.id)) {
       rows.push(`| ${sh.week!.n}. ${sh.week!.day} | ${r.name} | ${pct(r).toFixed(1)} % (${r.inNorm} из ${r.emergency}) | ${r.urgentMedian.toFixed(0)} мин | ${r.calls.toFixed(1)} | ${r.end.toFixed(0)}-я минута |`);
     }
@@ -199,22 +201,27 @@ if (import.meta.main) {
   const weeks = nums[1] ?? 100;
   const bi = args.indexOf('--bots');
   const bots = bi >= 0 ? args[bi + 1].split(',') : ['rules', 'noQuestions'];
+  const wi = args.indexOf('--week');
+  const weekId = wi >= 0 ? args[wi + 1] : firstWeek();
+  const def = DB.weeks[weekId];
+  if (!def) throw new Error(`Unknown week: ${weekId}`);
   const t0 = Date.now();
-  const text = weekReport(n, bots);
+  const text = weekReport(n, bots, weekId);
   console.log(text);
-  const runs = weekRuns(weeks, bots);
+  const runs = weekRuns(weeks, bots, weekId);
   const week = weekRunsReport(runs);
   const verdict = weekVerdict(runs);
   console.log(`\n${week}\n\n${verdict.join('\n')}\n\n${Math.round((Date.now() - t0) / 1000)} с`);
   if (args.includes('--write')) {
-    const out = join(import.meta.dir, '../../docs/reports/virtual-dispatcher-week.md');
+    const file = weekId === firstWeek() ? 'virtual-dispatcher-week.md' : `virtual-dispatcher-${weekId}.md`;
+    const out = join(import.meta.dir, '../../docs/reports', file);
     writeFileSync(out, `# «Виртуальный диспетчер» недели
 
 \`bun tools/sim/week.ts ${n} ${weeks} --write\`.
 
 ## Каждая смена по отдельности
 
-Каждая смена «Первой недели» — ${n} зёрен на бота, с бригадами записи и полными укладками. Срез, часть С1: смены
+Каждая смена «${def.title}» — ${n} зёрен на бота, с бригадами записи и полными укладками. Срез, часть С1: смены
 проходятся, «по правилам» — сколько экстренных в норму.
 
 ${text}

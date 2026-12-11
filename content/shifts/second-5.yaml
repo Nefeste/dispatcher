@@ -1,0 +1,16 @@
+# «Вторая неделя», смена 5. Поток и состав — docs/08-game-design.md, §8.
+week: { n: 5, day: "Пятница, вечер", what: "Снегопад замедлил дороги" }
+city: city.avtozavod
+start: 64800
+length: 7200
+season: winter
+flow: 100
+clinic: true
+weather: snow
+crews:
+  - { id: crew.1, kind: crew.general, base: base.av-north }
+  - { id: crew.2, kind: crew.general, base: base.av-south }
+  - { id: crew.3, kind: crew.general, base: base.av-north }
+  - { id: crew.4, kind: crew.resus, base: base.av-south }
+  - { id: crew.5, kind: crew.general, base: base.av-north }
+  - { id: crew.6, kind: crew.general, base: base.av-south }

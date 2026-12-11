@@ -120,6 +120,8 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
     const setup: ShiftSetup = {
       id, city: String(s.city ?? ''), start: Number(s.start), length: Number(s.length), season: s.season as ShiftSetup['season'],
       crews: (s.crews as ShiftSetup['crews']) ?? [], script: (s.script as ShiftSetup['script']) ?? [],
+      ...(s.weather !== undefined ? { weather: s.weather as ShiftSetup['weather'] } : {}),
+      ...(s.hospitalClosed !== undefined ? { hospitalClosed: String(s.hospitalClosed) } : {}),
       flowPct: s.flow === undefined ? 100 : Number(s.flow), hospitals: (s.hospitals as string[] | undefined) ?? null,
       // неделю (`of`) смене даёт запись недели ниже
       week: s.week ? { of: '', ...(s.week as Omit<NonNullable<ShiftSetup['week']>, 'of'>) } : null, clinic: s.clinic === true,
@@ -130,6 +132,8 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
       if (!w.day || !w.what) err(`${id}: week needs day and what`);
     }
     if (!['winter', 'spring', 'summer', 'autumn'].includes(setup.season)) err(`${id}: season must be winter, spring, summer or autumn`);
+    if (setup.weather !== undefined && setup.weather !== 'ice' && setup.weather !== 'snow') err(`${id}: weather must be ice or snow`);
+    if (setup.weather && setup.season !== 'winter') err(`${id}: ice and snow require a winter shift`);
     const city = cities[setup.city];
     if (!city) err(`${id}: no city ${setup.city}`);
     if (!Number.isInteger(setup.start) || setup.start < 0 || setup.start >= 86400) err(`${id}: start must be seconds in a day`);
@@ -145,6 +149,8 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
       if (!setup.hospitals.length) err(`${id}: hospitals, if given, must not be empty`);
       for (const h of setup.hospitals) if (city && !city.hospitals.some(x => x.id === h)) err(`${id}: unknown hospital ${h}`);
     }
+    if (setup.hospitalClosed !== undefined && (!city?.hospitals.some(h => h.id === setup.hospitalClosed)
+        || (setup.hospitals && !setup.hospitals.includes(setup.hospitalClosed)))) err(`${id}: cannot close hospital ${setup.hospitalClosed}`);
     shifts[id] = setup;
   }
 
@@ -178,6 +184,12 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
   const phone = buildPhone(dir, med, Object.values(cities), err);
   // учебные звонки — по записям «по телефону»: болезнь, звонящий, место, время внутри смены
   for (const s of Object.values(shifts)) {
+    if (s.hospitalClosed !== undefined && cities[s.city]) {
+      const open = cities[s.city].hospitals.filter(h => h.id !== s.hospitalClosed && (!s.hospitals || s.hospitals.includes(h.id)));
+      for (const profile of new Set(Object.values(phone.conditions).map(c => c.hospital))) {
+        if (!open.some(h => h.profiles.includes(profile))) err(`${s.id}: hospital closure leaves no ${profile} profile`);
+      }
+    }
     let prev = -1;
     for (const r of s.script) {
       if (!phone.conditions[r.condition]) err(`${s.id}: script ring at ${r.at} has unknown condition ${r.condition}`);

@@ -1,0 +1,11 @@
+# Вторая неделя. Станция и журнал — свои.
+order: 2
+title: "Вторая неделя"
+shifts:
+  - shift.second-1
+  - shift.second-2
+  - shift.second-3
+  - shift.second-4
+  - shift.second-5
+  - shift.second-6
+  - shift.second-7

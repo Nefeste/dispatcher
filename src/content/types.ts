@@ -64,6 +64,8 @@ export interface ScriptedRing {
   askLandmark?: true;
 }
 
+export type ShiftWeather = 'ice' | 'snow';
+
 export interface ShiftSetup {
   id: string;
   city: string;
@@ -73,6 +75,10 @@ export interface ShiftSetup {
   length: number;
   /** время года — от него болезни «Анамнеза» */
   season: 'winter' | 'spring' | 'summer' | 'autumn';
+  /** Погода действует на дорожную скорость всю смену (В3). */
+  weather?: ShiftWeather;
+  /** Вымышленная больница, которая не принимает всю смену (В3). */
+  hospitalClosed?: string;
   crews: ShiftCrew[];
   /** учебные звонки — до потока */
   script: ScriptedRing[];

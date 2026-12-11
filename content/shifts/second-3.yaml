@@ -1,0 +1,16 @@
+# «Вторая неделя», смена 3. Поток и состав — docs/08-game-design.md, §8.
+week: { n: 3, day: "Среда, день", what: "Больница № 73 закрыта, её профиль принимает № 72" }
+city: city.avtozavod
+start: 46800
+length: 7200
+season: winter
+flow: 105
+clinic: true
+hospitalClosed: hosp.73
+crews:
+  - { id: crew.1, kind: crew.general, base: base.av-north }
+  - { id: crew.2, kind: crew.general, base: base.av-south }
+  - { id: crew.3, kind: crew.general, base: base.av-north }
+  - { id: crew.4, kind: crew.resus, base: base.av-south }
+  - { id: crew.5, kind: crew.general, base: base.av-north }
+  - { id: crew.6, kind: crew.general, base: base.av-south }

@@ -1,0 +1,15 @@
+# «Вторая неделя», смена 7. Поток и состав — docs/08-game-design.md, §8.
+week: { n: 7, day: "Воскресенье, день", what: "Длинная смена: распределяйте бригады на весь вечер" }
+city: city.avtozavod
+start: 54000
+length: 14400
+season: winter
+flow: 108
+clinic: true
+crews:
+  - { id: crew.1, kind: crew.general, base: base.av-north }
+  - { id: crew.2, kind: crew.general, base: base.av-south }
+  - { id: crew.3, kind: crew.general, base: base.av-north }
+  - { id: crew.4, kind: crew.resus, base: base.av-south }
+  - { id: crew.5, kind: crew.general, base: base.av-north }
+  - { id: crew.6, kind: crew.general, base: base.av-south }
