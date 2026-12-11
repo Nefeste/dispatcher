@@ -8,6 +8,7 @@
 |---|---|---|
 | тексты карточки | [`listing.ru.md`](listing.ru.md) | руками; пределы держит `tools/test/store.test.ts` |
 | частые вопросы | [`faq.ru.md`](faq.ru.md) | руками |
+| анкеты и данные для кабинетов | [`forms.md`](forms.md) | сверить с кодом и Консолью |
 | значок 512 × 512, баннер 1024 × 500, картинка для ссылок 1200 × 630 | `graphics/` | `NODE_PATH=/opt/node22/lib/node_modules bun tools/store/graphics.ts` |
 | снимки 1080 × 1920 | `screenshots/ru/` | `npm run content && npm run export:web`, затем `NODE_PATH=/opt/node22/lib/node_modules bun tools/store/shots.ts` |
 | страница сайта | [`site/page.ru.md`](site/page.ru.md), [`site/page.en.md`](site/page.en.md) | руками; проверка — `python3 tools/games.py --check <путь к store>` в `Nefeste/gornitsagames` |
@@ -19,11 +20,19 @@
 2. Название, краткое и полное описание, «Что нового», ключевые слова и категория — из [`listing.ru.md`](listing.ru.md).
 3. Значок — `graphics/icon-512.png`, баннер — `graphics/feature-1024x500.png`, снимки — список ниже, по порядку.
 4. Частые вопросы — из [`faq.ru.md`](faq.ru.md).
-5. Возрастная категория, цена и политика — ещё не решены (вопрос денег — [#46](https://github.com/Nefeste/dispatcher/issues/46),
-   возраст — до выпуска). Если консоль требует их уже для предзаказа: игра без денег и рекламы, без сети и данных
-   игрока; возраст — тот, что выйдет по анкете RuStore (у похожих игр — 12+: медицинская тема без сцен насилия).
-   Ответ запишем в журнал и в `forms.md`, когда он будет.
+5. Политика и ответы анкеты — в [`forms.md`](forms.md). Возрастную категорию подтверждает владелец
+   в [#87](https://github.com/Nefeste/dispatcher/issues/87). Модель покупки принята в [#46](https://github.com/Nefeste/dispatcher/issues/46).
+   Товар и цену сверяйте по [таблице RuStore Pay](forms.md#товары-rustore-pay).
 6. Ссылку на карточку пришлите агенту: она встанет на страницу сайта кнопкой «Предзаказ в RuStore».
+
+## Подключение RuStore Pay
+
+1. Создайте товар по [таблице в `forms.md`](forms.md#товары-rustore-pay).
+2. Запишите числовой ID приложения из RuStore Консоли в переменную `RUSTORE_APP_ID` в GitHub Actions.
+3. Соберите проверочный APK с этим номером. После модерации проверьте покупку, доступ без сети и восстановление
+   после переустановки. Ход проверки — в [#86](https://github.com/Nefeste/dispatcher/issues/86).
+
+Сведения о [РСЯ](forms.md#блоки-рся) тоже лежат в `forms.md`.
 
 ## Снимки для карточки
 
