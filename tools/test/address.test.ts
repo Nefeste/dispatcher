@@ -16,6 +16,7 @@ import { landmarkAt } from '../../src/map/landmarks';
 import { callHint } from '../../src/state/tutorial';
 import { loadMap } from '../../src/map/load';
 import { addressOf, callView } from '../../src/state/callView';
+import { reviewView } from '../../src/state/reviewView';
 import { crewCard } from '../../src/state/crewView';
 import { T } from '../../src/i18n';
 import { weekShifts } from '../../src/state/week';
@@ -209,14 +210,14 @@ describe('адрес вызова', () => {
   });
 
   test('улица даёт приблизительную точку; поиск рядом и запрос вдали ведут к настоящему месту', () => {
-    const ctx = { ...shiftCtx(DB, MED, weekShifts()[1].id, map), addressRules: 'street' } as const;
+    const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
     const cases = new Set<'near' | 'far'>();
     for (let seed = 1; seed <= 400 && cases.size < 2; seed++) {
       const s = newShift(ctx, seed);
       advance(ctx, s, nextEvent(ctx, s));
       expect(apply(ctx, s, { c: 'answer' })).toBeNull();
       const call = s.calls.find(c => c.id === s.open)!;
-      if (!call.streetOnly) continue;
+      if (!call.streetOnly || call.landmarkFirst) continue;
       expect(knownCallNode(call)).toBeNull();
       expect(apply(ctx, s, { c: 'ask', q: 'q.address' })).toBeNull();
       const addr = callView(ctx, s, call.id)!.address;
@@ -243,6 +244,8 @@ describe('адрес вызова', () => {
       advance(ctx, s, Math.max(1, arrival(sent.route) - s.t));
       expect(call.arrivedAt).toBeNull();
       const t = s.t;
+      expect(call.addressSearchAt).toBe(t);
+      expect(call.dispatchAddresses).toEqual([{ at: call.sentAt, crew, node: point, address: addr }]);
       if (near) {
         if (call.nearAddressAt === undefined) throw new Error('Бригада не начала искать рядом');
         expect(call.snag).toBeNull();
@@ -255,9 +258,44 @@ describe('адрес вызова', () => {
       }
       expect(call.addr?.approxNode).toBeUndefined();
       expect(knownCallNode(call)).toBe(call.node);
+      expect(call.dispatchAddresses?.[0].address).toEqual(addr);
+      const detail = reviewView(ctx, s).detail(call.id);
+      expect(detail?.dispatches[0].address).toEqual(addr);
+      expect(detail?.addressSearch?.minutes).toBeGreaterThan(0);
       cases.add(kind);
     }
     expect([...cases].sort()).toEqual(['far', 'near']);
+  });
+
+  test('новые смены сохраняют точный адрес, старые журналы повторяют бросок подмены', () => {
+    const ctx = shiftCtx(DB, MED, weekShifts()[1].id, map);
+    const legacy = { ...ctx, addressRules: 'landmarks' } as const;
+    for (let seed = 1; seed <= 400; seed++) {
+      const previous = newShift(legacy, seed);
+      advance(legacy, previous, nextEvent(legacy, previous));
+      const original = previous.calls[0];
+      if (original.plan !== 'address' || original.streetOnly) continue;
+
+      const s = newShift(ctx, seed);
+      advance(ctx, s, nextEvent(ctx, s));
+      const call = s.calls[0];
+      expect(call.node).toBe(original.node);
+      expect(call.plan).toBeNull();
+      expect(apply(ctx, s, { c: 'answer' })).toBeNull();
+      if (call.addressPending) expect(apply(ctx, s, { c: 'ask', q: 'q.address' })).toBeNull();
+      expect(knownCallNode(call)).toBe(call.node);
+      expect(apply(ctx, s, { c: 'form', form: 'emergency' })).toBeNull();
+      const crew = callView(ctx, s, call.id)!.options[0].crew;
+      expect(apply(ctx, s, { c: 'send', call: call.id, crew })).toBeNull();
+      const sent = s.crews.find(c => c.id === crew)!;
+      if (sent.route) advance(ctx, s, Math.max(1, arrival(sent.route) - s.t));
+      expect(call.snag).toBeNull();
+      expect(call.arrivedAt).not.toBeNull();
+      expect(call.addressSearchAt).toBeUndefined();
+      expect(call.dispatchAddresses?.[0]).toMatchObject({ crew, node: original.node, address: call.addr ?? null });
+      return;
+    }
+    throw new Error('Не найдено зерно с подменой точного адреса в старых правилах');
   });
 
   test('третий учебный звонок приводит к настоящему ориентиру на карте района', () => {

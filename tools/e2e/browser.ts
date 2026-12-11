@@ -12,7 +12,9 @@ import { join } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
-import { newShift, shiftCtx } from '../../src/engine/shift';
+import { advance, apply, type Command, CURRENT_ADDRESS_RULES, type Logged, newShift, nextEvent, shiftCtx } from '../../src/engine/shift';
+import { pultView } from '../../src/state/pultView';
+import { SAVE_V } from '../../src/state/session';
 import { afterShift, decide, lineupOf, newStation, reportOf } from '../../src/engine/station';
 import { KEYS } from '../../src/state/storage';
 import { weekShifts } from '../../src/state/week';
@@ -372,6 +374,9 @@ try {
   await snap(page, 'call-review');
   await page.getByTestId('call-review-back').click();
   await see(page, 'review-main');
+  await page.getByTestId('review-row-1').click();
+  await see(page, 'call-review-dispatch', 'Адрес при отправке');
+  await page.getByTestId('call-review-back').click();
   // «К станции» (срез, С2): письмо старшего врача, журнал фонда, табель следующей смены, укладки; решение — с
   // подтверждением, решений в перерыве — три
   await page.getByTestId('end-home').click();
@@ -580,6 +585,63 @@ try {
     await see(page, 'title-name');
   }
   await see(page, 'title-name');
+
+  // Сохранённая очередь на узком экране с самым крупным текстом. До последнего вызова
+  // с адресом нужно прокрутить список.
+  {
+    const setup = weekShifts()[1].id;
+    const ctx = shiftCtx(DB, MED, setup, loadMap(DB.cities['city.proto'].map));
+    const seed = 202;
+    const s = newShift(ctx, seed);
+    const log: Logged[] = [];
+    const run = (cmd: Command) => {
+      const t = s.t;
+      const refusal = apply(ctx, s, cmd);
+      if (refusal) throw new Error(`Команда для очереди: ${refusal}`);
+      log.push({ t, cmd });
+    };
+    for (let i = 0; i < 100 && pultView(ctx, s).waiting.length < 6; i++) {
+      if (!s.rings.length) advance(ctx, s, nextEvent(ctx, s) - s.t);
+      run({ c: 'answer' });
+      const call = s.calls.find(c => c.id === s.open)!;
+      if (call.form === null) {
+        const last = pultView(ctx, s).waiting.length === 5;
+        if (last && call.addressPending) run({ c: 'ask', q: 'q.address' });
+        run({ c: 'form', form: last ? 'urgent' : 'emergency' });
+      }
+      run({ c: 'hold', call: call.id });
+    }
+    const waiting = pultView(ctx, s).waiting;
+    if (waiting.length !== 6) throw new Error('Не собрали шесть ждущих вызовов');
+    const target = waiting[5];
+    if (target.addressPending || !target.address) throw new Error('У последнего вызова нет адреса');
+    const queue = await browser.newPage({ viewport: { width: 360, height: 720 }, deviceScaleFactor: 2 });
+    queue.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    queue.on('pageerror', e => errors.push(String(e)));
+    await queue.addInitScript(rows => {
+      for (const [k, v] of Object.entries(rows)) localStorage.setItem(k, v);
+    }, {
+      [KEYS.current]: JSON.stringify({ v: SAVE_V, setup, seed, t: s.t, log, addressRules: CURRENT_ADDRESS_RULES }),
+      [KEYS.settings]: JSON.stringify({ textSize: 2, lessMotion: true }),
+    });
+    await queue.goto(`http://localhost:${server.port}/`);
+    await queue.getByTestId('title-resume').click();
+    await see(queue, 'pult-queue');
+    await queue.getByTestId('pult-queue').click();
+    await see(queue, 'waiting-queue', 'Все вызовы · 6');
+    await see(queue, `waiting-queue-${target.id}`, target.address.street);
+    await queue.getByTestId(`waiting-queue-${target.id}`).click();
+    await see(queue, 'crews', target.address.street);
+    await queue.getByTestId('crews-close').click();
+    await see(queue, 'waiting-queue', 'Все вызовы · 6');
+    await queue.getByTestId(`waiting-queue-${target.id}`).click();
+    await queue.getByTestId('crews-0').click();
+    await see(queue, 'waiting-queue', 'Все вызовы · 5');
+    await queue.getByTestId(`waiting-queue-${target.id}`).waitFor({ state: 'detached' });
+    await queue.getByTestId('waiting-queue-close').click();
+    await queue.getByTestId('waiting-queue').waitFor({ state: 'hidden' });
+    await queue.close();
+  }
 
   // граница ошибок (путь к 1.0, В1): заглавный экран падает при рисовании (`?crash=1`, один раз) — вместо пустого
   // экрана «Что-то пошло не так», ошибка — в журнале сбоев и в отчёте. Своя страница: ошибка в её консоли — та самая

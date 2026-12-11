@@ -35,6 +35,18 @@ export function CallReviewScreen({ id, onBack }: { id: string; onBack: () => voi
         ))}
       </Card>
 
+      {d.dispatches.length ? (
+        <Card style={styles.talk} testID="call-review-dispatch">
+          <Overline>{T.review.dispatchHead}</Overline>
+          {d.dispatches.map((dispatch, i) => (
+            <View key={i} style={styles.line}>
+              <Txt dim>{T.review.dispatch(clock(dispatch.clock), dispatch.crew)}</Txt>
+              <Txt>{dispatch.address ? T.call.address(dispatch.address) : T.review.dispatchUnlisted}</Txt>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
       <View style={styles.who}>
         {d.decided ? <Txt>{T.review.decision(T.review.formWord[d.decided], d.known ? T.review.formWord[d.known] : '—')}</Txt> : null}
         {d.decided ? <Txt dim testID="call-review-known-why">{T.review.knownWhy(d.threats, d.cleared)}</Txt> : null}
@@ -63,6 +75,7 @@ export function CallReviewScreen({ id, onBack }: { id: string; onBack: () => voi
         <Txt>{T.review.reality(d.condition, d.sex, d.age)}</Txt>
         <Txt style={d.row.tier === 'died' ? styles.bad : undefined} testID="call-review-tier">{tierWord(d.row.tier, softOutcome())}</Txt>
         <Txt>{T.review.arrived(d.wait, d.normMin)}</Txt>
+        {d.addressSearch ? <Txt testID="call-review-address-search">{T.review.addressSearch(d.addressSearch.minutes, d.addressSearch.found)}</Txt> : null}
         {d.window ? <Txt>{T.review.window(d.window.minutes, d.window.met, Math.ceil(d.window.over / 60_000))}</Txt> : null}
       </Card>
     </Screen>

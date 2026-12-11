@@ -73,6 +73,7 @@ export interface PultProps {
   panel?: React.ReactNode;
   onPhone: () => void;
   onWaiting?: (id: string) => void;
+  onQueue?: () => void;
   /** касание карты — точка в единицах карты (карточка бригады) */
   onMapTap?: MapTap;
   onRadio: () => void;
@@ -100,10 +101,13 @@ function width(font: SkFont | null, s: string) {
 /** Высота строки OpenStreetMap внизу карты (src/ui/map/MapView.tsx) с запасом. */
 const OSM_LINE = 22;
 
-export function PultScene({ width: W, height: H, map, clock, speed, line, waiting, radio, closing, dusk, night, overlay, panel, onPhone, onWaiting, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
+export function PultScene({ width: W, height: H, map, clock, speed, line, waiting, radio, closing, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
   // размер текста (§12 геймдизайна; срез, С8б): шрифты строки программы, вызовов и рации — по ступени, полосы — выше
   const s = useTextScale();
-  const L = useMemo(() => pultLayout(W, H, s), [W, H, s]);
+  const queue = waiting.length > 2 && Boolean(onQueue);
+  const L = useMemo(() => pultLayout(W, H, s, queue), [W, H, s, queue]);
+  const queueTop = L.waiting.y + L.waiting.h - 44;
+  const queueText = T.pult.queue(waiting.length);
   const desk = useSkiaImage(DESK);
   const bar = useSkiaFont(Onest_500Medium, 15 * s);
   const small = useSkiaFont(Onest_400Regular, 12 * s);
@@ -207,6 +211,13 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
             );
           })}
 
+          {queue && head ? (
+            <>
+              <Rect x={12} y={queueTop} width={W - 24} height={1} color={UI.line} />
+              <SkText x={(W - width(head, queueText)) / 2} y={queueTop + 22 + 4 * s} text={queueText} font={head} color={UI.text} />
+            </>
+          ) : null}
+
           {/* блик на стекле монитора */}
           <Rect x={L.screen.x} y={L.screen.y} width={L.screen.w} height={L.screen.h}>
             <LinearGradient start={vec(0, L.screen.y)} end={vec(W, L.screen.y + L.screen.h)} colors={['rgba(255,255,255,0.05)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.03)']} positions={[0, 0.5, 1]} />
@@ -263,6 +274,15 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
           />
         );
       })}
+      {queue ? (
+        <Pressable
+          style={[styles.abs, { left: 12, top: queueTop, width: W - 24, height: 44 }]}
+          onPress={() => { tick(); onQueue?.(); }}
+          accessibilityRole="button"
+          accessibilityLabel={queueText}
+          testID="pult-queue"
+        />
+      ) : null}
       {/* окно программы — над картой, но выше строки «© участники OpenStreetMap»: она видна всегда (ADR 0004) */}
       {/* под окном карта приглушена: окно читается, карта остаётся видна */}
       {panel ? <View style={[styles.abs, styles.scrim, { left: L.map.x, top: L.map.y, width: L.map.w, height: L.map.h }]} pointerEvents="none" /> : null}

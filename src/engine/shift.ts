@@ -25,7 +25,8 @@ import { landmarkAt, landmarkNodes, type LandmarkKind } from '../map/landmarks';
 import { type MapData, UNIT_CM } from '../map/format';
 
 /** Правила адреса, с которыми записан журнал смены. */
-export type AddressRules = 'original' | 'lesson' | 'flow' | 'street' | 'landmarks';
+export type AddressRules = 'original' | 'lesson' | 'flow' | 'street' | 'landmarks' | 'review';
+export const CURRENT_ADDRESS_RULES: AddressRules = 'review';
 
 /** Что не меняется за смену: база, карта, дороги, город. Строится один раз (`shiftCtx`). */
 export interface ShiftCtx {
@@ -160,6 +161,13 @@ export interface CallAddress extends Address {
   landmark?: LandmarkKind;
 }
 
+export interface DispatchAddress {
+  at: number;
+  crew: string;
+  node: number;
+  address: CallAddress | null;
+}
+
 export interface CallRec {
   id: string;
   /** правда вызова: экран её не видит (ADR 0005), ему — src/state/callView.ts */
@@ -187,6 +195,10 @@ export interface CallRec {
   landmarkLesson?: true;
   /** Когда бригада рядом закончит самостоятельный поиск. */
   nearAddressAt?: number;
+  /** Когда бригада начала искать место, к которому выехала по улице или ориентиру. */
+  addressSearchAt?: number;
+  /** Что диспетчер передал бригаде при каждом выезде, включая повторную отправку после снятия. */
+  dispatchAddresses?: DispatchAddress[];
   /** первые слова и повод */
   first: { reason: string; words: string; learned: Learned[] } | null;
   asked: Asked[];
@@ -383,8 +395,9 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
   // учебный звонок — случай без редкостей: у болезни есть свой признак, о котором можно спросить, а у экстренной —
   // свой признак угрозы (иначе первый урок учит не тому)
   for (let k = 1; scripted && k < 16 && !typical(ctx, truth); k++) truth = newCall(ctx.db, ctx.med, r.fork(`seed:${k}`).u32(), opts);
-  const addressRules = ctx.addressRules ?? 'landmarks';
-  const nodes = scripted?.askLandmark && addressRules === 'landmarks' ? landmarkNodes(ctx.city.map) : [];
+  const addressRules = ctx.addressRules ?? CURRENT_ADDRESS_RULES;
+  const usesLandmarks = addressRules === 'landmarks' || addressRules === 'review';
+  const nodes = scripted?.askLandmark && usesLandmarks ? landmarkNodes(ctx.city.map) : [];
   const node = nodes.length ? nodes[r.fork('node').int(nodes.length)] : r.fork('node').int(ctx.map.nodes.x.length);
   const pc = ctx.db.phone.conditions[truth.condition];
   const scene = r.fork('scene').range(pc.scene[0], pc.scene[1]) * 60_000;
@@ -411,7 +424,7 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
       if (addressFlow && truth.where === 'street' && roll >= opening && addressRules !== 'flow') {
         const streetLimit = opening + ADDRESS_STREET;
         if (roll < streetLimit) call.streetOnly = true;
-        else if (addressRules === 'landmarks' && roll < streetLimit + ADDRESS_LANDMARK) {
+        else if (usesLandmarks && roll < streetLimit + ADDRESS_LANDMARK) {
           call.streetOnly = true;
           call.landmarkFirst = true;
         }
@@ -419,7 +432,11 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
     }
   }
   // просьба не про медицину — только у вызовов потока (учебный звонок учит своему) и не там, где попросят реанимационную
-  if (!scripted && !needsResus(ctx, call)) call.plan = planOf(r.fork('snag').int(10_000));
+  if (!scripted && !needsResus(ctx, call)) {
+    const plan = planOf(r.fork('snag').int(10_000));
+    // До 0.34.0 точный адрес мог измениться на месте. Старые журналы повторяют этот бросок.
+    if (plan !== 'address' || addressRules !== 'review') call.plan = plan;
+  }
   s.rings.push({ id: `ring.${s.n}`, call: id, at: s.t, repeat: false, again: false, refused: false, clinic: false, againAt: s.t + repeatIn(s, `line:${s.n}`) });
   s.notices.push({ t: s.t, kind: 'ring', call: id });
 }
@@ -523,6 +540,7 @@ function crewEvent(ctx: ShiftCtx, s: Shift, crew: Crew): void {
     s.notices.push({ t: s.t, kind: worked.kit ? 'free' : 'restock', call: call.id, crew: crew.id });
   } else if (crew.state === 'drive' && call) {
     // у адреса: подъезд закрыт, а как пройти не спросили; адрес не тот — бригада ждёт ответа; иначе — к больному
+    if ((ctx.addressRules ?? CURRENT_ADDRESS_RULES) === 'review' && call.addr?.approxNode !== undefined) call.addressSearchAt = s.t;
     const snag = call.snag ? null : arrivalSnag(ctx, s, call, crew);
     if (snag) {
       if (snag.kind === 'door') call.arrivedAt = s.t;
@@ -989,7 +1007,8 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       const at = s.t;
       runTo(ctx, s, s.t + (n > 0 ? AGAIN : q.cost * 1000));
       if (q.about === 'location' && (open.addressPending || (cmd.q === 'q.landmark' && open.addr?.approxNode !== undefined))) {
-        const landmarkRules = (ctx.addressRules ?? 'landmarks') === 'landmarks';
+        const addressRules = ctx.addressRules ?? CURRENT_ADDRESS_RULES;
+        const landmarkRules = addressRules === 'landmarks' || addressRules === 'review';
         const wantsLandmark = Boolean(open.landmarkFirst) || cmd.q === 'q.landmark';
         const precision = open.streetOnly && landmarkRules && wantsLandmark ? 'landmark'
           : open.streetOnly && cmd.q === 'q.address' ? 'street' : 'house';
@@ -1052,6 +1071,9 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       call.state = 'sent';
       call.crew = crew.id;
       call.sentAt = s.t;
+      if ((ctx.addressRules ?? CURRENT_ADDRESS_RULES) === 'review') {
+        (call.dispatchAddresses ??= []).push({ at: s.t, crew: crew.id, node, address: call.addr ? { ...call.addr } : null });
+      }
       call.repeatAt = null;
       s.rings = s.rings.filter(r => r.call !== call.id);
       if (open === call) close(s);
