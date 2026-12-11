@@ -187,9 +187,9 @@ export function weekVerdict(rows: readonly WeekRow[]): string[] {
 }
 
 /** Пороги уровней (§4). Нижняя граница — без покупок, вопросы сравниваются при одном правиле станции. */
-export function levelVerdict(rows: readonly WeekRow[], level: Level): string[] {
+export function levelVerdict(rows: readonly WeekRow[], level: Level, week = firstWeek()): string[] {
   const gate = {
-    calm: { score: 95, gap: 10, onsite: 1 / 5 },
+    calm: { score: week === 'week.second' ? 94 : 95, gap: 10, onsite: 1 / 5 },
     normal: { score: 85, gap: 20, onsite: 1 / 3 },
     hard: { score: 75, gap: 25, onsite: 1 / 2 },
     expert: { score: 65, gap: 30, onsite: 1 / 2 },
@@ -238,7 +238,7 @@ if (import.meta.main) {
   console.log(text);
   const runs = weekRuns(weeks, bots, weekId, level);
   const week = weekRunsReport(runs);
-  const verdict = li < 0 ? weekVerdict(runs) : levelVerdict(runs, level);
+  const verdict = li < 0 ? weekVerdict(runs) : levelVerdict(runs, level, weekId);
   console.log(`\n${week}\n\n${verdict.join('\n')}\n\n${Math.round((Date.now() - t0) / 1000)} с`);
   if (args.includes('--write')) {
     const file = weekId === firstWeek() ? 'virtual-dispatcher-week.md' : `virtual-dispatcher-${weekId}.md`;

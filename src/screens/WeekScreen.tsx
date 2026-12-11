@@ -20,7 +20,7 @@ import { G, R, S, TOUCH } from '../ui/theme';
 type WeekStation = Awaited<ReturnType<typeof readStation>>;
 type PickShift = (shiftId: string, level?: Level) => void;
 
-export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: PickShift; onBack: () => void; onWeekEnd: (week: string) => void; onStation: (week: string) => void }) {
+export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onStation }: { campaign: boolean; onOffer: () => void; onPick: PickShift; onBack: () => void; onWeekEnd: (week: string) => void; onStation: (week: string) => void }) {
   const [best, setBest] = useState<Record<string, Best> | null>(null);
   const [stations, setStations] = useState<Record<string, WeekStation>>({});
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof savedRun>>>(null);
@@ -41,7 +41,7 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: P
   const first = weeks[0].id;
   const expert = best ? expertUnlocked(best) : false;
   const activeWeek = saved ? weekOfShift(saved.setup) : null;
-  const activeExpert = saved?.level === 'expert' ? saved.setup : null;
+  const activeExpert = saved?.level === 'expert' && (campaign || activeWeek === first) ? saved.setup : null;
   const update = async (week: string, job: () => Promise<WeekStation>) => {
     setBusy(true);
     try {
@@ -71,6 +71,16 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: P
         const tag = w.id === first ? '' : `${w.id.replace(/^week\./, '')}-`;
         const open = best ? weekOpen(best, w.id) : i === 0;
         const district = T.map.districts[DB.cities[w.city].map];
+        if (!campaign && i > 0) return (
+          <View key={w.id} style={styles.week} testID={`week-section-${w.id}`}>
+            <View>
+              <Txt title style={styles.title}>{w.title}</Txt>
+              {district ? <Txt dim>{district}</Txt> : null}
+            </View>
+            <Txt dim>{T.purchase.week}</Txt>
+            <Button label={T.purchase.offer} kind="ghost" onPress={onOffer} testID={`week-${tag}purchase`} />
+          </View>
+        );
         const st = stations[w.id];
         const level = st?.level ?? DEFAULT_LEVEL;
         const started = Boolean(st?.done.length);
@@ -116,7 +126,12 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: P
         );
       })}
       {activeExpert ? <Txt dim>{T.level.expertContinue}</Txt> : null}
-      {best ? <FreeCard open={freeOpen(best)} expert={expert} active={activeExpert} best={best} onPick={onPick} /> : null}
+      {best && campaign ? <FreeCard open={freeOpen(best)} expert={expert} active={activeExpert} best={best} onPick={onPick} /> : null}
+      {best && !campaign ? <Card style={styles.free} testID="week-free">
+        <Txt style={styles.head}>{T.free.title}</Txt>
+        <Txt dim>{T.purchase.free}</Txt>
+        <Button label={T.purchase.offer} kind="ghost" onPress={onOffer} testID="free-purchase" />
+      </Card> : null}
       <Dialog spec={dialog} onClose={() => setDialog(null)} />
     </Screen>
   );

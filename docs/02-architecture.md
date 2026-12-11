@@ -21,13 +21,13 @@
 - **Остальной интерфейс** — обычные компоненты React Native.
 - **Веб-сборка** — для сценария в браузере и снимков. Skia в вебе — CanvasKit, как в «Анамнезе» (`setup-skia-web`,
   `index.web.ts`).
-- **Без сети и без сервера** ([ADR 0005 устава](https://github.com/Nefeste/gornitsa/blob/main/adr/0005-offline-first-own-server.md)).
-  Геолокации, контактов, камеры и микрофона нет. Выпускная сборка — без `INTERNET`, как у «Анамнеза»:
-  `plugins/with-release-no-internet.js` вырезает сеть из манифеста варианта release, отладочной сборке сеть остаётся
-  для Metro. Белый список разрешений — `.github/apk-permissions.txt` (часть П9): только `MODIFY_AUDIO_SETTINGS`
-  (`expo-audio`) и служебное разрешение androidx; `VIBRATE` заблокирован — отклику на звонок
+- **Игра работает без сети и без сервера студии** ([ADR 0005 устава](https://github.com/Nefeste/gornitsa/blob/main/adr/0005-offline-first-own-server.md)).
+  Геолокации, контактов, камеры и микрофона нет. Сеть нужна только для RuStore Pay в сборке с настроенной оплатой.
+  Без настройки `plugins/with-release-no-internet.js` вырезает сеть из варианта release. Отладочной сборке сеть остаётся
+  для Metro. Белый список разрешений — `.github/apk-permissions.txt` (П9, В5): звук, служебное разрешение androidx
+  и сеть для оплаты. `VIBRATE` заблокирован — отклику на звонок
   (`performAndroidHapticsAsync`) он не нужен. Резервная копия Android включена только для хранилища игры
-  (`plugins/with-backup.js`, ADR [0010](adr/0010-android-backup.md)): копию делает сам Android, сети игре не нужно.
+  (`plugins/with-backup.js`, ADR [0010](adr/0010-android-backup.md)): копию делает сам Android.
   Сборка, подпись и проверки APK — [`05-process.md`](05-process.md), «Сборка APK».
 - **Тесты — Bun** (`bun test tools/test`), сценарий в браузере — Playwright.
 

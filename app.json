@@ -2,14 +2,14 @@
   "expo": {
     "name": "Dispatcher 03",
     "slug": "dispatcher",
-    "version": "0.38.0",
+    "version": "0.39.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#0E1215",
     "icon": "./assets/icon.png",
     "android": {
       "package": "games.gornitsa.dispatcher",
-      "versionCode": 25,
+      "versionCode": 26,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
         "backgroundImage": "./assets/adaptive-background.png",
@@ -56,6 +56,7 @@
           "microphonePermission": false
         }
       ],
+      ["@gornitsa/kit/rustore-pay/plugin", { "scheme": "gornitsadispatcherpay", "noAppId": "skip" }],
       "./plugins/with-release-no-internet.js",
       "./plugins/with-release-signing.js",
       "./plugins/with-splash-window.js",

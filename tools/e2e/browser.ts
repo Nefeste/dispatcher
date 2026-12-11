@@ -145,6 +145,22 @@ async function finishShortShift(p: Page): Promise<void> {
 // WebGL без видеокарты — программный SwiftShader через ANGLE: без флагов Chromium без окна сцену не покажет
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
+  {
+    const locked = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VS });
+    locked.on('pageerror', e => errors.push(e.message));
+    await locked.goto(`http://localhost:${server.port}/?campaign=locked`);
+    await locked.getByTestId('title-start').click();
+    await see(locked, 'week-1', 'Понедельник');
+    await see(locked, 'week-second-purchase', 'О продолжении');
+    await see(locked, 'week-free', 'Входит в продолжение');
+    if (await locked.getByTestId('week-second-1').count()) throw new Error('смена второй недели доступна без покупки');
+    await locked.getByTestId('week-second-purchase').click();
+    await see(locked, 'purchase', 'Первая неделя бесплатна');
+    await see(locked, 'purchase-restore', 'Восстановить покупку');
+    await locked.getByTestId('purchase-back').click();
+    await see(locked, 'week-1');
+    await locked.close();
+  }
   // «Спокойно» — настоящее прохождение смены с отдельным итогом, затем сброс станции и продолжение «Эксперта».
   {
     const levels = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VS });

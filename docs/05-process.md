@@ -40,17 +40,18 @@
 3. **Ключ подписи** — есть ли секреты постоянного ключа и отпечаток `ANDROID_CERT_SHA256`.
 4. **Сборка APK** — содержание, `expo prebuild`, Gradle, только 64-битный ARM. Ключ, подпись и содержимое — действия
    набора `gornitsa-kit@v1` ([ADR 0022 устава](https://github.com/Nefeste/gornitsa/blob/main/adr/0022-kit-v1.md)):
-   подпись сверяется на готовом файле; разрешения — ровно по белому списку
-   [`.github/apk-permissions.txt`](../.github/apk-permissions.txt), сети нет (`INTERNET` и состояние сети вырезает из
-   выпускной сборки `plugins/with-release-no-internet.js`; отладочной сборке сеть нужна для Metro), резервная копия
+   подпись сверяется на готовом файле; разрешения — по белому списку
+   [`.github/apk-permissions.txt`](../.github/apk-permissions.txt). Сеть в релизе используется для RuStore Pay.
+   В проверочной сборке без номера приложения её вырезает `plugins/with-release-no-internet.js`. Резервная копия
    Android включена — только хранилище игры (`plugins/with-backup.js`, ADR [0010](adr/0010-android-backup.md)), target API — не ниже 36, размер — не больше 80 МБ.
 5. **Выпуск** — только с постоянным ключом: GitHub Release на этот тег, «Latest», с разделом версии из `README.md`;
    APK скачивается на телефон со страницы выпуска. Без ключа APK собирается только на проверку и выбрасывается: файл,
    подписанный отладочным ключом, не должен попасть ни на чей телефон
    ([ADR 0006 устава](https://github.com/Nefeste/gornitsa/blob/main/adr/0006-permanent-app-id-and-key.md)).
 
-**Разрешения.** В выпускном APK — только `MODIFY_AUDIO_SETTINGS` (режим звука `expo-audio`) и служебное
-`games.gornitsa.dispatcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (androidx). Вибрация на звонке — системный
+**Разрешения.** Звук использует `MODIFY_AUDIO_SETTINGS` (`expo-audio`), а androidx — служебное
+`games.gornitsa.dispatcher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Сборка с оплатой также содержит
+`INTERNET` и `ACCESS_NETWORK_STATE` для цены, оплаты и восстановления и `RECEIVE_BOOT_COMPLETED` для отложенных задач SDK RuStore. Вибрация на звонке — системный
 виброотклик (`performHapticFeedback`), ему разрешение `VIBRATE` не нужно, и оно заблокировано в `app.json`. Новое
 разрешение — в белый список, сюда и в раздел игры в политике конфиденциальности (устав, `docs/05-rules.md`), ненужное
 — в `blockedPermissions` в `app.json`.

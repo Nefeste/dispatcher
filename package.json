@@ -1,6 +1,6 @@
 {
   "name": "dispatcher",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "main": "index",
   "private": true,
   "description": "Диспетчер 03 — смена диспетчера скорой помощи в большом городе",
@@ -19,6 +19,7 @@
     "@expo-google-fonts/kurale": "^0.4.2",
     "@expo-google-fonts/onest": "^0.4.2",
     "@expo/metro-runtime": "~57.0.16",
+    "@gornitsa/kit": "github:Nefeste/gornitsa-kit#v1.1.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@shopify/react-native-skia": "2.6.2",
     "expo": "~57.0.24",
