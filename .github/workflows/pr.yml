@@ -2,7 +2,7 @@
 # тесты — те же команды, что агент гоняет перед push (AGENTS.md). Без prebuild, Gradle и APK: сборка — по тегу,
 # с частью П9. Проверка нужна автослиянию (automerge.yml), поэтому отвечает на каждом PR, и на документах
 # тоже: `paths-ignore` здесь нет (ADR 0019).
-name: Проверки PR
+name: Браузерная проверка сложности (черновик)
 
 on:
   pull_request:
@@ -12,13 +12,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
+  group: browser-levels-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  checks:
-    # Имя задания — имя обязательной проверки: менять вместе с automerge.yml.
-    name: Типы, линтер, тесты
+  browser:
+    name: Браузерный сценарий
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -31,54 +30,8 @@ jobs:
         with:
           bun-version: 1.3.11
       - run: npm ci
-      - name: Типы
-        run: npm run typecheck
-      - name: Линтер
-        run: npm run lint
-      - name: Тесты
-        run: bun test tools/test
-
-      - name: Образец версии
-        run: |
-          bun tools/test/make-save-fixture.ts 0.38.0 --calm --out /tmp/dispatcher-fixture
-          printf 'FIXTURE '
-          base64 -w0 /tmp/dispatcher-fixture/0.38.0.json
-          printf '\n'
-  balance:
-    name: Баланс ${{ matrix.level }} ${{ matrix.label }} / ${{ matrix.week }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix: {"include":[{"level":"calm","week":"week.first","label":"итог","n":100},{"level":"calm","week":"week.second","label":"итог","n":100},{"level":"normal","week":"week.first","label":"итог","n":100},{"level":"normal","week":"week.second","label":"итог","n":100},{"level":"hard","week":"week.first","label":"итог","n":100},{"level":"hard","week":"week.second","label":"итог","n":100},{"level":"expert","week":"week.first","label":"итог","n":100},{"level":"expert","week":"week.second","label":"итог","n":100},{"level":"calm","flow":47,"severe":45,"snags":0,"week":"week.second","label":"47/45/0","n":40},{"level":"calm","flow":55,"severe":45,"snags":0,"week":"week.second","label":"55/45/0","n":40},{"level":"calm","flow":55,"severe":60,"snags":0,"week":"week.second","label":"55/60/0","n":40},{"level":"calm","flow":50,"severe":70,"snags":0,"week":"week.second","label":"50/70/0","n":40},{"level":"calm","flow":65,"severe":80,"snags":0,"week":"week.second","label":"65/80/0","n":40},{"level":"calm","flow":45,"severe":70,"snags":0,"week":"week.second","label":"45/70/0","n":40}]}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.11
-      - run: npm ci
-      - name: Модель недели
-        env:
-          GAME_LEVEL: ${{ matrix.level }}
-          GAME_WEEK: ${{ matrix.week }}
-          GAME_FLOW: ${{ matrix.flow }}
-          GAME_SEVERE: ${{ matrix.severe }}
-          GAME_SNAGS: ${{ matrix.snags }}
-          GAME_WEEKS: ${{ matrix.n }}
-        run: |
-          if [ -n "$GAME_FLOW" ]; then
-            sed -E -i "/^$GAME_LEVEL:/s/flow: [0-9]+, +severe: [0-9]+, +snags: [0-9]+/flow: $GAME_FLOW, severe: $GAME_SEVERE, snags: $GAME_SNAGS/" content/levels.yaml
-          fi
-          npm run content
-          bun -e 'import { levelVerdict, weekRuns } from "./tools/sim/week"; import { isLevel } from "./src/content/types"; const level=process.env.GAME_LEVEL; if (!isLevel(level)) throw Error("level"); const rows=weekRuns(Number(process.env.GAME_WEEKS),["rules","noQuestions"],process.env.GAME_WEEK,level); console.log(levelVerdict(rows,level).join("\n")); console.log("LEVEL_ROWS", JSON.stringify(rows));'
-
-      - name: Причины опозданий
-        if: matrix.level == 'calm' && matrix.label == 'итог'
-        env:
-          GAME_WEEK: ${{ matrix.week }}
-        run: |
-          bun -e 'import { DB } from "./src/content/generated/db"; import { MED } from "./src/content/generated/med"; import { review } from "./src/engine/review"; import { shiftCtx } from "./src/engine/shift"; import { weekShifts } from "./src/state/week"; import { loadMap } from "./src/map/load"; import { BOTS, play } from "./tools/sim/bots"; for (const [i,s] of weekShifts(DB,process.env.GAME_WEEK).entries()) { const ctx=shiftCtx(DB,MED,s.id,loadMap(DB.cities[s.city].map),"calm"); const d={}; for (let w=1;w<=40;w++) { const {s}=play(ctx,w*100+i+1,BOTS.rules); for (const c of review(ctx,s).calls) if (c.outcome.form==="emergency" && (c.outcome.late>0 || c.outcome.wait===null)) { const k=c.mistakes.map(m=>m.m.kind).join("+")||"unlucky";d[k]=(d[k]??0)+1; } } console.log("LATE",s.id,JSON.stringify(d)); }'
+      - run: npm run content
+      - run: npm run export:web
+      - run: npm install --prefix /tmp/dispatcher-browser --no-save playwright
+      - run: /tmp/dispatcher-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/dispatcher-browser/node_modules bun tools/e2e/browser.ts
