@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 
 import { basename, join } from 'node:path';
 import { parse } from 'yaml';
 import type { ContentDb } from '../../src/content/med';
-import { type Base, type City, type CrewKind, type Db, type Flow, type Hospital, type Place, PROFILES, type Profile, type Roads, type ShiftSetup, type WeekDef } from '../../src/content/types';
+import { type Base, type City, type CrewKind, type Db, type Flow, type Hospital, LEVELS, type LevelRule, type Place, PROFILES, type Profile, type Roads, type ShiftSetup, type WeekDef } from '../../src/content/types';
 import { roadOf } from '../../src/engine/road/graph';
 import { FAR, search } from '../../src/engine/road/route';
 import type { MapData } from '../../src/map/format';
@@ -45,6 +45,18 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
   const errors: string[] = [];
   const err = (s: string) => errors.push(s);
 
+  const rawLevels = read(join(dir, 'levels.yaml'));
+  const levels = Object.fromEntries(LEVELS.map(id => {
+    const raw = (rawLevels[id] ?? {}) as Partial<LevelRule>;
+    const ranges = { flow: [10, 300], severe: [10, 300], snags: [0, 200], fatal: [0, 300],
+      complaint: [0, 1000000], inquiry: [0, 1000000], lateMinute: [0, 1000000] } as const;
+    for (const key of Object.keys(ranges) as (keyof LevelRule)[]) {
+      const value = raw[key];
+      const [min, max] = ranges[key];
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) err(`level.${id}.${key}: expected integer ${min}…${max}`);
+    }
+    return [id, raw];
+  })) as Db['levels'];
   const r = read(join(dir, 'roads.yaml'));
   const roads: Roads = { estimate: Boolean(r.estimate), kmh: (r.kmh as number[]) ?? [], hours: (r.hours as Roads['hours']) ?? [] };
   if (roads.kmh.length !== 4 || roads.kmh.some(v => !Number.isInteger(v) || v <= 0)) err('roads: kmh must be 4 positive integers');
@@ -204,7 +216,7 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
       prev = r.at;
     }
   }
-  return { db: { roads, flow, crews, cities, shifts, weeks, phone }, med, errors };
+  return { db: { roads, flow, crews, cities, shifts, weeks, phone, levels }, med, errors };
 }
 
 export function moduleText(db: Db): string {

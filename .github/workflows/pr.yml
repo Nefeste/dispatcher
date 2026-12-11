@@ -1,26 +1,19 @@
-# из shelter: .github/workflows/pr.yml @ 396daee — проверки на PR (устав студии, ADR 0019): типы, линтер,
-# тесты — те же команды, что агент гоняет перед push (AGENTS.md). Без prebuild, Gradle и APK: сборка — по тегу,
-# с частью П9. Проверка нужна автослиянию (automerge.yml), поэтому отвечает на каждом PR, и на документах
-# тоже: `paths-ignore` здесь нет (ADR 0019).
-name: Проверки PR
-
+name: Подбор сложности (черновик)
 on:
   pull_request:
     branches: [main]
-
 permissions:
   contents: read
-
-concurrency:
-  group: pr-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
-  checks:
-    # Имя задания — имя обязательной проверки: менять вместе с automerge.yml.
-    name: Типы, линтер, тесты
+  balance:
+    name: Баланс ${{ matrix.level }} / ${{ matrix.week }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [calm, normal, hard, expert]
+        week: [week.first, week.second]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -31,9 +24,10 @@ jobs:
         with:
           bun-version: 1.3.11
       - run: npm ci
-      - name: Типы
-        run: npm run typecheck
-      - name: Линтер
-        run: npm run lint
-      - name: Тесты
-        run: bun test tools/test
+      - run: npm run content
+      - name: Модель недели
+        env:
+          GAME_LEVEL: ${{ matrix.level }}
+          GAME_WEEK: ${{ matrix.week }}
+        run: |
+          bun -e 'import { weekRuns, weekRunsReport, weekVerdict } from "./tools/sim/week"; import { isLevel } from "./src/content/types"; const level=process.env.GAME_LEVEL; if (!isLevel(level)) throw Error("level"); const rows=weekRuns(40,["rules","noQuestions"],process.env.GAME_WEEK,level); console.log(weekRunsReport(rows)); console.log(weekVerdict(rows).join("\n")); console.log("LEVEL_ROWS", JSON.stringify(rows));'

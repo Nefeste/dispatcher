@@ -11,6 +11,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DB } from '../../src/content/generated/db';
+import { DEFAULT_LEVEL, isLevel, type Level } from '../../src/content/types';
 import { MED } from '../../src/content/generated/med';
 import { shiftCtx, type ShiftCtx } from '../../src/engine/shift';
 import { afterShift, canDecide, decide, type Decision, lineupOf, newStation, reportOf, type Station } from '../../src/engine/station';
@@ -78,19 +79,20 @@ export interface WeekRow {
 }
 
 const ctxs = new Map<string, ShiftCtx>();
-const ctxOf = (id: string) => {
-  let c = ctxs.get(id);
-  if (!c) ctxs.set(id, (c = shiftCtx(DB, MED, id, loadMap(DB.cities[DB.shifts[id].city].map))));
+const ctxOf = (id: string, level: Level) => {
+  const key = `${id}:${level}`;
+  let c = ctxs.get(key);
+  if (!c) ctxs.set(key, (c = shiftCtx(DB, MED, id, loadMap(DB.cities[DB.shifts[id].city].map), level)));
   return c;
 };
 
 /** Одна неделя бота с правилом станции: зёрна смен — от номера недели. */
-export function runWeek(w: number, bot: string, policy: Policy, week = firstWeek()): { st: Station; emergency: number; inNorm: number; decisions: number; deaths: number; asks: number; asksSent: number; snags: number; arrived: number } {
+export function runWeek(w: number, bot: string, policy: Policy, week = firstWeek(), level = DEFAULT_LEVEL): { st: Station; emergency: number; inNorm: number; decisions: number; deaths: number; asks: number; asksSent: number; snags: number; arrived: number } {
   let st = newStation();
   let emergency = 0, inNorm = 0, decisions = 0, deaths = 0, asks = 0, asksSent = 0, snags = 0, arrived = 0;
   const shifts = weekShifts(DB, week);
   shifts.forEach((sh, i) => {
-    const ctx = ctxOf(sh.id);
+    const ctx = ctxOf(sh.id, level);
     const { s } = play(ctx, w * 100 + i + 1, BOTS[bot], lineupOf(st));
     const rep = reportOf(ctx, s);
     emergency += rep.emergency;
@@ -112,14 +114,14 @@ export function runWeek(w: number, bot: string, policy: Policy, week = firstWeek
   return { st, emergency, inNorm, decisions, deaths, asks, asksSent, snags, arrived };
 }
 
-export function weekRuns(weeks: number, bots: readonly string[], week = firstWeek()): WeekRow[] {
+export function weekRuns(weeks: number, bots: readonly string[], week = firstWeek(), level = DEFAULT_LEVEL): WeekRow[] {
   const rows: WeekRow[] = [];
   for (const bot of bots) {
     for (const policy of ['none', 'best'] as const) {
       const r: WeekRow = { bot, policy, weeks, emergency: 0, inNorm: 0, fund: 0, extra: 0, decisions: 0, thanks: 0, complaints: 0, deaths: 0, inquiries: 0, asks: 0, asksSent: 0, snags: 0, onsite: 0 };
       let arrived = 0;
       for (let w = 1; w <= weeks; w++) {
-        const x = runWeek(w, bot, policy, week);
+        const x = runWeek(w, bot, policy, week, level);
         r.emergency += x.emergency;
         r.inNorm += x.inNorm;
         r.fund += x.st.fund / 1000;
@@ -184,10 +186,10 @@ export function weekVerdict(rows: readonly WeekRow[]): string[] {
   return out;
 }
 
-export function weekReport(n: number, bots: readonly string[], week = firstWeek()): string {
+export function weekReport(n: number, bots: readonly string[], week = firstWeek(), level = DEFAULT_LEVEL): string {
   const rows: string[] = ['| Смена | Диспетчер | Экстренных в норму | Неотложные ждут, медиана | Звонков | Смена кончается |', '|---|---|---|---|---|---|'];
   for (const sh of weekShifts(DB, week)) {
-    for (const r of simulate(n, bots, 1, sh.id)) {
+    for (const r of simulate(n, bots, 1, sh.id, level)) {
       rows.push(`| ${sh.week!.n}. ${sh.week!.day} | ${r.name} | ${pct(r).toFixed(1)} % (${r.inNorm} из ${r.emergency}) | ${r.urgentMedian.toFixed(0)} мин | ${r.calls.toFixed(1)} | ${r.end.toFixed(0)}-я минута |`);
     }
   }
@@ -204,18 +206,21 @@ if (import.meta.main) {
   const wi = args.indexOf('--week');
   const weekId = wi >= 0 ? args[wi + 1] : firstWeek();
   const def = DB.weeks[weekId];
+  const li = args.indexOf('--level');
+  const level = li >= 0 ? args[li + 1] : DEFAULT_LEVEL;
+  if (!isLevel(level)) throw new Error(`Unknown level: ${level}`);
   if (!def) throw new Error(`Unknown week: ${weekId}`);
   const t0 = Date.now();
-  const text = weekReport(n, bots, weekId);
+  const text = weekReport(n, bots, weekId, level);
   console.log(text);
-  const runs = weekRuns(weeks, bots, weekId);
+  const runs = weekRuns(weeks, bots, weekId, level);
   const week = weekRunsReport(runs);
   const verdict = weekVerdict(runs);
   console.log(`\n${week}\n\n${verdict.join('\n')}\n\n${Math.round((Date.now() - t0) / 1000)} с`);
   if (args.includes('--write')) {
     const file = weekId === firstWeek() ? 'virtual-dispatcher-week.md' : `virtual-dispatcher-${weekId}.md`;
-    const out = join(import.meta.dir, '../../docs/reports', file);
-    const select = weekId === firstWeek() ? '' : ` --week ${weekId}`;
+    const out = join(import.meta.dir, '../../docs/reports', level === DEFAULT_LEVEL ? file : file.replace('.md', `-${level}.md`));
+    const select = (weekId === firstWeek() ? '' : ` --week ${weekId}`) + (level === DEFAULT_LEVEL ? '' : ` --level ${level}`);
     writeFileSync(out, `# «Виртуальный диспетчер» недели
 
 \`bun tools/sim/week.ts ${n} ${weeks}${select} --write\`.

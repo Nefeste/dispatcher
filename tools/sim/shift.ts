@@ -11,6 +11,7 @@ import { MED } from '../../src/content/generated/med';
 import { review } from '../../src/engine/review';
 import { shiftCtx } from '../../src/engine/shift';
 import { totals } from '../../src/engine/totals';
+import { type Level } from '../../src/content/types';
 import { loadMap } from '../../src/map/load';
 import { BOTS, play } from './bots';
 
@@ -34,8 +35,8 @@ const median = (xs: number[]) => {
   return s.length ? s[Math.floor((s.length - 1) / 2)] : 0;
 };
 
-export function simulate(n: number, bots: readonly string[], from = 1, shiftId = 'shift.proto'): SimRow[] {
-  const ctx = shiftCtx(DB, MED, shiftId, loadMap(DB.cities[DB.shifts[shiftId].city].map));
+export function simulate(n: number, bots: readonly string[], from = 1, shiftId = 'shift.proto', level?: Level): SimRow[] {
+  const ctx = shiftCtx(DB, MED, shiftId, loadMap(DB.cities[DB.shifts[shiftId].city].map), level);
   return bots.map(id => {
     const bot = BOTS[id];
     const row: SimRow = { bot: id, name: bot.name, shifts: n, emergency: 0, inNorm: 0, urgentMedian: 0, calls: 0, end: 0, mistakes: {} };
