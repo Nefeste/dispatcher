@@ -7,7 +7,6 @@ import { T } from '../i18n';
 import { type Best, readBest } from '../state/progress';
 import { chooseWeekLevel, readStation, resetWeek } from '../state/station';
 import { savedRun } from '../state/session';
-import type { Station } from '../engine/station';
 import { DEFAULT_LEVEL, LEVELS, type Level } from '../content/types';
 import { stationView } from '../state/stationView';
 import { FREE, type FreeChoice, freeId, freeOpen } from '../state/free';
@@ -18,11 +17,12 @@ import { Button, Card, Row, Screen, Txt } from '../ui/kit';
 import { Dialog, type DialogSpec } from '../ui/dialog';
 import { G, R, S, TOUCH } from '../ui/theme';
 
+type WeekStation = Awaited<ReturnType<typeof readStation>>;
 type PickShift = (shiftId: string, level?: Level) => void;
 
 export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: PickShift; onBack: () => void; onWeekEnd: (week: string) => void; onStation: (week: string) => void }) {
   const [best, setBest] = useState<Record<string, Best> | null>(null);
-  const [stations, setStations] = useState<Record<string, Station>>({});
+  const [stations, setStations] = useState<Record<string, WeekStation>>({});
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof savedRun>>>(null);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
@@ -42,7 +42,7 @@ export function WeekScreen({ onPick, onBack, onWeekEnd, onStation }: { onPick: P
   const expert = best ? expertUnlocked(best) : false;
   const activeWeek = saved ? weekOfShift(saved.setup) : null;
   const activeExpert = saved?.level === 'expert' ? saved.setup : null;
-  const update = async (week: string, job: () => Promise<Station>) => {
+  const update = async (week: string, job: () => Promise<WeekStation>) => {
     setBusy(true);
     try {
       const station = await job();
