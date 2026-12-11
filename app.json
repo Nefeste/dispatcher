@@ -2,14 +2,14 @@
   "expo": {
     "name": "Dispatcher 03",
     "slug": "dispatcher",
-    "version": "0.35.0",
+    "version": "0.36.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#0E1215",
     "icon": "./assets/icon.png",
     "android": {
       "package": "games.gornitsa.dispatcher",
-      "versionCode": 22,
+      "versionCode": 23,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
         "backgroundImage": "./assets/adaptive-background.png",

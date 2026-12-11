@@ -5,6 +5,7 @@ start: 25200
 length: 7200
 season: winter
 flow: 100
+clinic: true
 weather: ice
 crews:
   - { id: crew.1, kind: crew.general, base: base.av-north }

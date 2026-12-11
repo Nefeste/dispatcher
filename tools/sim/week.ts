@@ -7,7 +7,7 @@
 //   чем с лучшими; «без вопросов» с лучшими решениями — хуже «по правилам» без них. Ставки (С3): смертей до приезда
 //   бригады у «по правилам» — не больше одной за неделю, у «без вопросов» — хотя бы втрое больше.
 //
-//   bun tools/sim/week.ts [смен=30] [недель=100] [--bots rules,noQuestions] [--write]   # --write — отчёт в docs/reports/
+//   bun tools/sim/week.ts [смен=30] [недель=100] [--bots rules,noQuestions] [--week week.second] [--write]   # --write — отчёт в docs/reports/
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DB } from '../../src/content/generated/db';
@@ -215,9 +215,10 @@ if (import.meta.main) {
   if (args.includes('--write')) {
     const file = weekId === firstWeek() ? 'virtual-dispatcher-week.md' : `virtual-dispatcher-${weekId}.md`;
     const out = join(import.meta.dir, '../../docs/reports', file);
+    const select = weekId === firstWeek() ? '' : ` --week ${weekId}`;
     writeFileSync(out, `# «Виртуальный диспетчер» недели
 
-\`bun tools/sim/week.ts ${n} ${weeks} --write\`.
+\`bun tools/sim/week.ts ${n} ${weeks}${select} --write\`.
 
 ## Каждая смена по отдельности
 

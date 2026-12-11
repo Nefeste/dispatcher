@@ -17,8 +17,9 @@ import { pultView } from '../../src/state/pultView';
 import { T } from '../../src/i18n';
 import { SAVE_V } from '../../src/state/session';
 import { afterShift, decide, lineupOf, newStation, reportOf } from '../../src/engine/station';
+import { keysOf } from '../../src/state/station';
 import { KEYS } from '../../src/state/storage';
-import { weekShifts } from '../../src/state/week';
+import { firstWeek, weekShifts } from '../../src/state/week';
 import { addEntry, entryOf, newWeekLog } from '../../src/state/weekLog';
 import { BOTS, play } from '../sim/bots';
 import { policyMoves } from '../sim/week';
@@ -44,12 +45,13 @@ const server = Bun.serve({
 /** Неделя «виртуального диспетчера» «по правилам» с лучшими решениями станции — строками хранилища телефона после
  *  каждой смены: станция, журнал недели, лучшие итоги (срез, С8). Сценарий сам играет первую смену; остальные шесть — за
  *  него движок: те же функции, что у телефона, поэтому строки — те, что телефон записал бы сам. */
-function weekStorage(): Record<string, string>[] {
-  const map = loadMap(DB.cities['city.proto'].map);
+function weekStorage(id = firstWeek(), prior: Record<string, string> = {}): Record<string, string>[] {
+  const map = loadMap(DB.cities[DB.weeks[id].city].map);
+  const keys = keysOf(id);
   let st = newStation();
   let log = newWeekLog(map.id, map.edges.a.length);
-  const best: Record<string, { emergency: number; inNorm: number; urgentMedian: number | null; accepted: number }> = {};
-  const week = weekShifts();
+  const best: Record<string, { emergency: number; inNorm: number; urgentMedian: number | null; accepted: number }> = JSON.parse(prior[KEYS.progress] ?? '{}').best ?? {};
+  const week = weekShifts(DB, id);
   return week.map((sh, i) => {
     const ctx = shiftCtx(DB, MED, sh.id, map);
     const { s } = play(ctx, 900 + i, BOTS.rules, lineupOf(st));
@@ -61,10 +63,11 @@ function weekStorage(): Record<string, string>[] {
       const y = decide(st, d);
       if (typeof y !== 'string') st = y;
     }
-    return { [KEYS.station]: JSON.stringify(st), [KEYS.week]: JSON.stringify(log), [KEYS.progress]: JSON.stringify({ best: { ...best } }) };
+    return { ...prior, [keys.station]: JSON.stringify(st), [keys.log]: JSON.stringify(log), [KEYS.progress]: JSON.stringify({ best: { ...best } }) };
   });
 }
 const WEEK = weekStorage();
+const SECOND = weekStorage('week.second', WEEK[6]);
 
 const errors: string[] = [];
 let shot = 0;
@@ -121,7 +124,7 @@ try {
 
   await see(page, 'title-name', 'Диспетчер 03');
   await see(page, 'title-not-training', 'Это игра. Если нужна помощь');
-  await see(page, 'title-start', 'Первая неделя');
+  await see(page, 'title-start', 'Выбрать смену');
   await snap(page, 'title');
 
   // настройки: переключатели пишутся сразу
@@ -146,6 +149,7 @@ try {
   // выбор смены «Первой недели» (срез, часть С1): открыта только первая
   await see(page, 'week', 'Понедельник, утро');
   await see(page, 'week-2', 'Откроется после смены 1');
+  await see(page, 'week-second-locked', 'Первая неделя');
   // «Свободная смена» (срез, С8в) — закрыта, пока не пройдена неделя
   await see(page, 'week-free', 'Откроется, когда пройдена вся неделя');
   await snap(page, 'week');
@@ -654,6 +658,45 @@ try {
     await queue.getByTestId('waiting-queue').waitFor({ state: 'hidden' });
     await queue.close();
   }
+
+  // Кампания на новом районе: весь первый цикл остаётся в хранилище, а станция второй недели ведёт своё расписание.
+  await put(WEEK[6]);
+  await page.getByTestId('title-start').click();
+  await see(page, 'week-section-week.second', 'Автозаводский и Ленинский районы');
+  await page.getByTestId('week-second-1').click();
+  await see(page, 'insert');
+  await page.getByTestId('insert').click();
+  await see(page, 'intro', 'Автозаводский и Ленинский районы');
+  await page.getByTestId('intro-go').click();
+  await see(page, 'map-osm', 'OpenStreetMap');
+  await page.getByTestId('map-back').click();
+  await put(SECOND[0]);
+  await page.getByTestId('title-week').click();
+  await see(page, 'station-week-title', 'Вторая неделя');
+  await see(page, 'station-next', 'Смена 2');
+  await page.getByTestId('station-next').click();
+  await see(page, 'insert');
+  await page.getByTestId('insert').click();
+  await see(page, 'intro', 'Гололёд');
+  await page.getByTestId('intro-go').click();
+  await see(page, 'shift-conditions', 'Гололёд');
+  await snap(page, 'second-week-ice');
+  await page.getByTestId('map-back').click();
+  await put(SECOND[1]);
+  await page.getByTestId('title-start').click();
+  await page.getByTestId('week-second-3').click();
+  await see(page, 'insert');
+  await page.getByTestId('insert').click();
+  await see(page, 'intro', 'закрыта Городская больница № 73');
+  await page.getByTestId('intro-go').click();
+  await see(page, 'shift-conditions', 'Городская больница № 73');
+  await page.getByTestId('map-back').click();
+  await put(SECOND[6]);
+  await page.getByTestId('title-start').click();
+  await page.getByTestId('week-end-open-second').click();
+  await see(page, 'week-end', 'Вторая неделя');
+  await see(page, 'week-end-7', 'Воскресенье, день');
+  await snap(page, 'second-week-end');
 
   // граница ошибок (путь к 1.0, В1): заглавный экран падает при рисовании (`?crash=1`, один раз) — вместо пустого
   // экрана «Что-то пошло не так», ошибка — в журнале сбоев и в отчёте. Своя страница: ошибка в её консоли — та самая

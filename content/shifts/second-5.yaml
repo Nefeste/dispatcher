@@ -4,7 +4,7 @@ city: city.avtozavod
 start: 64800
 length: 7200
 season: winter
-flow: 100
+flow: 95
 clinic: true
 weather: snow
 crews:

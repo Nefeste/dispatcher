@@ -10,6 +10,7 @@ import { ProgramPanel, type PanelRow } from '../scenes/panel';
 import type { StationItem } from '../scenes/station/layout';
 import { StationScene } from '../scenes/station/StationScene';
 import { softOutcome } from '../state/session';
+import { firstWeek } from '../state/week';
 import { DB } from '../content/generated/db';
 import { decideAndSave, readStation } from '../state/station';
 import { type Choice, type StationView, stationView } from '../state/stationView';
@@ -28,7 +29,8 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
   // их текст целиком — в окне по касанию предмета, а оно растёт
   const k = useTextScale();
   const FOOT = Math.round(FOOT_MIN * k);
-  const HEAD = Math.round(HEAD_MIN * k);
+  const isLaterWeek = week !== firstWeek();
+  const HEAD = Math.round((HEAD_MIN + (isLaterWeek ? 20 : 0)) * k);
   const [view, setView] = useState<StationView | null>(null);
   const [open, setOpen] = useState<StationItem | 'shop' | null>(null);
   // какие бригады в заказе укладок; null — по умолчанию: те, что выходят на следующую смену
@@ -153,6 +155,7 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
   return (
     <View style={styles.root} testID="station">
       <View style={[styles.head, { height: HEAD }]}>
+        {isLaterWeek ? <Txt dim testID="station-week-title">{DB.weeks[week].title}</Txt> : null}
         <Txt style={styles.title}>{view.letter ? S.title(view.letter.n) : S.titleWeek}</Txt>
         <Txt style={styles.fund} testID="station-fund">{S.fund(view.fund, view.left, view.num.decisions)}</Txt>
       </View>

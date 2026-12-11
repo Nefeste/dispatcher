@@ -4,7 +4,7 @@ city: city.avtozavod
 start: 54000
 length: 14400
 season: winter
-flow: 108
+flow: 95
 clinic: true
 crews:
   - { id: crew.1, kind: crew.general, base: base.av-north }
