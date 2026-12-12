@@ -66,6 +66,7 @@ export interface CallDetail {
   crew: number | null;
   hospital: string | null;
   /** передали в поликлинику (срез, С5): помогла сама, вернула с угрозой или ради больницы; null — не передавали */
+  clinicTime?: { at: number; back: number; wait: number; after: number | null };
   clinic: 'served' | 'emergency' | 'urgent' | null;
   /** что было на самом деле: болезнь, пол и возраст */
   condition: string;
@@ -167,6 +168,11 @@ export function reviewView(ctx: ShiftCtx, s: Shift): ReviewView {
       },
       threats: threatsAt(x), cleared: clearedAt(x),
       crew: x.crew ? crewNo(x.crew) : null, hospital: x.hospital ? hospitalName(x.hospital) : null,
+      clinicTime: x.clinic?.back ? {
+        at: clockOf(x.clinic.at), back: clockOf(x.clinic.arrive),
+        wait: Math.round((x.clinic.arrive - x.clinic.at) / 60_000),
+        after: x.arrivedAt === null ? null : Math.ceil((x.arrivedAt - x.clinic.arrive) / 60_000),
+      } : undefined,
       clinic: x.clinic ? (x.clinic.back ?? 'served') : null,
       condition: name, sex: x.truth.patient.sex, age: x.truth.patient.age,
       wait: c.outcome.wait === null ? null : Math.ceil(c.outcome.wait / 60_000), normMin: Math.round(c.outcome.norm / 60_000), window: c.outcome.window,

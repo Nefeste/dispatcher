@@ -101,7 +101,7 @@ export function runWeek(w: number, bot: string, policy: Policy, week = firstWeek
     asks += s.calls.filter(c => c.second).length;
     asksSent += s.calls.filter(c => c.second?.came != null).length;
     snags += s.calls.filter(c => c.snag).length;
-    arrived += s.calls.filter(c => c.arrivedAt !== null).length;
+    arrived += s.calls.filter(c => c.arrivedAt !== null && c.crew !== null).length;
     st = afterShift(st, rep);
     for (const d of policyMoves(st, shifts[i + 1]?.id ?? null, policy)) {
       const y = decide(st, d);

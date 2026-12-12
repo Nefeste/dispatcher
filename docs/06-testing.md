@@ -76,6 +76,9 @@
 - `bun tools/sim/cards.ts 100` — после [#102](https://github.com/Nefeste/dispatcher/issues/102) сравнить число лишних поездок и их длительность (`extra`, `extraMs`) с [отчётом 0.45.0](reports/events-045.md).
 - `bun tools/sim/cards.ts 100` — [три способа пройти смену](reports/cards-044.md) на одинаковых зёрнах обеих недель.
 - `bun tools/sim/location.ts 20` — [сравнение двух способов опроса](reports/address-042.md) на одинаковых зёрнах.
+- `bun tools/sim/clinic.ts shift.second-2 1 100 normal`, затем с началом 101 — [передачи врачу](reports/clinic-047.md).
+  Для каждой недели и уровня сравнить три сочетания опроса и закупок из [§4](specs/2026-11-levels.md#4-ощущение--числами).
+  Проверить отмену передачи, выбор другой формы и обычную передачу в `bun tools/e2e/clinic.ts`.
 - `bun tools/sim/pace.ts 100 --write` — [темп 0.46.0](reports/pace-046.md) обеих недель. [Исходный замер](reports/pace.md) сохранён отдельно.
 - `bun tools/sim/location.ts 20` — один и тот же бот с уточнением и без на одинаковых зёрнах.
 - `bun tools/e2e/location.ts` — город со списком районов, сомнение в номере, повторный ответ, касание на карте и переход до решения. Снимки в `tools/e2e/out/location/` после веб-сборки.

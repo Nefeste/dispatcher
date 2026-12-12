@@ -93,11 +93,14 @@ test('один исход, оба сообщения, связь по извес
   const { s, id, k, call, t } = open(20, 'witness.10.0');
   const match = confirmed(s, k);
   expect(match).toBe(call.id);
-  const before = totals(ctx, { ...s, cards: s.cards!.filter(x => x !== k) });
+  const count = s.calls.length;
   expect(apply(ctx, s, { c: 'card', id, action: 'link', call: 'call.1' })).toBe('unknown');
   expect(apply(ctx, s, { c: 'card', id, action: 'link', call: call.id })).toBeNull();
   expect(s.t - t).toBe(10000);
-  expect(totals(ctx, s)).toEqual({ ...before, accepted: before.accepted + 1 });
+  // За десять секунд другая машина может успеть на адрес. Сравниваем один момент.
+  expect(s.calls.length).toBe(count);
+  const without = totals(ctx, { ...s, cards: s.cards!.filter(x => x !== k) });
+  expect(totals(ctx, s)).toEqual({ ...without, accepted: without.accepted + 1 });
   expect(cardHistory(ctx, s).find(x => x.id === id)?.body).toContain(k.words!);
 });
 

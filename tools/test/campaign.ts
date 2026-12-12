@@ -38,8 +38,8 @@ export function campaign(source?: Campaign): Campaign {
     const best: Record<string, Best> = {};
     const runs = shifts.map(({ id }, i) => {
       const base = shiftCtx(DB, MED, id, map);
-      const setup = recordedSetup(base.setup, source?.flow ?? 5);
-      const ctx = { ...base, setup, addressRules, incidents: (!source || source.flow >= 3) && base.incidents };
+      const setup = recordedSetup(base.setup, source?.flow ?? 6);
+      const ctx = { ...base, setup, addressRules, legacyCalls: !!source && source.flow < 6, incidents: (!source || source.flow >= 3) && base.incidents };
       const lineup = lineupOf(station);
       const old = source?.weeks[w].runs[i];
       const seed = old?.seed ?? 101 + i;
@@ -62,11 +62,12 @@ export function campaign(source?: Campaign): Campaign {
     });
     return { id: week.id, runs, final: fingerprint(weekEnd(station, journal, best, DB, week.id)) };
   });
-  return { flow: source?.flow ?? 5, addressRules, weeks };
+  return { flow: source?.flow ?? 6, addressRules, weeks };
 }
 
 export const currentFixture = join(import.meta.dir, 'fixtures/campaign-042.json');
 export const cardsFixture = join(import.meta.dir, 'fixtures/campaign-044.json');
 export const eventsFixture = join(import.meta.dir, 'fixtures/campaign-045.json');
 export const paceFixture = join(import.meta.dir, 'fixtures/campaign-046.json');
-if (import.meta.main && process.argv.includes('--write')) writeFileSync(paceFixture, JSON.stringify(campaign()) + '\n');
+export const clinicFixture = join(import.meta.dir, 'fixtures/campaign-047.json');
+if (import.meta.main && process.argv.includes('--write')) writeFileSync(clinicFixture, JSON.stringify(campaign()) + '\n');

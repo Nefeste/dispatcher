@@ -46,7 +46,7 @@ try {
   await tap('town-close');
 
   const setup = 'shift.week-2';
-  const ctx = shiftContext(setup);
+  const ctx = { ...shiftContext(setup), legacyCalls: true };
   const open = async (seed: number, t: number, log: Logged[]) => {
     const raw = JSON.stringify({ v: SAVE_V, seed, setup, t, log, addressRules: CURRENT_ADDRESS_RULES, flow: 5 });
     await page.evaluate(({ current, settings, data }) => {
