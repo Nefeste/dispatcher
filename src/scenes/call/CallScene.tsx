@@ -77,8 +77,8 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
 
   // карточка: повод — всегда, дальше — последние ответы, сколько помещается
   const streetOnly = view.address?.approxNode !== undefined && !view.address.landmark;
-  const placeHint = view.addressPending ? T.call.hintAddress : streetOnly ? T.call.hintStreet : null;
-  const address = view.address ? T.call.address(view.address) : view.addressPending ? T.call.addressUnknown : null;
+  const placeHint = view.addressPending ? T.call.hintAddress : view.address?.uncertain ? T.call.hintHouse : streetOnly ? T.call.hintStreet : null;
+  const address = view.address ? [T.call.address(view.address), view.district].filter(Boolean).join(' · ') : view.addressPending ? T.call.addressUnknown : null;
   const addr: CardRow[] = address ? [{ label: T.call.addressLabel, value: address }] : [];
   const rest = Math.max(0, L.rows - 1 - addr.length);
   const rows = [view.rows[0], ...addr, ...(rest ? view.rows.slice(1).slice(-rest) : [])].slice(0, L.rows);
@@ -271,7 +271,7 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
                 testID: `call-crew-${i}`,
               })),
             ]}
-            note={view.passClosed ? T.crews.passClosed(view.clinicHours[0], view.clinicHours[1]) : streetOnly ? T.call.hintStreet : undefined}
+            note={view.address?.uncertain ? T.call.hintHouse : view.passClosed ? T.crews.passClosed(view.clinicHours[0], view.clinicHours[1]) : streetOnly ? T.call.hintStreet : undefined}
             actions={[
               { label: T.crews.more, onPress: () => setAsking(true), testID: 'call-more' },
               { label: T.crews.hold, onPress: onHold, testID: 'call-hold' },

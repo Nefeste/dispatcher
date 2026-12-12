@@ -43,7 +43,8 @@
 
 | Когда | Вопрос |
 |---|---|
-| до теста 1.0 | [переход до следующего решения](https://github.com/Nefeste/dispatcher/issues/94) и [категория в анкете](https://github.com/Nefeste/dispatcher/issues/87) |
+| до проверки баланса 1.0 | [как оценивать поиск адреса](https://github.com/Nefeste/dispatcher/issues/97), [замер](reports/address-042.md) |
+| до теста 1.0 | [категория в анкете](https://github.com/Nefeste/dispatcher/issues/87) |
 
 ## Решения владельца
 
@@ -83,6 +84,7 @@
 | 12.12.2026 | к 1.0 закрыть репозиторий только после публикации данных карт, скрипта и паспортов и проверки доступа сборки сайта ([#91](https://github.com/Nefeste/dispatcher/issues/91)) |
 | 12.12.2026 | название карточки RuStore — «Диспетчер 03 — скорая помощь» ([#89](https://github.com/Nefeste/dispatcher/issues/89)) |
 | 12.12.2026 | товар создан, переменная задана. Загрузить тестовую 1.0, затем проверить оплату до публикации ([#86](https://github.com/Nefeste/dispatcher/issues/86)) |
+| 12.12.2026 | [#94](https://github.com/Nefeste/dispatcher/issues/94), вариант 2. По касанию пропускать ожидание после приёма на трёх младших уровнях, оставив ручную паузу на всех четырёх |
 
 ## Идеи на после 1.0
 

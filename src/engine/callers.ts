@@ -83,13 +83,7 @@ export function newCall(db: Db, med: ContentDb, seed: number, opts: CallOptions)
   const relation = rels.length ? rels[root.fork('relation').int(rels.length)] : kind.relations[0];
   const callerSex: Sex = kind.self ? patient.sex : relation.as;
   const onset = onsetOf(pc.onset, root.fork('onset'));
-  const knows: Record<string, boolean> = {};
-  const k = root.fork('knows');
-  for (const f of Object.keys(db.phone.findings).sort()) knows[f] = k.fork(f).chance(db.phone.findings[f].tell[kind.id] ?? 0);
-  for (const q of Object.keys(db.phone.questions).sort()) {
-    const question = db.phone.questions[q];
-    if (question.about !== 'location') knows[q] = k.fork(q).chance(question.tell[kind.id] ?? 0);
-  }
+  const knows = callerKnowledge(db, root, kind.id);
   // учебный звонок «сразу о главном»: звонящий видит то, что делает основная болезнь (если вообще может видеть)
   if (opts.first === 'clear') {
     for (const x of patient.truth.findings) {
@@ -100,4 +94,15 @@ export function newCall(db: Db, med: ContentDb, seed: number, opts: CallOptions)
   const d = root.fork('door');
   const door = { entrance: d.range(1, 6), floor: d.range(1, 9), code: d.range(10, 99) };
   return { seed, condition, patient, where, caller: kind.id, relation, callerSex, onset, knows, door, ...(opts.first ? { first: opts.first } : {}) };
+}
+
+export function callerKnowledge(db: Db, root: Rng, id: string): Record<string, boolean> {
+  const knows: Record<string, boolean> = {};
+  const k = root.fork('knows');
+  for (const f of Object.keys(db.phone.findings).sort()) knows[f] = k.fork(f).chance(db.phone.findings[f].tell[id] ?? 0);
+  for (const q of Object.keys(db.phone.questions).sort()) {
+    const question = db.phone.questions[q];
+    if (question.about !== 'location') knows[q] = k.fork(q).chance(question.tell[id] ?? 0);
+  }
+  return knows;
 }

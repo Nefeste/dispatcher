@@ -32,7 +32,22 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return many;
 }
 
+const landTypes = ['Промышленный', 'Парки и зелень', 'Жилой', 'Деловой', 'Смешанный'];
+const landNames = ['Промзоны', 'Зелень', 'Жильё', 'Деловая застройка'];
+const decimal = (n: number) => n.toFixed(1).replace('.', ',');
 export const T = {
+  town: {
+    open: 'О городе  ›',
+    name: 'Нижний Новгород',
+    about: 'Здесь Ока впадает в Волгу. На первой карте Ока разделяет город на нагорную и заречную части. До вызова на другом берегу бригаде придётся ехать через мост.',
+    method: 'Тип района определён по размеченной земле. В зелень входят парки, леса, газоны и кладбища. Вода и земля без разметки в расчёт долей не входят. Тип района не влияет на вызовы.',
+    sources: 'Население на 1 января по бюллетеням Росстата о муниципальных образованиях за 2023 и 2025 годы. Площадь по границам восьми районов и доли земли по OpenStreetMap на 12 декабря 2026 года.',
+    area: (n: number) => `${decimal(n)} км²`,
+    population: (d: { population: number; year: number }) => `${String(d.population).replace(/\B(?=(\d{3})+(?!\d))/g, nb)} жителей · ${d.year} г.`,
+    type: (kind: number) => landTypes[kind],
+    shares: (xs: number[]) => xs.map((x, i) => `${landNames[i]} ${decimal(x)} %`).join(' · '),
+    district: 'Район выезда',
+  },
   common: {
     back: 'Назад',
     cancel: 'Отмена',
@@ -143,6 +158,7 @@ ${name}`,
     waited: (min: number) => `ждёт ${min} мин`,
     repeats: (n: number) => (n > 0 ? ` · ${n + 1}-й раз` : ''),
     conditions: 'Условия',
+    nextChoice: 'До следующего решения  ›',
     closing: 'Приём завершён',
     remaining: {
       ring: 'Ответьте на звонок',
@@ -182,11 +198,12 @@ ${name}`,
     addressLabel: 'Адрес',
     addressUnknown: 'адрес не узнан',
     hintAddress: 'Спросите адрес, чтобы послать бригаду',
+    hintHouse: 'Номер дома под вопросом. Переспросите адрес',
     hintStreet: 'Уточните ориентир, чтобы бригада не искала место',
     /** адрес вызова: «ул. Минина, 3А»; на улице — «у дома»; дом далеко — «около дома» */
     landmark: LANDMARK_WORDS,
-    address: (a: { street: string; house: string; outside: boolean; far: boolean; approxNode?: number; landmark?: LandmarkKind }) =>
-      a.landmark ? LANDMARK_WORDS[a.landmark] : a.approxNode !== undefined ? `${a.street}, дом не узнан` : a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
+    address: (a: { street: string; house: string; outside: boolean; far: boolean; uncertain?: boolean; approxNode?: number; landmark?: LandmarkKind }) =>
+      a.uncertain ? `${a.street}, ${a.house}?` : a.landmark ? LANDMARK_WORDS[a.landmark] : a.approxNode !== undefined ? `${a.street}, дом не узнан` : a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
     quote: (s: string) => `«${s}»`,
     tabLabel: (name: string) => `Вопросы: ${name}`,
     cost: (s: number) => `${s} с`,
@@ -640,6 +657,7 @@ ${name}`,
     dispatchHead: 'Адрес при отправке',
     dispatch: (clock: string, crew: number) => `${clock} · бригада № ${crew}`,
     dispatchUnlisted: 'Точка на карте без подписанного адреса',
+    mistakenHouse: 'Звонящий уверенно назвал не тот дом. По телефону этого было не узнать. Это не ошибка диспетчера.',
     addressSearch: (min: number, found: boolean) => found ? `От прибытия в район до пациента: ${min} мин` : `К концу смены место ещё искали: ${min} мин`,
     first: 'Первые слова',
     decision: (decided: string, known: string) => `Решили: ${decided}. По услышанному в ту минуту — ${known}`,
@@ -665,6 +683,8 @@ ${name}`,
       noSecond: (no: number) => `Бригада ${no} просила реанимационную — свободная была, её не послали`,
       door: (min: number, waited: boolean) =>
         waited ? `Бригада ${min}${nb}мин стояла у закрытого подъезда: как пройти, не спросили, код не узнали` : `Бригада ${min}${nb}мин стояла у подъезда: «Подъезд, этаж, код?» не спросили`,
+      uncertain: (min: number) => `Номер дома был под вопросом. Отправили без уточнения, на поиск ушло ${min} мин.`,
+      landmark: (min: number) => `Не спросили, что рядом. С ориентиром поиск был бы на ${min} мин короче.`,
       address: (min: number, streetSearch = false) => streetSearch
         ? `Бригада попросила уточнить место и искала сама ещё ${min}${nb}мин`
         : `Адрес оказался не тот, уточнять не стали — бригада искала ${min}${nb}мин`,
@@ -681,6 +701,8 @@ ${name}`,
       hospital: () => 'Бригада везёт туда, где лечат это состояние; не тот профиль — перевод и потерянное время.',
       crew: () => 'Реанимационная — для угрозы жизни. На неотложный хватило бы общепрофильной, а реанимационная могла понадобиться экстренному.',
       door: () => 'Подъезд, этаж и код домофона спрашивают в разговоре: у экстренного больного минуты на счету, а бригада у двери их теряет. Не спросили — перезвонить звонящему быстрее, чем ждать, пока откроют.',
+      uncertain: () => 'Знак вопроса рядом с домом означает, что звонящий сомневается. Можно переспросить адрес.',
+      landmark: () => 'Была известна только улица. Звонящий мог назвать ориентир рядом.',
       address: () => 'Звонящий знает, где он: минута звонка ему короче, чем бригада будет искать сама.',
       alone: () => 'Одна бригада на двоих задерживается на месте, и больной экстренного вызова дольше ждёт больницы. Свободная бригада была.',
       taken: () => 'Экстренные — первыми (388н, п. 12): свободную бригаду — тем, кто ждёт с угрозой жизни. Со вторым пострадавшим бригада на месте справилась бы сама, только дольше.',

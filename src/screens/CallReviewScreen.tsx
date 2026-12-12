@@ -77,6 +77,7 @@ export function CallReviewScreen({ id, onBack }: { id: string; onBack: () => voi
         <Txt>{T.review.reality(d.condition, d.sex, d.age)}</Txt>
         <Txt style={d.row.tier === 'died' ? styles.bad : undefined} testID="call-review-tier">{tierWord(d.row.tier, softOutcome())}</Txt>
         <Txt>{T.review.arrived(d.wait, d.normMin)}</Txt>
+        {d.mistakenHouse ? <Txt testID="wrong-house">{T.review.mistakenHouse}</Txt> : null}
         {d.addressSearch ? <Txt testID="call-review-address-search">{T.review.addressSearch(d.addressSearch.minutes, d.addressSearch.found)}</Txt> : null}
         {d.window ? <Txt>{T.review.window(d.window.minutes, d.window.met, Math.ceil(d.window.over / 60_000))}</Txt> : null}
       </Card>

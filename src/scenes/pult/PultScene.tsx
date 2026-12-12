@@ -22,6 +22,7 @@ import {
   type SkFont,
   vec,
 } from '@shopify/react-native-skia';
+import { Txt } from '../../ui/kit';
 import { useSkiaFont, useSkiaImage } from '../../ui/skiaAssets';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -63,6 +64,7 @@ export interface PultProps {
   /** последняя строка рации или пусто */
   radio: { crew: number; what: RadioWhat; transport: boolean } | null;
   /** приём новых вызовов окончен, возможен повторный звонок */
+  onSkip?: () => void;
   closing?: boolean;
   remaining?: keyof typeof T.pult.remaining;
   overlay?: MapOverlay;
@@ -102,7 +104,7 @@ function width(font: SkFont | null, s: string) {
 /** Высота строки OpenStreetMap внизу карты (src/ui/map/MapView.tsx) с запасом. */
 const OSM_LINE = 22;
 
-export function PultScene({ width: W, height: H, map, clock, speed, line, waiting, radio, closing, remaining, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
+export function PultScene({ width: W, height: H, map, clock, speed, line, waiting, radio, onSkip, closing, remaining, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
   // размер текста (§12 геймдизайна; срез, С8б): шрифты строки программы, вызовов и рации — по ступени, полосы — выше
   const s = useTextScale();
   // При длинной очереди отдаём место двух миниатюр докладу или списку на мониторе.
@@ -197,8 +199,8 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
           {/* вызовы, ждущие бригаду */}
           <Rect x={L.waiting.x} y={L.waiting.y} width={L.waiting.w} height={L.waiting.h} color={UI.bg} />
           <Rect x={L.waiting.x} y={L.waiting.y} width={L.waiting.w} height={1} color={UI.line} />
-          {head ? <SkText x={12} y={L.waiting.y + (compact ? 22 + 4 * s : 16 * s)} text={status} font={head} color={closing ? UI.amber : UI.dim} /> : null}
-          {!waiting.length && small ? <SkText x={12} y={L.waiting.y + 44 * s} text={emptyText} font={small} color={UI.dim} /> : null}
+          {head ? <SkText x={12} y={L.waiting.y + (compact ? 22 + 4 * s : 16 * s)} text={onSkip ? fit([status, emptyText].join(' · '), W - 24, x => width(head, x)) : status} font={head} color={closing ? UI.amber : UI.dim} /> : null}
+          {!onSkip && !waiting.length && small ? <SkText x={12} y={L.waiting.y + 44 * s} text={emptyText} font={small} color={UI.dim} /> : null}
           {tiles.map((c, i) => {
             const [letter, form] = T.pult.forms[c.kind];
             const n = T.pult.callNo(c.id);
@@ -287,6 +289,12 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
       })}
       <View accessible pointerEvents="none" accessibilityLabel={waiting.length ? status : [status, emptyText].join('. ')}
         style={[styles.abs, { left: 0, top: L.waiting.y, width: W, height: 20 * s }]} testID="pult-status" />
+      {onSkip ? (
+        <Pressable testID="next-choice" accessibilityRole="button" accessibilityLabel={T.pult.nextChoice}
+          style={[styles.abs, styles.skip, { top: L.waiting.y + 20 * s, height: L.waiting.h - 20 * s }]} onPress={onSkip}>
+          <Txt style={styles.skipText}>{T.pult.nextChoice}</Txt>
+        </Pressable>
+      ) : null}
       {queue ? (
         <Pressable
           style={[styles.abs, { left: 12, top: queueTop, width: W - 24, height: 44 }]}
@@ -313,6 +321,8 @@ function box(r: Box) {
 }
 
 const styles = StyleSheet.create({
+  skip: { left: 12, right: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: UI.panel },
+  skipText: { color: UI.green, fontSize: 14 },
   abs: { position: 'absolute' },
   panel: { justifyContent: 'flex-end' },
   scrim: { backgroundColor: 'rgba(8,11,13,0.34)' },

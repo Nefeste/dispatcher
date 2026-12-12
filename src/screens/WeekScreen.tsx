@@ -3,6 +3,7 @@
 // предыдущая — с любым итогом; следующая неделя — когда у каждой смены предыдущей есть итог.
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Town } from './Town';
 import { T } from '../i18n';
 import { type Best, readBest } from '../state/progress';
 import { chooseWeekLevel, readStation, resetWeek } from '../state/station';
@@ -21,6 +22,7 @@ type WeekStation = Awaited<ReturnType<typeof readStation>>;
 type PickShift = (shiftId: string, level?: Level) => void;
 
 export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onStation }: { campaign: boolean; onOffer: () => void; onPick: PickShift; onBack: () => void; onWeekEnd: (week: string) => void; onStation: (week: string) => void }) {
+  const [townOpen, showTown] = useState(false);
   const [best, setBest] = useState<Record<string, Best> | null>(null);
   const [stations, setStations] = useState<Record<string, WeekStation>>({});
   const [saved, setSaved] = useState<Run[]>([]);
@@ -66,6 +68,8 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
       lead={T.week.lead}
       testID="week"
       footer={<Button label={T.common.back} kind="ghost" onPress={onBack} testID="week-back" />}>
+      <Button kind="ghost" label={T.town.open} onPress={() => showTown(true)} testID="town-open" />
+      {townOpen ? <Town close={() => showTown(false)} /> : null}
       {weeks.map((w, i) => {
         // у первой недели — прежние метки сценария в браузере, у следующих — с именем недели
         const tag = w.id === first ? '' : `${w.id.replace(/^week\./, '')}-`;

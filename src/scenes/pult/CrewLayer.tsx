@@ -1,5 +1,6 @@
 // Слой смены на карте пульта (части П3, П5): подстанции, больницы, вызовы, пути едущих бригад и сами бригады.
 // Место бригад — общее значение `pos` (x, y по очереди), его каждый кадр пишет экран пульта.
+import { labelsFor } from '../../map/districts';
 import { Onest_600SemiBold } from '@expo-google-fonts/onest/600SemiBold';
 import { type SkPath, Skia } from '@shopify/react-native-skia';
 import { useSkiaFont } from '../../ui/skiaAssets';
@@ -13,7 +14,7 @@ import { crewNo } from '../../state/callView';
 import { T } from '../../i18n';
 import { knownCallNode } from '../../engine/shift';
 import { useLessMotion } from '../../ui/motion';
-import { CallMark, CrewMark, PlaceMark, RouteLine } from '../../ui/map/Marks';
+import { DistrictMark, CallMark, CrewMark, PlaceMark, RouteLine } from '../../ui/map/Marks';
 import { CREW, FORM_MARK, UNDECIDED } from '../../ui/map/palette';
 import { slots } from './slots';
 
@@ -63,6 +64,7 @@ export function CrewLayer({ ctx, shift, pos, zoom }: { ctx: ShiftCtx; shift: Shi
   const at = (node: number) => [map.nodes.x[node], map.nodes.y[node]] as const;
   return (
     <>
+      {labelsFor(map).map(d => <DistrictMark key={d.index} {...d} zoom={zoom} font={font} />)}
       {shift.crews.map(c => (c.route ? <RouteOf key={`r${c.id}`} map={map} route={c.route} zoom={zoom} color={colorOf(c)} /> : null))}
       {city.hospitals.map(h => <PlaceMark key={h.id} x={at(h.node)[0]} y={at(h.node)[1]} zoom={zoom} kind="hospital" font={font} />)}
       {city.bases.map(b => <PlaceMark key={b.id} x={at(b.node)[0]} y={at(b.node)[1]} zoom={zoom} kind="base" font={font} />)}

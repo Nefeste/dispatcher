@@ -1,26 +1,16 @@
-// Опыт только на копии смены. Ни одна из этих функций не подключена к игре.
+// Сравнение перехода с обычным ходом часов, в том числе на копии «Эксперта».
 import { strict as assert } from 'node:assert';
 import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
 import type { Level } from '../../src/content/types';
 import { fingerprint } from '../../src/engine/core/hash';
 import { FAR } from '../../src/engine/road/route';
-import { advance, apply, type Logged, newShift, nextEvent, type Shift, type ShiftCtx, shiftCtx } from '../../src/engine/shift';
+import { advance, apply, type Logged, newShift, nextEvent, shiftCtx } from '../../src/engine/shift';
 import { review } from '../../src/engine/review';
 import { loadMap } from '../../src/map/load';
 import { weeksOf } from '../../src/state/week';
 import { BOTS, botMove, play } from './bots';
-import { hasChoice } from './pace';
-
-// Двигаться строго по событиям. Пока осталось хоть одно ожидающее дело, возможен перезвон.
-export function untilChoice(ctx: ShiftCtx, s: Shift) {
-  if (s.t < ctx.setup.length * 1000) return;
-  while (!s.over && !hasChoice(s)) {
-    const at = nextEvent(ctx, s);
-    if (at === FAR) throw new Error('no event');
-    advance(ctx, s, Math.max(1, at - s.t));
-  }
-}
+import { hasChoice, untilChoice } from '../../src/engine/nextChoice';
 
 export function compare(id: string, level: Level, seed: number) {
   const ctx = shiftCtx(DB, MED, id, loadMap(DB.cities[DB.shifts[id].city].map), level);
