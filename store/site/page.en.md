@@ -71,6 +71,9 @@ After the shift every call is reviewed. A decision is judged by what you knew at
 bad luck is not a mistake. Signs and time limits come from the Russian Ministry of Health's orders and clinical
 guidelines. There is no first-aid advice and no doses in the game, and no blood or death scenes.
 
+During a call, tap the notes to reread answers and address details without using up time.
+The queue shows how long each caller has been waiting for a crew. You can choose any call and return to it.
+
 Ambulances on the map show their crew numbers. Their lights flash on the way to a call or to hospital.
 With Reduce Motion enabled, the lights stay on steadily.
 

@@ -22,7 +22,7 @@ import { FREE, freeId } from '../../src/state/free';
 import { KEYS } from '../../src/state/storage';
 import { firstWeek, weekShifts } from '../../src/state/week';
 import { addEntry, entryOf, newWeekLog } from '../../src/state/weekLog';
-import { BOTS, play } from '../sim/bots';
+import { BOTS, botMove, play } from '../sim/bots';
 import { policyMoves } from '../sim/week';
 import { loadMap } from '../../src/map/load';
 import { fitOf } from '../../src/ui/map/scale';
@@ -174,12 +174,14 @@ try {
     }, { rows: WEEK[6], key: KEYS.settings });
     await levels.reload();
     await levels.getByTestId('title-start').click();
-    const seeLevel = async (name: string) => {
+    const seeLevel = async (level: keyof typeof T.level.explain) => {
+      const name = T.level.name[level];
       await levels.getByTestId('week-second-level').filter({ hasText: name }).waitFor({ state: 'visible' });
+      await see(levels, 'week-second-level-help', T.level.explain[level]);
       checks++;
     };
-    await seeLevel('Обычно');
-    for (const name of ['Трудно', 'Эксперт', 'Спокойно']) {
+    await seeLevel('normal');
+    for (const name of ['hard', 'expert', 'calm'] as const) {
       await levels.getByTestId('week-second-level').click();
       await seeLevel(name);
     }
@@ -197,11 +199,11 @@ try {
     if (await levels.getByTestId('week-second-level').getAttribute('aria-disabled') !== 'true') throw new Error('уровень меняется после начала недели');
     await levels.getByTestId('week-second-reset').click();
     await levels.getByRole('button', { name: 'Начать заново', exact: true }).click();
-    await seeLevel('Обычно');
+    await seeLevel('normal');
     await levels.evaluate(key => localStorage.setItem(key, JSON.stringify({ autopause: true, lessMotion: true })), KEYS.settings);
     await levels.reload();
     await levels.getByTestId('title-start').click();
-    for (const name of ['Трудно', 'Эксперт']) {
+    for (const name of ['hard', 'expert'] as const) {
       await levels.getByTestId('week-second-level').click();
       await seeLevel(name);
     }
@@ -775,9 +777,9 @@ try {
   // Сохранённая очередь на узком экране с самым крупным текстом. До последнего вызова
   // с адресом нужно прокрутить список.
   {
-    const setup = weekShifts()[1].id;
-    const ctx = shiftCtx(DB, MED, setup, loadMap(DB.cities['city.proto'].map));
-    const seed = 202;
+    const setup = weekShifts(DB, 'week.second')[1].id;
+    const ctx = shiftCtx(DB, MED, setup, loadMap(DB.cities[DB.shifts[setup].city].map));
+    const seed = 2;
     const s = newShift(ctx, seed);
     const log: Logged[] = [];
     const run = (cmd: Command) => {
@@ -805,27 +807,63 @@ try {
     queue.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     queue.on('pageerror', e => errors.push(String(e)));
     await queue.addInitScript(rows => {
+      if (Object.keys(rows).every(k => localStorage.getItem(k) !== null)) return;
       for (const [k, v] of Object.entries(rows)) localStorage.setItem(k, v);
     }, {
-      [KEYS.current]: JSON.stringify({ v: SAVE_V, setup, seed, t: s.t, log, addressRules: CURRENT_ADDRESS_RULES }),
-      [KEYS.settings]: JSON.stringify({ textSize: 2, lessMotion: true }),
+      [KEYS.continuation]: JSON.stringify({ v: SAVE_V, setup, seed, t: s.t, log, addressRules: CURRENT_ADDRESS_RULES }),
+      [KEYS.settings]: JSON.stringify({ textSize: 2, lessMotion: true, sound: false }),
     });
     await queue.goto(`http://localhost:${server.port}/`);
     await queue.getByTestId('title-resume').click();
     await see(queue, 'pult-queue');
     await queue.getByTestId('pult-queue').click();
-    await see(queue, 'waiting-queue', 'Все вызовы · 6');
+    await see(queue, 'waiting-queue', 'Ждут бригаду · 6');
     await see(queue, `waiting-queue-${target.id}`, T.call.address(target.address));
     await queue.getByTestId(`waiting-queue-${target.id}`).click();
     await see(queue, 'crews', T.call.address(target.address));
+    await see(queue, 'crews', T.pult.waited(target.minutes));
+    await see(queue, 'crews', T.crews.head(target.no));
+    if (await queue.getByTestId('shift-conditions').count()) throw new Error('Погода поверх выбора');
+    await queue.getByTestId('panel-conditions').click();
+    await see(queue, 'panel-weather', 'Гололёд');
+    await queue.getByTestId('panel-conditions').click();
+    await snap(queue, 'winter-choice');
     await queue.getByTestId('crews-close').click();
-    await see(queue, 'waiting-queue', 'Все вызовы · 6');
-    await queue.getByTestId(`waiting-queue-${target.id}`).click();
+    await see(queue, 'waiting-queue', 'Ждут бригаду · 6');
+    const back = queue.getByTestId(`waiting-queue-${target.id}`);
+    await queue.waitForFunction(id => {
+      const el = document.querySelector('[data-testid="waiting-queue-' + id + '"]');
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }, target.id);
+    await snap(queue, 'winter-return');
+    await back.click();
     await queue.getByTestId('crews-0').click();
-    await see(queue, 'waiting-queue', 'Все вызовы · 5');
+    await see(queue, 'waiting-queue', 'Ждут бригаду · 5');
     await queue.getByTestId(`waiting-queue-${target.id}`).waitFor({ state: 'detached' });
     await queue.getByTestId('waiting-queue-close').click();
     await queue.getByTestId('waiting-queue').waitFor({ state: 'hidden' });
+    // На той же карте и с тем же масштабом дождаться доклада при длинной очереди.
+    let steps = 0;
+    while (!pultView(ctx, s).report && ++steps < 800 && !s.over) {
+      const cmd = botMove(ctx, s, BOTS.rules);
+      if (cmd && (cmd.c !== 'send' || !s.calls.some(c => c.sentAt !== null))) run(cmd);
+      else if (cmd?.c === 'send' && s.open) run({ c: 'hold', call: s.open });
+      else advance(ctx, s, Math.max(1, nextEvent(ctx, s) - s.t));
+    }
+    if (!pultView(ctx, s).report || pultView(ctx, s).waiting.length < 3) throw new Error('Нужен доклад при очереди');
+    await queue.evaluate(([key, value]) => localStorage.setItem(key, value), [KEYS.continuation,
+      JSON.stringify({ v: SAVE_V, setup, seed, t: s.t, log, addressRules: CURRENT_ADDRESS_RULES })]);
+    await queue.reload();
+    await queue.getByTestId('title-resume').click();
+    await see(queue, 'report');
+    if (await queue.getByTestId('shift-conditions').count()) throw new Error('Погода поверх доклада');
+    await queue.getByTestId('panel-conditions').click();
+    await see(queue, 'panel-weather', 'Гололёд');
+    await see(queue, 'pult-clock');
+    await snap(queue, 'winter-report');
+    await queue.getByTestId('report-h-0').click();
     await queue.close();
   }
 

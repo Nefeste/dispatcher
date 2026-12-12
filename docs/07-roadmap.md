@@ -43,8 +43,7 @@
 
 | Когда | Вопрос |
 |---|---|
-| до теста 1.0 | [момент оплаты](https://github.com/Nefeste/dispatcher/issues/90) и [категория в анкете](https://github.com/Nefeste/dispatcher/issues/87) |
-| до выпуска | [видимость репозитория и публикация карт](https://github.com/Nefeste/dispatcher/issues/91) |
+| до теста 1.0 | [переход до следующего решения](https://github.com/Nefeste/dispatcher/issues/94) и [категория в анкете](https://github.com/Nefeste/dispatcher/issues/87) |
 
 ## Решения владельца
 

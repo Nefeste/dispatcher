@@ -101,7 +101,7 @@ export function botMove(ctx: ShiftCtx, s: Shift, bot: Bot): Command | null {
 }
 
 /** Бот играет смену до конца; журнал — как сохранение игры. */
-export function play(ctx: ShiftCtx, seed: number, bot: Bot, lineup?: Lineup): { s: Shift; log: Logged[] } {
+export function play(ctx: ShiftCtx, seed: number, bot: Bot, lineup?: Lineup, onWait?: (s: Shift, until: number) => void): { s: Shift; log: Logged[] } {
   const s = newShift(ctx, seed, lineup);
   const log: Logged[] = [];
   for (let i = 0; i < 20000 && !s.over; i++) {
@@ -113,7 +113,9 @@ export function play(ctx: ShiftCtx, seed: number, bot: Bot, lineup?: Lineup): { 
       log.push({ t, cmd });
     } else {
       const next = nextEvent(ctx, s);
-      advance(ctx, s, next === FAR ? 60_000 : Math.max(1, next - s.t));
+      const dt = next === FAR ? 60_000 : Math.max(1, next - s.t);
+      onWait?.(s, s.t + dt);
+      advance(ctx, s, dt);
     }
   }
   if (!s.over) throw new Error(`${bot.name}: смена ${seed} не кончилась`);

@@ -107,7 +107,7 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
                   key={r.id}
                   disabled={busy || (!resume && (!r.open || Boolean(activeExpert)))}
                   onPress={() => onPick(r.id)}
-                  label={resume ? [T.level.resume, r.day, T.pult.clock(r.from), T.level.name[level]].join(' · ') : done ? T.level.expertDone : T.week.label(r.n, r.day, r.open)}
+                  label={resume ? [T.level.resume, r.day, T.pult.clock(r.from), T.level.name[level]].join(' · ') : done ? [r.day, T.level.expertDone].join(' · ') : T.week.label(r.n, r.day, r.open)}
                   testID={`week-${tag}${r.n}`}
                   style={[styles.row, r.id === next && styles.next]}>
                   <View style={[styles.no, r.best ? styles.noDone : r.id === next ? styles.noNext : null]}>
@@ -149,6 +149,7 @@ function LevelPicker({ level, expert, locked, busy, onChange, testID }: { level:
         <Txt style={styles.stepText}>{text}</Txt>
         {!locked ? <Txt style={styles.stepSign}>↻</Txt> : null}
       </Row>
+      <Txt dim style={styles.lockedText} testID={testID + '-help'}>{T.level.explain[level]}</Txt>
       {locked || !expert ? <Txt dim style={styles.lockedText}>{locked ? T.level.weekLocked : T.level.expertLocked}</Txt> : null}
     </View>
   );

@@ -1,7 +1,8 @@
 // Окно программы диспетчерской поверх монитора сцены (ADR 0009): выбор бригады, доклад и выбор больницы. Списки —
 // обычные представления React Native в цветах программы (src/scenes/palette.ts): их читает экранный диктор, и строки
 // переносятся сами. Касание строки — одно действие (docs/08-game-design.md, §5: «Отправить — одно касание»).
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { T } from '../i18n';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { tick } from '../audio/feedback';
 import { Appear, Press } from '../ui/anim';
@@ -26,6 +27,8 @@ export interface PanelRow {
 
 export interface PanelProps {
   title: string;
+  conditions?: string;
+  returnTo?: string | null;
   lead?: string;
   rows: PanelRow[];
   empty?: string;
@@ -35,16 +38,38 @@ export interface PanelProps {
   testID?: string;
 }
 
-export function ProgramPanel({ title, lead, rows, empty, note, actions, testID }: PanelProps) {
+export function ProgramPanel(props: PanelProps) {
+  return <PanelBody key={props.testID} {...props} />;
+}
+
+function PanelBody({ title, lead, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
+  const list = useRef<ScrollView>(null);
+  const [details, setDetails] = useState(false);
+  const anchor = useRef(returnTo);
   return (
     <Appear rise={12} duration={200} style={styles.root}>
      <View style={styles.in} testID={testID}>
-      <Txt style={styles.title}>{title}</Txt>
-      {lead ? <Txt style={styles.lead}>{lead}</Txt> : null}
-      <ScrollView style={styles.list} contentContainerStyle={styles.listIn}>
+      <View style={styles.header}>
+        <Txt style={styles.title}>{title}</Txt>
+        {conditions ? (
+          <Press testID="panel-conditions" accessibilityRole="button" accessibilityState={{ expanded: details }}
+            accessibilityLabel={T.pult.conditions} style={styles.conditions} pressedStyle={styles.pressed}
+            onPress={() => { setDetails(!details); list.current?.scrollTo({ y: 0, animated: false }); }}>
+            <Txt style={styles.note}>{T.pult.conditions}</Txt>
+          </Press>
+        ) : null}
+      </View>
+      <ScrollView ref={list} style={styles.list} contentContainerStyle={styles.listIn}>
+        {details && conditions ? <Txt style={styles.note} testID="panel-weather">{conditions}</Txt> : null}
+        {lead ? <Txt style={styles.lead}>{lead}</Txt> : null}
         {!rows.length && empty ? <Txt style={styles.empty}>{empty}</Txt> : null}
         {rows.map(r => (
-          <Press key={r.key} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
+          <Press key={r.key} onLayout={e => {
+            if (r.key !== anchor.current) return;
+            anchor.current = null;
+            const y = e.nativeEvent.layout.y;
+            requestAnimationFrame(() => list.current?.scrollTo({ y, animated: false }));
+          }} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
             <View style={styles.rowText}>
               <Txt style={styles.text}>{r.text}</Txt>
               {r.sub ? <Txt style={styles.sub}>{r.sub}</Txt> : null}
@@ -74,7 +99,9 @@ const styles = StyleSheet.create({
   // стекло программы (docs/13-art.md, §7): то же, что у окна меню и итога
   root: { flexShrink: 1, margin: 8 },
   in: { flexShrink: 1, padding: 14, borderRadius: R.card + 4, backgroundColor: GLASS.window, borderWidth: 1, borderColor: UI.line, borderTopColor: GLASS.edge, gap: 10 },
-  title: { color: UI.text, fontSize: 16, lineHeight: 22, fontFamily: FONTS.bold },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  conditions: { borderRadius: R.button, minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderWidth: 1, borderColor: UI.line },
+  title: { flex: 1, color: UI.text, fontSize: 16, lineHeight: 22, fontFamily: FONTS.bold },
   lead: { color: UI.text, fontSize: 14, lineHeight: 20 },
   list: { flexGrow: 0, flexShrink: 1 },
   listIn: { gap: 8 },

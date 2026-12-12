@@ -37,6 +37,7 @@ const TAP_DP = 26;
 export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCall: () => void; onEnd: () => void }) {
   const x = useSession();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
   const [crewPick, setCrewPick] = useState<string | null>(null);
@@ -89,6 +90,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     setCrewPick(id);
     setPick(null);
     setQueueOpen(false);
+    setReturnTo(null);
     const place = id && !view.ask && !view.report && !x.intro ? crewCard(ctx, s, id)?.place : null;
     if (place) setScene({ place, line: view.line });
   };
@@ -99,7 +101,8 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     ...(ctx.setup.weather ? [T.intro.weather[ctx.setup.weather]] : []),
     ...(closed ? [T.intro.hospitalClosed(closed.name)] : []),
   ];
-  const banner = conditions.length ? conditions.join(' ') : hint ? T.tutorial[hint] : '';
+  const weather = conditions.join(' ');
+  const banner = conditions.length ? weather : hint ? T.tutorial[hint] : '';
   let panel: React.ReactNode = null;
   if (x.intro) {
     // ввод новой смены (§3, шаг 3): три строки поверх карты; часы стоят, пока его не закрыли
@@ -118,6 +121,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     panel = (
       <ProgramPanel
         testID="ask"
+        conditions={weather}
         title={T.ask.head(a.crew, a.no)}
         lead={T.ask.says}
         note={T.ask.auto(a.left)}
@@ -139,6 +143,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     panel = (
       <ProgramPanel
         testID={`snag-${kind}`}
+        conditions={weather}
         title={T.snag.title(a.crew, a.no, a.streetSearch ? T.snag.streetHead : T.snag.head[kind])}
         lead={a.streetSearch ? T.snag.streetLead : T.snag.says[kind]}
         note={T.snag.auto[kind](a.left)}
@@ -161,6 +166,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     panel = (
       <ProgramPanel
         testID="report"
+        conditions={weather}
         title={T.report.head(r.crew, r.no)}
         lead={T.report.says(r.diagnosis)}
         note={T.report.auto(r.left)}
@@ -183,8 +189,9 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     panel = (
       <ProgramPanel
         testID="crews"
+        conditions={weather}
         title={T.crews.head(picked.no)}
-        lead={pickedAddress ? T.call.address(pickedAddress) : undefined}
+        lead={[pickedAddress ? T.call.address(pickedAddress) : T.call.addressUnknown, T.pult.waited(picked.minutes)].join(' · ')}
         empty={pickedCall?.addressPending ? T.refusal.noAddress : T.crews.none}
         // линия одна: пока звонит телефон или идёт разговор, перезвонить нельзя — так и сказано
         note={lineBusy ? T.refusal.ringing : undefined}
@@ -211,6 +218,8 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     panel = (
       <ProgramPanel
         testID="waiting-queue"
+        conditions={weather}
+        returnTo={returnTo}
         title={T.pult.queue(view.waiting.length)}
         empty={T.pult.waitingNone}
         rows={view.waiting.map(w => {
@@ -221,11 +230,11 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
             text: T.pult.queueRow(w.no, form, T.pult.waited(w.minutes) + T.pult.repeats(w.repeats)),
             sub: address,
             label: T.pult.queueLabel(w.no, form, w.minutes, address),
-            onPress: () => openWaiting(w.id),
+            onPress: () => { setReturnTo(w.id); openWaiting(w.id); },
             testID: `waiting-queue-${w.id}`,
           };
         })}
-        actions={[{ label: T.crews.close, onPress: () => setQueueOpen(false), testID: 'waiting-queue-close' }]}
+        actions={[{ label: T.crews.close, onPress: () => { setQueueOpen(false); setReturnTo(null); }, testID: 'waiting-queue-close' }]}
       />
     );
   } else if (crewPick) {
@@ -237,6 +246,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       panel = (
         <ProgramPanel
           testID="crew-card"
+          conditions={weather}
           title={T.crewCard.head(c.no, c.kind)}
           lead={[
             T.crewCard.state[state],
@@ -265,20 +275,21 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           waiting={view.waiting.map(w => ({ id: w.id, kind: w.form, minutes: w.minutes, repeats: w.repeats, addressPending: !!w.addressPending }))}
           radio={view.radio && view.radio.what === 'died' && softOutcome() ? { ...view.radio, what: 'grave' } : view.radio}
           closing={view.closing}
+          remaining={view.remaining}
           dusk={duskOf(view.clock)}
           night={nightOf(view.clock)}
           overlay={zoom => <CrewLayer ctx={ctx} shift={s} pos={pos} zoom={zoom} />}
           panel={panel}
           onPhone={() => { if (!command({ c: 'answer' })) { cue('pickup'); onCall(); } }}
-          onWaiting={id => { setQueueOpen(false); openWaiting(id); }}
-          onQueue={() => { setPick(null); setCrewPick(null); setQueueOpen(open => !open); }}
+          onWaiting={id => { setQueueOpen(false); setReturnTo(null); openWaiting(id); }}
+          onQueue={() => { setPick(null); setCrewPick(null); setReturnTo(null); setQueueOpen(open => !open); }}
           onMapTap={(mx, my, zoom) => openCrew(crewAt(ctx, s, mx, my, TAP_DP / zoom))}
           onRadio={() => openCrew(view.radio?.id ?? null)}
           onClock={togglePause}
           onSpeed={nextSpeed}
         />
       ) : null}
-      {size && !x.intro && banner ? <HintBar text={banner} testID={conditions.length ? 'shift-conditions' : 'hint'} top={pultLayout(size.w, size.h, textScale()).map.y + 8} /> : null}
+      {size && !panel && banner ? <HintBar text={banner} testID={conditions.length ? 'shift-conditions' : 'hint'} top={pultLayout(size.w, size.h, textScale()).map.y + 8} /> : null}
       <Pressable style={styles.back} onPress={onBack} accessibilityRole="button" testID="map-back">
         <Txt style={styles.backText}>{`‹ ${T.common.back}`}</Txt>
       </Pressable>

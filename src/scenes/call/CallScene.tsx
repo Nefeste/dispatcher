@@ -15,6 +15,7 @@ import type { QuestionGroup } from '../../content/types';
 import { T } from '../../i18n';
 import { useTextScale } from '../../ui/textScale';
 import type { CallView, CardRow } from '../../state/callView';
+import { Notes } from './Notes';
 import { ProgramPanel } from '../panel';
 import { FORM, SCENE, UI } from '../palette';
 import { pictureRect, callLayout, fit, fitLabel, wrap } from './layout';
@@ -73,14 +74,14 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
   const bubbleY = L.picture.h - bubbleH - 14;
   const whoWord = view.clinic ? T.call.clinicWho : `${view.who.charAt(0).toUpperCase()}${view.who.slice(1)}`;
   const who = `${whoWord}${view.repeat && !view.clinic ? ` · ${T.call.repeat}` : ''}`;
-  const timer = T.call.timer(view.seconds);
+
   // карточка: повод — всегда, дальше — последние ответы, сколько помещается
   const streetOnly = view.address?.approxNode !== undefined && !view.address.landmark;
   const placeHint = view.addressPending ? T.call.hintAddress : streetOnly ? T.call.hintStreet : null;
   const address = view.address ? T.call.address(view.address) : view.addressPending ? T.call.addressUnknown : null;
   const addr: CardRow[] = address ? [{ label: T.call.addressLabel, value: address }] : [];
-  const rest = L.rows - 1 - addr.length;
-  const rows = [view.rows[0], ...addr, ...(view.rows.length - 1 <= rest ? view.rows.slice(1) : view.rows.slice(view.rows.length - rest))];
+  const rest = Math.max(0, L.rows - 1 - addr.length);
+  const rows = [view.rows[0], ...addr, ...(rest ? view.rows.slice(1).slice(-rest) : [])].slice(0, L.rows);
   const decided = view.form === 'emergency' || view.form === 'urgent';
   // «Ещё спросить» (игра владельца 22.11.2026): форма названа, бригаду не послали — можно вернуться к вопросам и
   // назвать форму снова; разговор новый — снова окно бригад; перезвонили ждущему — сначала вопросы
@@ -154,9 +155,6 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
           {/* монитор с опросником */}
           <RoundedRect x={L.monitor.x} y={L.monitor.y} width={L.monitor.w} height={L.monitor.h} r={12} color={SCENE.bezel} />
           <Rect x={L.screen.x} y={L.screen.y} width={L.screen.w} height={L.screen.h} color={UI.bg} />
-          <Rect x={L.screen.x} y={L.screen.y} width={L.screen.w} height={30 * s} color={UI.panel} />
-          {mid ? <SkText x={L.screen.x + 12} y={L.screen.y + 20 * s} text={T.call.headNo(view.no)} font={mid} color={UI.text} /> : null}
-          {mid ? <SkText x={L.screen.x + L.screen.w - 12 - tw(mid, timer)} y={L.screen.y + 20 * s} text={timer} font={mid} color={UI.amber} /> : null}
           {rows.map((r, i) => {
             const y = L.fields.y + 15 * s + i * L.fieldStep;
             const label = r.label || T.call.reason;
@@ -218,6 +216,7 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
         </Canvas>
       </View>
 
+      <Notes view={view} layout={L} />
       {!crewsOpen
         ? view.groups.map((g, i) => (
             <Pressable
