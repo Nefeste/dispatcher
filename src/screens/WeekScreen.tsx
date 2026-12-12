@@ -6,10 +6,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { T } from '../i18n';
 import { type Best, readBest } from '../state/progress';
 import { chooseWeekLevel, readStation, resetWeek } from '../state/station';
-import { savedRun } from '../state/session';
+import { savedRuns, type Run } from '../state/session';
 import { DEFAULT_LEVEL, LEVELS, type Level } from '../content/types';
 import { stationView } from '../state/stationView';
-import { FREE, type FreeChoice, freeId, freeOpen } from '../state/free';
+import { FREE, type FreeChoice, freeId, freeOpen, setupOf } from '../state/free';
 import { bestKey, expertUnlocked, weekOfShift, weekOpen, weekRows, weeksOf } from '../state/week';
 import { DB } from '../content/generated/db';
 import { GLASS, UI } from '../scenes/palette';
@@ -23,16 +23,16 @@ type PickShift = (shiftId: string, level?: Level) => void;
 export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onStation }: { campaign: boolean; onOffer: () => void; onPick: PickShift; onBack: () => void; onWeekEnd: (week: string) => void; onStation: (week: string) => void }) {
   const [best, setBest] = useState<Record<string, Best> | null>(null);
   const [stations, setStations] = useState<Record<string, WeekStation>>({});
-  const [saved, setSaved] = useState<Awaited<ReturnType<typeof savedRun>>>(null);
+  const [saved, setSaved] = useState<Run[]>([]);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
   useEffect(() => {
     let alive = true;
     const stations = Promise.all(weeksOf().map(async w => [w.id, await readStation(w.id)] as const));
-    void Promise.all([readBest(), savedRun(), stations]).then(([b, active, items]) => {
+    void Promise.all([readBest(), savedRuns(), stations]).then(([b, active, items]) => {
       if (!alive) return;
       setStations(Object.fromEntries(items));
-      setSaved(active);
+      setSaved(active.active);
       setBest(b);
     });
     return () => { alive = false; };
@@ -40,8 +40,8 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
   const weeks = weeksOf();
   const first = weeks[0].id;
   const expert = best ? expertUnlocked(best) : false;
-  const activeWeek = saved ? weekOfShift(saved.setup) : null;
-  const activeExpert = saved?.level === 'expert' && (campaign || activeWeek === first) ? saved.setup : null;
+  const activeExpert = saved.find(x => x.level === 'expert' && (campaign || weekOfShift(x.setup) === first))?.setup ?? null;
+  const free = saved.find(x => !weekOfShift(x.setup));
   const update = async (week: string, job: () => Promise<WeekStation>) => {
     setBusy(true);
     try {
@@ -56,7 +56,7 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
     text: T.weekEnd.againText,
     actions: [{ label: T.weekEnd.againYes, onPress: () => void update(week, async () => {
       await resetWeek(week);
-      setSaved(await savedRun());
+      setSaved((await savedRuns()).active);
       return readStation(week);
     }) }],
   });
@@ -85,7 +85,7 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
         const level = st?.level ?? DEFAULT_LEVEL;
         const started = Boolean(st?.done.length);
         const complete = st ? stationView(st, DB, w.id).complete : false;
-        const locked = Boolean(st?.started || started || activeWeek === w.id);
+        const locked = Boolean(st?.started || started || saved.some(x => weekOfShift(x.setup) === w.id));
         const rows = best ? weekRows(best, DB, w.id, level, st?.done) : [];
         const next = rows.find(r => r.open && (level === 'expert' || !r.best))?.id;
         return (
@@ -100,14 +100,14 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
             {complete ? <Button label={T.week.end} onPress={() => onWeekEnd(w.id)} testID={`week-end-open${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
             {started && !complete ? <Button label={T.week.station} kind="ghost" onPress={() => onStation(w.id)} testID={`week-station${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
             {rows.map(r => {
-              const resume = activeExpert === r.id;
+              const resume = saved.some(x => x.setup === r.id && x.level === level);
               const done = level === 'expert' && st?.done.includes(r.id);
               return (
                 <Row
                   key={r.id}
                   disabled={busy || (!resume && (!r.open || Boolean(activeExpert)))}
                   onPress={() => onPick(r.id)}
-                  label={resume ? T.level.resume : done ? T.level.expertDone : T.week.label(r.n, r.day, r.open)}
+                  label={resume ? [T.level.resume, r.day, T.pult.clock(r.from), T.level.name[level]].join(' · ') : done ? T.level.expertDone : T.week.label(r.n, r.day, r.open)}
                   testID={`week-${tag}${r.n}`}
                   style={[styles.row, r.id === next && styles.next]}>
                   <View style={[styles.no, r.best ? styles.noDone : r.id === next ? styles.noNext : null]}>
@@ -117,7 +117,7 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
                     <Txt style={styles.head}>{T.week.name(r.day, T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
                     <Txt dim style={styles.what}>{r.what}</Txt>
                     {r.best ? <Txt style={styles.best}>{T.week.best(r.best.inNorm, r.best.emergency)}</Txt> : null}
-                    {resume || done || (!r.open && open) ? <Txt dim style={styles.lockedText}>{resume ? T.level.resume : done ? T.level.expertDone : T.week.locked(r.n - 1)}</Txt> : null}
+                    {resume || done || (!r.open && open) ? <Txt dim style={styles.lockedText}>{resume ? [T.level.resume, T.level.name[level]].join(' · ') : done ? T.level.expertDone : T.week.locked(r.n - 1)}</Txt> : null}
                   </View>
                 </Row>
               );
@@ -126,6 +126,9 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
         );
       })}
       {activeExpert ? <Txt dim>{T.level.expertContinue}</Txt> : null}
+      {campaign && free && free.level !== 'expert' ? (
+        <Button label={[T.level.resume, T.free.day, T.pult.clock(setupOf(free.setup)!.start), T.level.name[free.level]].join(' · ')} onPress={() => onPick(free.setup, free.level)} testID="free-resume" />
+      ) : null}
       {best && campaign ? <FreeCard open={freeOpen(best)} expert={expert} active={activeExpert} best={best} onPick={onPick} /> : null}
       {best && !campaign ? <Card style={styles.free} testID="week-free">
         <Txt style={styles.head}>{T.free.title}</Txt>

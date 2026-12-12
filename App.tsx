@@ -1,6 +1,6 @@
 // Корень: экраны переключаются состоянием, без роутера (docs/02-architecture.md, §2). При запуске — шрифты
 // студии и настройки; «Меньше движения» — выбор игрока или система (ADR устава 0023, правило 6).
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -28,16 +28,19 @@ import { StationScreen } from './src/screens/StationScreen';
 import { DEFAULT_LEVEL, type Level } from './src/content/types';
 import { NO_LINEUP } from './src/engine/shift';
 import { lineupOf } from './src/engine/station';
-import { lockWeekLevel } from './src/state/station';
+import { lockWeekLevel, readStation } from './src/state/station';
 import { readBest } from './src/state/progress';
 import { bestKey, expertUnlocked, firstWeek, weekOfShift } from './src/state/week';
 import { introNote } from './src/state/stationView';
 import { cue, preloadSounds, setAmbience, setFeedback } from './src/audio/feedback';
 import { mark } from './src/state/marks';
 import { hideSplash, keepSplash } from './src/state/splash';
-import { closeShift, resumeShift, session, setCue, setPace, setSeed, setSoftOutcome, startShift, FIRST_SHIFT, savedRun, savedShift } from './src/state/session';
+import { closeShift, resumeShift, session, setCue, setPace, setSeed, setSoftOutcome, startShift, FIRST_SHIFT, savedRuns, enterRun, leaveShift, prepareSaves, flushed, type Run } from './src/state/session';
 import { DEFAULT_SETTINGS, lessMotionOf, type Settings } from './src/state/settings';
-import { loadSettings } from './src/state/storage';
+import { T } from './src/i18n';
+import { Dialog, type DialogSpec } from './src/ui/dialog';
+import { setupOf } from './src/state/free';
+import { loadSettings, retryStorage, storageBlocked, watchStorage } from './src/state/storage';
 import { FONT_FILES } from './src/ui/fonts';
 import { setLessMotion } from './src/ui/motion';
 import { setTextSize } from './src/ui/textScale';
@@ -67,17 +70,26 @@ function CrashProbe(): null {
   return null;
 }
 
+function runName(run: Run) {
+  const x = setupOf(run.setup)!;
+  return T.save.name(x.week?.day ?? T.free.day, T.pult.clock(x.start), T.level.name[run.level]);
+}
+
 export default function App() {
   // шрифты студии лежат в сборке — грузятся мгновенно; не загрузились — игра идёт системным шрифтом
   const [fontsReady, fontsError] = useFonts(FONT_FILES);
   const [screen, setScreen] = useState<Screen>('title');
+  const [ready, setReady] = useState(false);
+  const blocked = useSyncExternalStore(watchStorage, storageBlocked);
+  const [dialog, setDialog] = useState<DialogSpec | null>(null);
   const [campaign, setCampaign] = useState(!purchaseEnabled && !previewLocked);
   const allowWeek = useCallback((id: string | null) => campaign || id === firstWeek(), [campaign]);
   const offerCampaign = useCallback(() => setScreen('purchase'), []);
   useEffect(() => {
-    if (!purchaseEnabled) return;
     let alive = true;
-    void loadCampaignAccess().then(open => { if (alive) setCampaign(open); });
+    void Promise.all([prepareSaves(), loadCampaignAccess()]).then(([, open]) => {
+      if (alive) { setCampaign(open && !previewLocked); setReady(true); }
+    });
     return () => { alive = false; };
   }, []);
   // какой вызов открыт в разборе
@@ -124,15 +136,65 @@ export default function App() {
   const [freeLevel, setFreeLevel] = useState<Level>(DEFAULT_LEVEL);
   // какая неделя на станции и в итоге недели (путь к 1.0, В2а): у каждой недели своя станция
   const [week, setWeek] = useState(firstWeek());
+  const entering = useRef(false);
+  const begin = (target: Run, resume: boolean) => {
+    mark('startTap');
+    setPicked(target.setup);
+    setFreeLevel(target.level);
+    resuming.current = resume;
+    setScreen('loading');
+  };
+  const requestShift = async (id?: string, selected: Level = DEFAULT_LEVEL) => {
+    if (entering.current) return;
+    entering.current = true;
+    try {
+      const runs = await savedRuns();
+      if (!id) {
+        const choices = runs.active.filter(r => allowWeek(weekOfShift(r.setup)));
+        if (!choices.length) { offerCampaign(); return; }
+        if (choices.length === 1) { begin(choices[0], true); return; }
+        setDialog({ title: T.save.choose, actions: choices.map(r => ({ label: runName(r), onPress: () => begin(r, true) })) });
+        return;
+      }
+      const of = weekOfShift(id);
+      const level = of ? (await readStation(of)).level ?? DEFAULT_LEVEL : selected;
+      const target = { setup: id, level };
+      const plan = enterRun(runs, target, campaign);
+      if (plan.kind === 'offer') { offerCampaign(); return; }
+      if (plan.kind === 'unknown') {
+        setDialog({ title: T.save.unknown, text: T.save.preserved, actions: [], cancel: T.common.back });
+        return;
+      }
+      if (plan.kind === 'replace' || plan.kind === 'expert') {
+        const { saved } = plan;
+        const locked = plan.kind === 'expert';
+        setDialog({
+          title: locked ? T.level.expertContinue : T.save.replace,
+          text: locked ? runName(saved) : T.save.warn(runName(saved)),
+          actions: [
+            { label: T.level.resume, onPress: () => begin(saved, true) },
+            ...(!locked ? [{ label: T.save.another, kind: 'ghost' as const, onPress: () => begin(target, false) }] : []),
+          ],
+        });
+        return;
+      }
+      begin(target, plan.kind === 'resume');
+    } finally {
+      entering.current = false;
+    }
+  };
+  const loading = useRef(false);
   const onLoaded = useCallback(() => {
+    if (loading.current) return;
+    loading.current = true;
     const load = async () => {
       const of = weekOfShift(picked);
       if (!allowWeek(of)) { resuming.current = false; offerCampaign(); return; }
-      const saved = await savedRun();
-      if (resuming.current || (saved?.level === 'expert' && allowWeek(weekOfShift(saved.setup)))) {
+      if (resuming.current) {
         resuming.current = false;
         departed.current = true;
-        const x = saved?.setup === picked ? await resumeShift(settings.current.autopause) : null;
+        const x = await resumeShift(settings.current.autopause, { setup: picked, level: freeLevel }).catch(() => null);
+        if (!x) setDialog({ title: T.save.unknown, text: T.save.preserved, actions: [], cancel: T.common.back });
         setScreen(x ? 'map' : 'title');
         return;
       }
@@ -146,25 +208,31 @@ export default function App() {
       departed.current = false;
       mark('loaded');
       startShift(picked, undefined, settings.current.autopause, station ? lineupOf(station) : NO_LINEUP, station ? introNote(station, picked) : null, level);
+      await flushed();
       setInsert('start');
       setScreen('insert');
     };
-    void load();
+    void load().finally(() => { loading.current = false; });
   }, [picked, freeLevel, allowWeek, offerCampaign]);
   const toCall = useCallback(() => setScreen('call'), []);
   const toEnd = useCallback(() => setScreen('end'), []);
+  const leave = useCallback(() => {
+    void leaveShift().then(() => setScreen('title'));
+  }, []);
 
   // «Назад» на телефоне — на первый экран; с первого экрана — выход из приложения
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (blocked || entering.current || screen === 'loading') return true;
       if (screen === 'title') return false;
+      if (screen === 'map' || screen === 'end') { leave(); return true; }
       // разговор кончается решением (§3): «Назад» его не закрывает
       if (screen === 'call') return true;
       setScreen(screen === 'insert' ? 'map' : screen === 'callReview' ? 'end' : screen === 'station' || screen === 'weekEnd' || screen === 'purchase' ? 'week' : screen === 'report' ? reportBack : 'title');
       return true;
     });
     return () => sub.remove();
-  }, [screen, reportBack]);
+  }, [screen, reportBack, blocked, leave]);
 
   // фон оперативного отдела — пока идёт смена: на пульте и в разговоре (docs/08-game-design.md, §11)
   const inShift = screen === 'map' || screen === 'call';
@@ -179,7 +247,9 @@ export default function App() {
       <SafeAreaView style={styles.root}>
         <StatusBar style="light" />
         <View style={styles.root}>
-          {fontsReady || fontsError ? (
+          <Dialog spec={blocked ? { title: T.save.blocked, text: T.save.error, actions: [], cancel: T.save.retry } : dialog}
+            onClose={() => blocked ? retryStorage() : setDialog(null)} />
+          {ready && (fontsReady || fontsError) ? (
             <ErrorBoundary key={screen} onHome={() => { crashProbe = false; setScreen('title'); }} onReport={() => { crashProbe = false; setReportFrom(screen); setScreen('report'); }}>
               {screen === 'title' ? <CrashProbe /> : null}
               {/* смена экрана — короткое проявление; с «Меньше движения» — сразу (src/ui/anim.tsx) */}
@@ -188,15 +258,7 @@ export default function App() {
                 <TitleScreen
                   allowWeek={allowWeek}
                   onStart={() => setScreen('week')}
-                  onResume={() => {
-                    void savedShift().then(id => {
-                      if (!id) return;
-                      if (!allowWeek(weekOfShift(id))) { offerCampaign(); return; }
-                      setPicked(id);
-                      resuming.current = true;
-                      setScreen('loading');
-                    });
-                  }}
+                  onResume={() => void requestShift()}
                   onStation={w => { setWeek(w); setScreen('station'); }}
                   onDesk={() => setScreen('desk')}
                   onBench={() => setScreen('bench')}
@@ -211,24 +273,20 @@ export default function App() {
                 <WeekScreen
                   campaign={campaign}
                   onOffer={offerCampaign}
-                  onPick={(id, level) => {
-                    mark('startTap');
-                    setPicked(id);
-                    setFreeLevel(level ?? DEFAULT_LEVEL);
-                    setScreen('loading');
-                  }}
+                  onPick={(id, level) => void requestShift(id, level)}
                   onBack={() => setScreen('title')}
                   onWeekEnd={w => { setWeek(w); setScreen('weekEnd'); }}
                   onStation={w => { setWeek(w); setScreen('station'); }}
                 />
               ) : null}
-              {screen === 'purchase' ? <PurchaseScreen onBack={() => setScreen('week')} onOpen={() => {
+              {screen === 'purchase' ? <PurchaseScreen onBack={() => setScreen('week')} onOpen={eligible => {
                 setCampaign(true);
+                if (!eligible) setDialog({ title: T.purchase.title, text: T.purchase.restored, actions: [], cancel: T.common.back });
                 setScreen(current => current === 'purchase' ? 'week' : current);
               }} /> : null}
               {screen === 'weekEnd' ? <WeekEndScreen week={week} onWeek={() => setScreen('week')} /> : null}
               {screen === 'loading' ? <LoadingScreen shiftId={picked} onReady={onLoaded} hold={holdLoading} /> : null}
-              {screen === 'map' ? <PultScreen onBack={() => setScreen('title')} onCall={toCall} onEnd={toEnd} /> : null}
+              {screen === 'map' ? <PultScreen onBack={leave} onCall={toCall} onEnd={toEnd} /> : null}
               {screen === 'call' ? (
                 <CallScreen
                   onDone={toMap}
@@ -274,11 +332,7 @@ export default function App() {
                   week={week}
                   onWeek={() => setScreen('week')}
                   onWeekEnd={() => setScreen('weekEnd')}
-                  onNext={id => {
-                    mark('startTap');
-                    setPicked(id);
-                    setScreen('loading');
-                  }}
+                  onNext={id => void requestShift(id)}
                 />
               ) : null}
               {screen === 'callReview' && reviewed ? <CallReviewScreen id={reviewed} onBack={() => setScreen('end')} /> : null}

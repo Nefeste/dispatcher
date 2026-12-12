@@ -1,5 +1,4 @@
-// из durak: tools/test/backup.test.ts @ 296f030 — только плагин и app.json; проверки телефона нет: профиля онлайна и
-// покупок у игры нет, переезжает всё хранилище. Резервная копия Android (ADR 0010; путь к 1.0, ворота 5).
+// из durak: tools/test/backup.test.ts @ 296f030 — Android Backup, ADR 0010 и 0011.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,9 +11,8 @@ const sources = () => (readdirSync(join(ROOT, 'src'), { recursive: true }) as st
 
 describe('у каждого ключа хранилища есть решение', () => {
   test('все ключи переезжают с копией; новый ключ — решение в ADR 0010 и в этом списке', () => {
-    // ключ, который принадлежит телефону (кэш прав на покупку, номер установки), не переезжает: проверка телефона и
-    // его стирание на другом, как в «Нардах» (ADR 0010, «Когда пересмотреть»)
-    expect(Object.keys(KEYS).sort()).toEqual(['crashlog', 'current', 'history', 'progress', 'purchase', 'settings', 'station', 'week']);
+    // purchase — только старые копии. Новое право хранится вне базы.
+    expect(Object.keys(KEYS).sort()).toEqual(['continuation', 'crashlog', 'current', 'history', 'progress', 'purchase', 'settings', 'station', 'week']);
     for (const v of Object.values(KEYS)) expect(v).toMatch(/^dispatcher\.[a-z.]+\.v\d+$/);
     expect(new Set(Object.values(KEYS)).size).toBe(Object.keys(KEYS).length);
     // станция и журнал недель после первой (путь к 1.0, В2а) — те же строки хранилища, с именем недели: переезжают

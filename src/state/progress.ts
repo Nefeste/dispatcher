@@ -2,9 +2,7 @@
 // звёзд нет»). Лучше — больше экстренных в норму по доле, при равной — короче ожидание неотложных. Хранилище — ключ
 // `progress` (docs/04-data-model.md, §3), без дат.
 import type { Totals } from '../engine/totals';
-import type { Level } from '../content/types';
-import { KEYS, readRaw, writeRaw } from './storage';
-import { bestKey } from './week';
+import { KEYS, readGame, writeGame } from './storage';
 
 export type Best = Pick<Totals, 'emergency' | 'inNorm' | 'urgentMedian' | 'accepted'>;
 
@@ -25,38 +23,24 @@ function parse(raw: string | null): Record<string, Best> {
   }
 }
 
-/** Записать итог смены; вернуть прежний лучший (до этой смены) и новый ли рекорд. */
-export async function recordBest(shift: string, t: Best): Promise<{ before: Best | null; isBest: boolean }> {
-  const best = parse(await readRaw(KEYS.progress));
+/** Подготовить итог смены; вернуть прежний лучший (до этой смены) и новый ли рекорд. */
+export async function prepareBest(shift: string, t: Best) {
+  const best = parse(await readGame(KEYS.progress));
   const before = best[shift] ?? null;
   const isBest = better(t, before);
   if (isBest) {
     best[shift] = { emergency: t.emergency, inNorm: t.inNorm, urgentMedian: t.urgentMedian, accepted: t.accepted };
-    await writeRaw(KEYS.progress, JSON.stringify({ best }));
   }
+  return { before, isBest, progress: isBest ? { best } : null };
+}
+
+export async function recordBest(shift: string, t: Best) {
+  const { before, isBest, progress } = await prepareBest(shift, t);
+  if (progress) await writeGame(KEYS.progress, JSON.stringify(progress));
   return { before, isBest };
-}
-
-// итог одной смены записывается один раз: экран итога может открыться снова (из разбора вызова) или эффект — сработать
-// дважды; повторная запись сравнила бы итог сам с собой
-const recorded = new Map<string, Promise<{ before: Best | null; isBest: boolean }>>();
-
-/** `recordBest` один раз на смену (`key` — смена и её зерно); повторно — тот же ответ. */
-export function recordBestOnce(key: string, shift: string, t: Best): Promise<{ before: Best | null; isBest: boolean }> {
-  let p = recorded.get(key);
-  if (!p) {
-    p = recordBest(shift, t);
-    recorded.set(key, p);
-  }
-  return p;
-}
-
-export function recordShiftBestOnce(shift: string, seed: number, level: Level, t: Best) {
-  const key = bestKey(shift, level);
-  return recordBestOnce(`${key}:${seed}`, key, t);
 }
 
 /** Лучшие итоги всех смен. */
 export async function readBest(): Promise<Record<string, Best>> {
-  return parse(await readRaw(KEYS.progress));
+  return parse(await readGame(KEYS.progress));
 }

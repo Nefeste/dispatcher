@@ -15,8 +15,7 @@ import { mistakeText, mistakeWhy, tierWord } from './reviewWords';
 import { reviewView } from '../state/reviewView';
 import { shiftSnapshot } from '../scenes/snapshot';
 import { DEFAULT_LEVEL } from '../content/types';
-import { type Best, recordShiftBestOnce } from '../state/progress';
-import { recordShiftOnce } from '../state/station';
+import type { Best } from '../state/progress';
 import { softOutcome, useSession } from '../state/session';
 import { saveImage } from '../ui/saveImage';
 import { FORM, GLASS, UI } from '../scenes/palette';
@@ -68,7 +67,7 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
   // смена недели: итог — на станцию (срез, С2), дальше — «К станции»
   const x = useSession();
   const view = useMemo(() => (x ? reviewView(x.ctx, x.s) : null), [x]);
-  // лучший итог этой смены — до этой; записывается один раз, когда открыт итог
+  // Сессия уже записывает итог. Экран только показывает его.
   const [best, setBest] = useState<{ before: Best | null; isBest: boolean } | null>(null);
   const [snap, setSnap] = useState<string | null>(null);
   const title = useSkiaFont(Onest_500Medium, 44);
@@ -76,14 +75,13 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
   const small = useSkiaFont(Onest_400Regular, 26);
   const shift = x?.ctx.setup.id;
   const seed = x?.s.seed;
-  const totals = view?.totals;
   const level = x?.ctx.setup.level ?? DEFAULT_LEVEL;
   useEffect(() => {
-    if (!shift || seed === undefined || !totals) return;
+    if (!x?.result) return;
     let alive = true;
-    void recordShiftBestOnce(shift, seed, level, totals).then(r => { if (alive) setBest(r); });
+    void x.result.then(r => { if (alive) setBest(r); });
     return () => { alive = false; };
-  }, [shift, seed, level, totals]);
+  }, [x]);
   // конец смены — три тихие ноты, один раз на смену (возврат из разбора вызова их не повторяет)
   useEffect(() => {
     if (!shift || seed === undefined) return;
@@ -92,11 +90,6 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
     chimed = key;
     cue('done');
   }, [shift, seed]);
-  useEffect(() => {
-    // итог смены недели — на станцию один раз (повтор пройденной смены станцию не меняет)
-    if (!x || !x.s.over || !x.ctx.setup.week) return;
-    void recordShiftOnce(x.ctx, x.s);
-  }, [x]);
   if (!view || !x) return null;
   const t = view.totals;
   const minutes = Math.max(1, Math.round(x.played / 60_000));
@@ -126,9 +119,9 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
       testID="end"
       footer={
         <>
-          <Button label={w.week ? T.week.toStation : T.week.toWeek} onPress={onHome} testID="end-home" />
+          <Button label={w.week ? T.week.toStation : T.week.toWeek} disabled={!best} onPress={onHome} testID="end-home" />
           <View style={styles.actions}>
-            {level !== 'expert' ? <View style={styles.half}><Button label={T.review.again} kind="ghost" small onPress={onAgain} testID="review-again" /></View> : null}
+            {level !== 'expert' ? <View style={styles.half}><Button label={T.review.again} kind="ghost" small disabled={!best} onPress={onAgain} testID="review-again" /></View> : null}
             <View style={styles.half}><Button label={T.end.snapshot} kind="ghost" small onPress={onSnapshot} disabled={!title || !body || !small} testID="end-snapshot" /></View>
           </View>
           {snap ? <Txt dim style={styles.center} testID="end-snapshot-done">{snap}</Txt> : null}

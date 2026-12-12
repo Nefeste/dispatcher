@@ -1,13 +1,14 @@
-// Хранилище на телефоне (AsyncStorage, docs/04-data-model.md §3). Не прочиталось — игра идёт без него;
-// не записалось — значение живёт, пока приложение открыто. По образцу shelter: src/state/storage.ts @ 396daee.
+// Для прогресса обязательны readGame/writeGame с повтором. Для настроек и диагностики — readRaw/writeRaw. По образцу shelter: src/state/storage.ts @ 396daee.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_SETTINGS, type Settings, parseSettings } from './settings';
 
 /** Ключи хранилища — с версией: изменился смысл — новый ключ и шаг миграции (docs/04-data-model.md). */
 export const KEYS = {
   settings: 'dispatcher.settings.v1',
+  /** До 0.40.0. Только удаление, доступ по этому ключу не выдаётся. */
   purchase: 'dispatcher.purchase.v1',
   current: 'dispatcher.shift.current.v1',
+  continuation: 'dispatcher.shift.continuation.v1',
   history: 'dispatcher.shift.history.v1',
   progress: 'dispatcher.progress.v1',
   /** станция недели: фонд, свои бригады, укладки, журнал фонда, письмо (срез, часть С2) */
@@ -48,3 +49,39 @@ export async function loadSettings(): Promise<Settings> {
 export async function saveSettings(s: Settings): Promise<void> {
   await writeRaw(KEYS.settings, JSON.stringify(s));
 }
+
+// Потерю прогресса нельзя маскировать под чистую установку. Повторяем ровно ту операцию,
+// которая не удалась. Один общий запрос игроку даже при параллельном чтении недель.
+let retry: { wait: Promise<void>; resume: () => void } | null = null;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach(fn => fn());
+export function watchStorage(fn: () => void) {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+export const storageBlocked = () => retry !== null;
+export function retryStorage() {
+  retry?.resume();
+  retry = null;
+  notify();
+}
+
+async function reliable<T>(attempt: () => Promise<T>): Promise<T> {
+  for (;;) {
+    try {
+      return await attempt();
+    } catch {
+      if (!retry) {
+        let resume!: () => void;
+        const wait = new Promise<void>(resolve => { resume = resolve; });
+        retry = { wait, resume };
+        notify();
+        await wait;
+      } else await retry.wait;
+    }
+  }
+}
+
+export const readGame = (key: string) => reliable(() => AsyncStorage.getItem(key));
+export const writeGame = (key: string, raw: string | null) =>
+  reliable(() => raw === null ? AsyncStorage.removeItem(key) : AsyncStorage.setItem(key, raw));
