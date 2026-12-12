@@ -389,12 +389,17 @@ try {
           }
         }
       }
+    } else if (await visible('ask-own')) {
+      await tap('ask-own');
+    } else if (await visible('crew-card-close')) {
+      await tap('crew-card-close');
     } else if (await visible('report')) {
       if (!shotReport) { await snap(page, 'report'); shotReport = true; }
       if (await tap('report-h-0')) reports++;
     } else if (await visible('call-crews')) {
-      // каждый третий — подождёт: потом его пошлют с пульта
-      if (calls % 3 === 0 || !(await visible('call-crew-0'))) { if (await tap('call-hold')) held++; }
+      // Один раз оставляем вызов ждать для проверки перезвона. Повторный звонок открывает
+      // выбор бригады сразу, без новой формы и без увеличения calls.
+      if ((!held && calls === 3) || !(await visible('call-crew-0'))) { if (await tap('call-hold')) held++; }
       else await tap('call-crew-0');
     } else if (await visible('call')) {
       await tap('call-q-q.conscious');
