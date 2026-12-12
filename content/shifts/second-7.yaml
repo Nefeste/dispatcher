@@ -6,6 +6,7 @@ length: 14400
 season: winter
 flow: 95
 clinic: true
+event: { kind: hospital, hospital: hosp.73, from: 3600, until: 7200 }
 crews:
   - { id: crew.1, kind: crew.general, base: base.av-north }
   - { id: crew.2, kind: crew.general, base: base.av-south }

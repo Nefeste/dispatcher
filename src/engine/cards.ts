@@ -1,5 +1,6 @@
 // Сообщение и происшествие — разные записи. Только больной участвует в исходах.
 // Перевозка и дополнительная поездка очевидца занимают бригаду без нового пациента.
+import { hospitalsAt } from './events';
 import { Rng } from './core/rng';
 import { free, nodeNow, type Crew } from './crews';
 import type { CallAddress, CallRec, Shift, ShiftCtx } from './shift';
@@ -61,7 +62,7 @@ export function transfer(ctx: ShiftCtx, s: Shift, rng: Rng): Card | undefined {
   if (hour < 8 || hour >= 20 || !s.crews.some(c => c.kind === 'crew.general')) return;
   const n = s.cards?.filter(k => k.source === 'transfer').length ?? 0;
   if (n >= 2 || (n && s.n < 24)) return;
-  const hospitals = ctx.city.hospitals;
+  const hospitals = hospitalsAt(ctx, s.t);
   if (hospitals.length < 2) return;
   const from = hospitals[rng.int(hospitals.length)];
   const rest = hospitals.filter(h => h !== from);

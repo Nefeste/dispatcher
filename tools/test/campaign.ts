@@ -23,7 +23,7 @@ export interface Recording {
   state: string; review: string; fund: number; kits: string; station: string; journal: string;
 }
 export interface Campaign {
-  flow: 1 | 2 | 3; addressRules: AddressRules;
+  flow: 1 | 2 | 3 | 4; addressRules: AddressRules;
   weeks: { id: string; runs: Recording[]; final: string }[];
 }
 
@@ -37,7 +37,8 @@ export function campaign(source?: Campaign): Campaign {
     const best: Record<string, Best> = {};
     const runs = shifts.map(({ id }, i) => {
       const base = shiftCtx(DB, MED, id, map);
-      const ctx = { ...base, addressRules, incidents: (!source || source.flow === 3) && base.incidents };
+      const setup = !source || source.flow === 4 ? base.setup : { ...base.setup, event: undefined };
+      const ctx = { ...base, setup, addressRules, incidents: (!source || source.flow >= 3) && base.incidents };
       const lineup = lineupOf(station);
       const old = source?.weeks[w].runs[i];
       const seed = old?.seed ?? 101 + i;
@@ -60,9 +61,10 @@ export function campaign(source?: Campaign): Campaign {
     });
     return { id: week.id, runs, final: fingerprint(weekEnd(station, journal, best, DB, week.id)) };
   });
-  return { flow: source?.flow ?? 3, addressRules, weeks };
+  return { flow: source?.flow ?? 4, addressRules, weeks };
 }
 
 export const currentFixture = join(import.meta.dir, 'fixtures/campaign-042.json');
 export const cardsFixture = join(import.meta.dir, 'fixtures/campaign-044.json');
-if (import.meta.main && process.argv.includes('--write')) writeFileSync(cardsFixture, JSON.stringify(campaign()) + '\n');
+export const eventsFixture = join(import.meta.dir, 'fixtures/campaign-045.json');
+if (import.meta.main && process.argv.includes('--write')) writeFileSync(eventsFixture, JSON.stringify(campaign()) + '\n');

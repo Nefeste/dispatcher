@@ -12,6 +12,7 @@ import { cue } from '../audio/feedback';
 import { T } from '../i18n';
 import type { ReviewRow } from '../state/reviewView';
 import { mistakeText, mistakeWhy, tierWord } from './reviewWords';
+import { eventView } from '../state/eventView';
 import { cardHistory } from '../state/cardView';
 import { reviewView } from '../state/reviewView';
 import { shiftSnapshot } from '../scenes/snapshot';
@@ -155,6 +156,10 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
           <Txt>{x.s.cards?.some(k => k.error === 'order') ? T.cards.errors.order : T.review.noMistakes}</Txt>
         )}
       </Card>
+      {x.ctx.setup.event ? <Card testID="event-history">
+        <Overline>{T.events.history}</Overline>
+        <Txt>{eventView(x.ctx, x.s.t)?.plan}</Txt>
+      </Card> : null}
       {x.s.cards?.length ? <Card testID="dispatch-history">
         <Overline>{T.cards.log}</Overline>
         {cardHistory(x.ctx, x.s).map(k => <View key={k.id} style={{ gap: 4 }}>

@@ -6,7 +6,7 @@ import { advance, apply, newShift, nextEvent, replay } from '../../src/engine/sh
 import { callView } from '../../src/state/callView';
 import { pultView } from '../../src/state/pultView';
 import { shiftContext } from '../../src/state/session';
-import { type Campaign, campaign, cardsFixture, currentFixture, fixture } from './campaign';
+import { type Campaign, campaign, eventsFixture, cardsFixture, currentFixture, fixture } from './campaign';
 import { compare } from '../sim/next-choice';
 import { hasChoice, pauses, percentile } from '../sim/pace';
 
@@ -25,6 +25,12 @@ test('поток 2 — обе недели с уточнением адреса,
 test('поток 3 — обе недели с карточками и сообщениями очевидцев', () => {
   const data: Campaign = JSON.parse(readFileSync(cardsFixture, 'utf8'));
   expect(data.flow).toBe(3);
+  expect(campaign(data)).toEqual(data);
+}, 60000);
+
+test('поток 4 — обе недели с ограничениями по времени', () => {
+  const data: Campaign = JSON.parse(readFileSync(eventsFixture, 'utf8'));
+  expect(data.flow).toBe(4);
   expect(campaign(data)).toEqual(data);
 }, 60000);
 

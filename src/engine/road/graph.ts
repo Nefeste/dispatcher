@@ -3,6 +3,8 @@
 import type { MapData } from '../../map/format';
 
 export interface Road {
+  /** Временная организация движения на подъездах к закрытому мосту. */
+  detour?: { blocked: number; road: Road };
   /** узлов */
   n: number;
   /** исходящие: рёбра узла v — fEdge[fStart[v] .. fStart[v+1]), куда — fTo */

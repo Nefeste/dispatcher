@@ -105,6 +105,19 @@ export function clinicLife(ctx: ShiftCtx, s: Shift): Visit[] {
       if (node === null) continue;
       const stay = Rng.seeded(s.seed).fork('stay:' + c.id).range(15, 30) * MIN;
       v = visit(roads(ctx, k.at), c.id, node, k.arrive, stay, c.id, k.at);
+      // У врача фиксирован час визита. Заранее строим каждое плечо в обход,
+      // если проезд может попасть в интервал перекрытия.
+      const e = ctx.setup.event;
+      if (e?.kind === 'bridge') {
+        const from = e.from * 1000, until = e.until * 1000;
+        const outward = v.arrive > from && v.start < until;
+        const back = v.end > from && v.leave < until;
+        if (outward || back) {
+          const bypass = visit(roads(ctx, from), c.id, node, k.arrive, stay, c.id, k.at);
+          if (outward) v = { ...v, there: bypass.there, start: bypass.start };
+          if (back) v = { ...v, home: bypass.home, end: bypass.end };
+        }
+      }
       transfers.set(k, v);
     }
     // Только после звонка врача знаем, что он ждёт скорую. До этого исход не читаем.

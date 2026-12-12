@@ -6,7 +6,8 @@ import { callNo, crewNo } from '../../state/callView';
 import { T } from '../../i18n';
 import { ProgramPanel, type PanelRow } from '../panel';
 
-export function DispatchPanel({ ctx, s, card, act }: {
+export function DispatchPanel({ ctx, s, card, act, conditions }: {
+  conditions?: string;
   ctx: ShiftCtx; s: Shift; card: Card; act: (cmd: CardCommand) => void;
 }) {
   const { source, id } = card;
@@ -39,7 +40,7 @@ export function DispatchPanel({ ctx, s, card, act }: {
       }
     }
   }
-  return <ProgramPanel testID={'dispatch-' + source} title={headline(ctx, card)}
+  return <ProgramPanel conditions={conditions} testID={'dispatch-' + source} title={headline(ctx, card)}
     lead={lines.join('\n\n')} rows={rows} empty={clarify ? undefined : T.crews.none} note={voice ? w.emergency : undefined}
     actions={source === 'road' ? [] : [
       ...(clarify ? [{ label: w.clarify, testID: 'dispatch-check', onPress: () => act({ c: 'card', id, action: 'check' }) }] : []),

@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { activeCard, incoming } from '../engine/cards';
+import { eventView } from '../state/eventView';
 import { description } from '../state/cardView';
 import { DispatchPanel } from '../scenes/pult/DispatchPanel';
 import { CLINIC_HOURS } from '../engine/rules';
@@ -139,7 +140,9 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   const hint = pultHint(ctx, s);
   const district = T.map.districts[ctx.city.map];
   const closed = ctx.setup.hospitalClosed && ctx.db.cities[ctx.setup.city].hospitals.find(h => h.id === ctx.setup.hospitalClosed);
+  const event = eventView(ctx, s.t);
   const conditions = [
+    ...(event?.current ? [event.current] : []),
     ...(ctx.setup.weather ? [T.intro.weather[ctx.setup.weather]] : []),
     ...(closed ? [T.intro.hospitalClosed(closed.name)] : []),
   ];
@@ -152,13 +155,13 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       <ProgramPanel
         testID="intro"
         title={T.intro.lines[0]}
-        lead={[...(district ? [T.intro.district(district)] : []), ...conditions, T.intro.lines[1], T.intro.lines[2], ...(ctx.setup.id === 'shift.week-3' ? [T.visits.intro] : []), ...(x.note ? [T.intro.consequence(x.note.n, x.note.inquiries, x.note.refusals)] : [])].join('\n\n')}
+        lead={[...(district ? [T.intro.district(district)] : []), ...conditions, ...(event ? [ctx.setup.event?.kind === 'bridge' ? T.events.detour : T.events.agreed] : []), T.intro.lines[1], T.intro.lines[2], ...(ctx.setup.id === 'shift.week-3' ? [T.visits.intro] : []), ...(x.note ? [T.intro.consequence(x.note.n, x.note.inquiries, x.note.refusals)] : [])].join('\n\n')}
         rows={[]}
         actions={[{ label: T.intro.go, onPress: dismissIntro, testID: 'intro-go' }]}
       />
     );
   } else if (card) {
-    panel = <DispatchPanel ctx={ctx} s={s} card={card} act={cmd => {
+    panel = <DispatchPanel conditions={weather} ctx={ctx} s={s} card={card} act={cmd => {
       if (!command(cmd) && cmd.action === 'voice') onCall();
     }} />;
   } else if (view.ask && view.ask.kind === 'resus') {
@@ -214,7 +217,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
         testID="report"
         conditions={weather}
         title={T.report.head(r.crew, r.no)}
-        lead={T.report.says(r.diagnosis)}
+        lead={[T.report.says(r.diagnosis), event?.active && event.current].filter(Boolean).join('\n')}
         note={T.report.auto(r.left)}
         rows={r.hospitals.map((h, i) => ({
           key: h.id,

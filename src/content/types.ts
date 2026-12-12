@@ -89,7 +89,14 @@ export function isLevel(value: unknown): value is Level {
   return LEVELS.some(level => level === value);
 }
 
+// Интервал в секундах с начала смены. Левая граница включена, правая — нет.
+export type ShiftEvent = { from: number; until: number } & (
+  { kind: 'bridge'; bridge: 'molitovsky' } |
+  { kind: 'hospital'; hospital: string; profile?: Profile }
+);
+
 export interface ShiftSetup {
+  event?: ShiftEvent;
   /** У сохранений до В4у — «Обычно». */
   level?: Level;
   id: string;

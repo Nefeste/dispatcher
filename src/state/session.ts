@@ -218,7 +218,7 @@ interface Save {
   seed: number;
   t: number;
   log: Logged[];
-  flow?: 1 | 2 | 3;
+  flow?: 1 | 2 | 3 | 4;
   addressRules?: AddressRules;
   level?: Level;
   /** Прежние поля сохранения для совместимости. */
@@ -261,8 +261,9 @@ export async function resumeShift(autopause = true, expected?: Run): Promise<Ses
   const sv = raw ? parseSave(raw) : null;
   if (!sv || (expected && (expected.setup !== sv.setup || expected.level !== (sv.level ?? DEFAULT_LEVEL)))) return null;
   const base = atLevel(ctxOf(sv.setup), sv.level ?? DEFAULT_LEVEL);
-  const addressRules = sv.flow === 3 || sv.flow === 2 ? 'clarify' : sv.addressRules ?? (sv.addressFlow === true ? 'flow' : sv.addressLesson === true ? 'lesson' : 'original');
-  const ctx: ShiftCtx = { ...base, addressRules, incidents: sv.flow === 3 && base.incidents };
+  const addressRules = sv.flow === 4 || sv.flow === 3 || sv.flow === 2 ? 'clarify' : sv.addressRules ?? (sv.addressFlow === true ? 'flow' : sv.addressLesson === true ? 'lesson' : 'original');
+  const setup = sv.flow === 4 ? base.setup : { ...base.setup, event: undefined };
+  const ctx: ShiftCtx = { ...base, setup, addressRules, incidents: (sv.flow === 4 || sv.flow === 3) && base.incidents };
   const s = replay(ctx, sv.seed, sv.log, lineupFrom(sv.lineup));
   if (sv.t > s.t) advanceShift(ctx, s, sv.t - s.t);
   cur = { ctx, s, log: sv.log, speed: 0, looked: s.notices.length, autopause: autopause && sv.level !== 'expert', resume: null, intro: false, note: null, played: sv.played ?? 0, v: 0 };
@@ -287,7 +288,7 @@ function save(): void {
     writes = x.result.then(() => undefined);
     return;
   }
-  const sv: Save = { v: SAVE_V, setup: x.ctx.setup.id, seed: x.s.seed, t: x.s.t, log: x.log, played: x.played, lineup: x.s.lineup, flow: x.ctx.incidents ? 3 : (x.ctx.addressRules ?? CURRENT_ADDRESS_RULES) === 'clarify' ? 2 : 1, addressRules: x.ctx.addressRules ?? CURRENT_ADDRESS_RULES };
+  const sv: Save = { v: SAVE_V, setup: x.ctx.setup.id, seed: x.s.seed, t: x.s.t, log: x.log, played: x.played, lineup: x.s.lineup, flow: x.ctx.setup.event ? 4 : x.ctx.incidents ? 3 : (x.ctx.addressRules ?? CURRENT_ADDRESS_RULES) === 'clarify' ? 2 : 1, addressRules: x.ctx.addressRules ?? CURRENT_ADDRESS_RULES };
   if (x.ctx.setup.level) sv.level = x.ctx.setup.level;
   const raw = JSON.stringify(sv);
   writes = writes.then(() => writeGame(runSlot(sv.setup), raw));

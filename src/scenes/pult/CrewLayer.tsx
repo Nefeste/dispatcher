@@ -1,5 +1,6 @@
 // Слой смены на карте пульта (части П3, П5): подстанции, больницы, вызовы, пути едущих бригад и сами бригады.
 // Место бригад — общее значение `pos` (x, y по очереди), его каждый кадр пишет экран пульта.
+import { activeEvent, MOLITOVSKY } from '../../engine/events';
 import { labelsFor } from '../../map/districts';
 import { Onest_600SemiBold } from '@expo-google-fonts/onest/600SemiBold';
 import { type SkPath, Skia } from '@shopify/react-native-skia';
@@ -15,7 +16,7 @@ import { T } from '../../i18n';
 import { clinicOpen, knownCallNode } from '../../engine/shift';
 import { useLessMotion } from '../../ui/motion';
 import type { Visit } from '../../state/clinicLife';
-import { ClinicMark, DoctorMark, DistrictMark, CallMark, CrewMark, PlaceMark, RouteLine } from '../../ui/map/Marks';
+import { RestrictionMark, ClinicMark, DoctorMark, DistrictMark, CallMark, CrewMark, PlaceMark, RouteLine } from '../../ui/map/Marks';
 import { CREW, FORM_MARK, UNDECIDED } from '../../ui/map/palette';
 import { slots } from './slots';
 
@@ -59,6 +60,8 @@ export function CrewLayer({ ctx, shift, pos, zoom, visits }: { visits: Visit[]; 
     if (blink.get() !== b) blink.set(b);
   }, true);
   const { map, city } = ctx;
+  const event = activeEvent(ctx.setup, shift.t);
+  const span = MOLITOVSKY[0];
   const off = slots(shift.crews);
   // вызов на карте — пока его ждут, бригада едет к нему или работает на нём
   const active = shift.calls.filter(c => c.state !== 'ring' && c.state !== 'done' && c.state !== 'transport' && c.state !== 'hospital');
@@ -69,7 +72,12 @@ export function CrewLayer({ ctx, shift, pos, zoom, visits }: { visits: Visit[]; 
       {visits.map((v, i) => <DoctorMark key={v.id} i={shift.crews.length + i} pos={pos} zoom={zoom} />)}
       {labelsFor(map).map(d => <DistrictMark key={d.index} {...d} zoom={zoom} font={font} />)}
       {shift.crews.map(c => (c.route ? <RouteOf key={`r${c.id}`} map={map} route={c.route} zoom={zoom} color={colorOf(c)} /> : null))}
-      {city.hospitals.map(h => <PlaceMark key={h.id} x={at(h.node)[0]} y={at(h.node)[1]} zoom={zoom} kind="hospital" font={font} />)}
+      {event?.kind === 'bridge' ? <RestrictionMark zoom={zoom}
+        x={(map.nodes.x[map.edges.a[span]] + map.nodes.x[map.edges.b[span]]) / 2}
+        y={(map.nodes.y[map.edges.a[span]] + map.nodes.y[map.edges.b[span]]) / 2} /> : null}
+      {city.hospitals.map(h => event?.kind === 'hospital' && h.id === event.hospital
+        ? <RestrictionMark key={h.id} x={at(h.node)[0]} y={at(h.node)[1]} zoom={zoom} partial={!!event.profile} />
+        : <PlaceMark key={h.id} x={at(h.node)[0]} y={at(h.node)[1]} zoom={zoom} kind="hospital" font={font} />)}
       {city.bases.map(b => <PlaceMark key={b.id} x={at(b.node)[0]} y={at(b.node)[1]} zoom={zoom} kind="base" font={font} />)}
       {active.map(c => {
         const node = knownCallNode(c);

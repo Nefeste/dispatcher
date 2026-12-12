@@ -31,6 +31,14 @@ describe('содержание', () => {
     const dir = mkdtempSync(join(tmpdir(), 'content-'));
     try {
       cpSync(join(root, 'content'), dir, { recursive: true });
+      for (const [name, before, after] of [
+        ['week-6', 'until: 5400', 'until: 4500'],
+        ['second-7', 'hospital: hosp.73', 'hospital: hosp.71'],
+        ['second-4', 'profile: infect', 'profile: stroke'],
+      ]) {
+        const path = join(dir, 'shifts', name + '.yaml');
+        writeFileSync(path, readFileSync(path, 'utf8').replace(before, after));
+      }
       const city = readFileSync(join(dir, 'cities/proto.yaml'), 'utf8')
         .replace('Поликлиника № 64', '1-е Поликлиническое отделение больницы №10')
         .replace('Городская больница № 63', 'Городская больница №4')
@@ -62,6 +70,9 @@ describe('содержание', () => {
       expect(errors.some(e => e.includes('clinic.64 carries the name of a real institution'))).toBe(true);
       expect(errors.some(e => e.includes('real institution'))).toBe(true);
       expect(errors.some(e => e.includes('from the nearest road'))).toBe(true);
+      for (const message of ['invalid event interval', 'event leaves no', 'invalid hospital event']) {
+        expect(errors.some(e => e.includes(message))).toBe(true);
+      }
       expect(errors.some(e => e.includes('unknown kind'))).toBe(true);
       expect(errors.some(e => e.includes('sym.cough: says.present.self needs at least 3 wordings, has 2'))).toBe(true);
       expect(errors.some(e => e.includes('caller.self: nothing needs at least 3 wordings, has 1'))).toBe(true);

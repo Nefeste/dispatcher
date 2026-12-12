@@ -5,6 +5,7 @@
 // смена с теми же командами — тот же итог байт в байт. Состояние меняется на месте, `rev` растёт с каждым событием и
 // каждой принятой командой — по нему экран знает, что перерисовать; ход часов без событий его не меняет: часы экран
 // берёт из `t` (0.10.1 — раньше `rev` рос на каждом кадре, и пульт пересобирался целиком 60–120 раз в секунду). Сохранение — зерно и команды с их временем (src/state/session.ts).
+import { activeEvent, detour, hospitalsAt, MOLITOVSKY, nextChange, shiftRoad } from './events';
 import { activeCard, available, confirmed, dispatchInfo, enqueue, transfer, witnesses, type Card, type CardCommand } from './cards';
 import { location } from '../i18n/location';
 import { otherHouse, prepareReply, type Reply } from './location';
@@ -14,7 +15,7 @@ import { type CallTruth, newCall } from './callers';
 import { Rng } from './core/rng';
 import { atBase, atHospital, type Crew, crewAtBase, crewNext, free, home, hourPct, nodeNow, onScene, restocked, send, toHospital, used } from './crews';
 import { gapAfter } from './flow';
-import { edgeTimes, type Road, roadOf } from './road/graph';
+import { edgeTimes, type Road } from './road/graph';
 import { arrival, passed } from './road/pos';
 import { FAR, search } from './road/route';
 import {
@@ -56,15 +57,21 @@ export function shiftCtx(db: Db, med: ContentDb, setupId: string, map: MapData, 
   const city = setup.hospitals || setup.hospitalClosed
     ? { ...all, hospitals: all.hospitals.filter(h => (!setup.hospitals || setup.hospitals.includes(h.id)) && h.id !== setup.hospitalClosed) }
     : all;
-  return { db, med, setup, city, map, incidents: /^shift\.(week-[3-7]|second-|free\.)/.test(setup.id), road: roadOf(map), times: new Map() };
+  return { db, med, setup, city, map, incidents: /^shift\.(week-[3-7]|second-|free\.)/.test(setup.id), road: shiftRoad(map, setup), times: new Map() };
 }
 
 /** Время рёбер по часу суток и погоде смены. */
 export function timesAt(ctx: ShiftCtx, t: number): Uint32Array {
   const hour = hourPct(ctx.db.roads.hours, ctx.setup.start + Math.floor(t / 1000));
   const pct = ctx.setup.weather ? Math.round(hour * WEATHER_SPEED[ctx.setup.weather] / 100) : hour;
-  let x = ctx.times.get(pct);
-  if (!x) ctx.times.set(pct, (x = edgeTimes(ctx.road, ctx.db.roads.kmh, pct)));
+  const closed = activeEvent(ctx.setup, t)?.kind === 'bridge';
+  const key = closed ? -pct : pct;
+  let x = ctx.times.get(key);
+  if (!x) {
+    x = edgeTimes(ctx.road, ctx.db.roads.kmh, pct);
+    if (closed) for (const edge of MOLITOVSKY) x[edge] = FAR;
+    ctx.times.set(key, x);
+  }
   return x;
 }
 
@@ -542,12 +549,17 @@ function typical(ctx: ShiftCtx, truth: CallTruth): boolean {
 }
 
 /** Ближайшая больница профиля болезни от места вызова; нет такой — общего профиля; нет и её — любая. */
+export function reportHospitals(ctx: ShiftCtx, s: Shift, call: CallRec) {
+  return hospitalsAt(ctx, s.t, ctx.db.phone.conditions[call.truth.condition].hospital);
+}
+
 export function suggestHospital(ctx: ShiftCtx, s: Shift, call: CallRec): string {
   const tree = search(ctx.road, timesAt(ctx, s.t), call.node);
   const want = ctx.db.phone.conditions[call.truth.condition].hospital;
+  const hospitals = reportHospitals(ctx, s, call);
   const best = (ok: (h: City['hospitals'][number]) => boolean) =>
-    ctx.city.hospitals.filter(h => ok(h) && tree.dist[h.node] !== FAR).sort((a, b) => tree.dist[a.node] - tree.dist[b.node] || a.id.localeCompare(b.id))[0];
-  return (best(h => h.profiles.includes(want)) ?? best(h => h.profiles.includes('general')) ?? best(() => true) ?? ctx.city.hospitals[0]).id;
+    hospitals.filter(h => ok(h) && tree.dist[h.node] !== FAR).sort((a, b) => tree.dist[a.node] - tree.dist[b.node] || a.id.localeCompare(b.id))[0];
+  return (best(h => h.profiles.includes(want)) ?? best(h => h.profiles.includes('general')) ?? best(() => true) ?? hospitals[0]).id;
 }
 
 function goToHospital(ctx: ShiftCtx, s: Shift, call: CallRec, crew: Crew, hospital: string): void {
@@ -591,7 +603,9 @@ function crewEvent(ctx: ShiftCtx, s: Shift, crew: Crew): void {
       setCrew(s, onScene(crew, ready));
     } else if (job.phase === 'drive' && crew.state === 'scene') {
       const dest = ctx.city.hospitals.find(h => h.id === job.to)!;
-      const route = toHospital(ctx.road, timesAt(ctx, job.arrived!), crew, dest.node, s.t)!;
+      const initial = timesAt(ctx, job.arrived!);
+      const changed = MOLITOVSKY.some(e => (initial[e] === FAR) !== (times[e] === FAR));
+      const route = toHospital(ctx.road, changed ? times : initial, crew, dest.node, s.t)!;
       job.phase = 'transport';
       setCrew(s, route);
     } else if (job.phase === 'transport') {
@@ -824,7 +838,7 @@ function own(ctx: ShiftCtx, s: Shift, call: CallRec, answer: 'own' | 'auto'): vo
 /** Когда следующее событие смены; FAR — нет. */
 function nextAt(ctx: ShiftCtx, s: Shift): number {
   const end = lengthOf(ctx);
-  let t = FAR;
+  let t = nextChange(ctx.setup, s.t);
   const script = ctx.setup.script[s.script];
   if (script) t = Math.min(t, script.at * 1000);
   else if (s.nextRing < end) t = Math.min(t, s.nextRing);
@@ -848,6 +862,24 @@ function fireAll(ctx: ShiftCtx, s: Shift): void {
   const t = s.t;
   const end = lengthOf(ctx);
   const script = ctx.setup.script[s.script];
+  const event = ctx.setup.event;
+  if (event && (event.from * 1000 === t || event.until * 1000 === t)) {
+    if (event.kind === 'bridge' && t === event.from * 1000) {
+      const times = timesAt(ctx, t);
+      for (const crew of s.crews) if (crew.route) {
+        const path = detour(ctx.road, times, crew.route, t);
+        if (path === crew.route) continue;
+        crew.route = path;
+        const trail = s.trail.slice().reverse().find(x => x.crew === crew.id);
+        if (trail) {
+          trail.nodes = Array.from(path.nodes);
+          trail.edges = Array.from(path.edges);
+        }
+      }
+    }
+    // Смена условий может произойти во время доклада. Обновить до автоответа.
+    for (const c of s.calls) if (c.state === 'report') c.suggested = suggestHospital(ctx, s, c);
+  }
   if (script && script.at * 1000 === t) {
     s.script += 1;
     ring(ctx, s, script);
@@ -1324,7 +1356,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       const call = callOf(s, cmd.call);
       if (!call) return 'unknown';
       if (call.state !== 'report') return 'notReport';
-      if (!ctx.city.hospitals.some(h => h.id === cmd.hospital)) return 'unknown';
+      if (!reportHospitals(ctx, s, call).some(h => h.id === cmd.hospital)) return 'unknown';
       goToHospital(ctx, s, call, crewOf(s, call.crew!)!, cmd.hospital);
       s.rev += 1;
       return null;

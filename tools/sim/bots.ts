@@ -5,7 +5,7 @@ import { activeCard, confirmed, waitingCards } from '../../src/engine/cards';
 import { free } from '../../src/engine/crews';
 import { formByKnown } from '../../src/engine/form';
 import { FAR } from '../../src/engine/road/route';
-import { advance, apply, asking, cardOptions, callOf, clinicOpen, type Command, crewOptions, type Lineup, type Logged, newShift, nextEvent, type Shift, type ShiftCtx } from '../../src/engine/shift';
+import { reportHospitals, advance, apply, asking, cardOptions, callOf, clinicOpen, type Command, crewOptions, type Lineup, type Logged, newShift, nextEvent, type Shift, type ShiftCtx } from '../../src/engine/shift';
 
 export interface Bot {
   name: string;
@@ -104,7 +104,7 @@ export function botMove(ctx: ShiftCtx, s: Shift, bot: Bot): Command | null {
   }
   const report = s.calls.find(c => c.state === 'report');
   if (report) {
-    const hospital = bot.hospital === 'last' ? ctx.city.hospitals[ctx.city.hospitals.length - 1].id : report.suggested!;
+    const hospital = bot.hospital === 'last' ? reportHospitals(ctx, s, report).at(-1)!.id : report.suggested!;
     return { c: 'hospital', call: report.id, hospital };
   }
   // ждущие: экстренные — первыми, по времени звонка; неотложные — когда экстренные не ждут и есть запас

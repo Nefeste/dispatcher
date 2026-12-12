@@ -9,6 +9,7 @@ import { basename, join } from 'node:path';
 import { parse } from 'yaml';
 import type { ContentDb } from '../../src/content/med';
 import { type Base, type City, type CrewKind, type Db, type Flow, type Hospital, LEVELS, type LevelRule, type Place, PROFILES, type Profile, type Roads, type ShiftSetup, type WeekDef } from '../../src/content/types';
+import { MOLITOVSKY, shiftRoad } from '../../src/engine/events';
 import { roadOf } from '../../src/engine/road/graph';
 import { FAR, search } from '../../src/engine/road/route';
 import type { MapData } from '../../src/map/format';
@@ -139,6 +140,7 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
     const setup: ShiftSetup = {
       id, city: String(s.city ?? ''), start: Number(s.start), length: Number(s.length), season: s.season as ShiftSetup['season'],
       crews: (s.crews as ShiftSetup['crews']) ?? [], script: (s.script as ShiftSetup['script']) ?? [],
+      ...(s.event !== undefined ? { event: s.event as ShiftSetup['event'] } : {}),
       ...(s.weather !== undefined ? { weather: s.weather as ShiftSetup['weather'] } : {}),
       ...(s.hospitalClosed !== undefined ? { hospitalClosed: String(s.hospitalClosed) } : {}),
       flowPct: s.flow === undefined ? 100 : Number(s.flow), hospitals: (s.hospitals as string[] | undefined) ?? null,
@@ -203,6 +205,32 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
   const phone = buildPhone(dir, med, Object.values(cities), err);
   // учебные звонки — по записям «по телефону»: болезнь, звонящий, место, время внутри смены
   for (const s of Object.values(shifts)) {
+    if (s.event !== undefined && cities[s.city]) {
+      const e = s.event;
+      if (!e || !Number.isInteger(e.from) || !Number.isInteger(e.until) || e.from < 0 || e.until > s.length || e.until <= e.from) {
+        err(`${s.id}: invalid event interval`);
+      } else if (e.kind === 'hospital') {
+        const open = cities[s.city].hospitals.filter(h => h.id !== s.hospitalClosed && (!s.hospitals || s.hospitals.includes(h.id)));
+        const closed = open.find(h => h.id === e.hospital);
+        if (!closed || (e.profile !== undefined && !closed.profiles.includes(e.profile))) err(`${s.id}: invalid hospital event`);
+        for (const profile of new Set(Object.values(phone.conditions).map(c => c.hospital))) {
+          if (!open.some(h => h.profiles.includes(profile) && (h !== closed || (e.profile && e.profile !== profile)))) {
+            err(`${s.id}: event leaves no ${profile} profile`);
+          }
+        }
+      } else if (e.kind === 'bridge' && e.bridge === 'molitovsky' && cities[s.city].map === 'nn-center') {
+        const m = loadMap(cities[s.city].map);
+        const road = shiftRoad(m, s);
+        const times = new Uint32Array(m.edges.a.length).fill(1);
+        for (const [i, edge] of MOLITOVSKY.entries()) {
+          if (m.edges.a[edge] !== [208, 126][i] || m.edges.b[edge] !== [207, 7][i]) err(`${s.id}: check bridge endpoints`);
+          times[edge] = FAR;
+        }
+        for (const back of [false, true]) {
+          if (search(road, times, 0, back).dist.includes(FAR)) err(`${s.id}: bridge isolates roads`);
+        }
+      } else err(`${s.id}: unknown event or bridge on wrong map`);
+    }
     if (s.hospitalClosed !== undefined && cities[s.city]) {
       const open = cities[s.city].hospitals.filter(h => h.id !== s.hospitalClosed && (!s.hospitals || s.hospitals.includes(h.id)));
       for (const profile of new Set(Object.values(phone.conditions).map(c => c.hospital))) {

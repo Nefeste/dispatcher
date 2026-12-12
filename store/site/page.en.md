@@ -82,6 +82,8 @@ After you refer a call to a clinic, follow the doctor’s bag on the map as the 
 From the third shift, handle reports from the 112 service and the police, answer crews on the radio and arrange hospital transfers.
 When several people call about the same incident, compare their accounts and addresses to link the calls.
 
+A bridge may close or a hospital may stop taking patients during a shift. The console shows when each restriction ends.
+
 Ambulances on the map show their crew numbers. Their lights flash on the way to a call or to hospital.
 With Reduce Motion enabled, the lights stay on steadily.
 
