@@ -1,4 +1,4 @@
-// из durak: tools/test/store.test.ts @ 772c405 — без товаров RuStore Pay (денег пока нет, #46), с предзаказом и строкой 103/112
+// из durak: tools/test/store.test.ts @ 772c405 — предзаказ, название карточки и строка 103/112
 // Карточка RuStore (store/README.md): длины текстов в пределах магазина, частые вопросы — не больше десяти, снимки —
 // не больше десяти, 1080 × 1920, первые — те же, что на странице сайта; графика — нужных размеров.
 import { describe, expect, test } from 'bun:test';
@@ -20,7 +20,7 @@ const size = (png: Buffer) => [png.readUInt32BE(16), png.readUInt32BE(20)];
 describe('карточка RuStore', () => {
   test('все разделы есть, длины в пределах', () => {
     const s = sections('store/listing.ru.md');
-    const limits: [string, number][] = [['Название', 50], ['Краткое описание', 80], ['Полное описание', 4000], ['Что нового', 500]];
+    const limits: [string, number][] = [['Название', 30], ['Краткое описание', 80], ['Полное описание', 4000], ['Что нового', 500]];
     for (const [title, max] of limits) {
       const text = s.get(title);
       expect(text, `нет раздела «${title}»`).toBeDefined();
@@ -28,6 +28,12 @@ describe('карточка RuStore', () => {
       expect(text!.length).toBeGreaterThan(0);
     }
     expect(s.get('Ключевые слова')).toBeDefined();
+  });
+
+  test('название для RuStore совпадает с анкетой и заголовком страницы игры', () => {
+    const title = sections('store/listing.ru.md').get('Название');
+    expect(readFileSync('store/forms.md', 'utf8')).toContain(`| Название | «${title}» |`);
+    expect(readFileSync('store/site/page.ru.md', 'utf8').split('\n')).toContain(`title: ${title}`);
   });
 
   // ADR 0007: заглавный экран, «Об игре» и карточка магазина несут эту строку
