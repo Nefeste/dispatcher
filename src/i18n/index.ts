@@ -3,6 +3,7 @@
 import { APP_BUILD, APP_VERSION } from '../version';
 import type { LandmarkKind } from '../map/landmarks';
 import { LANDMARK_WORDS } from './landmarks';
+import { cards } from './cards';
 
 const nb = '\u00a0';
 
@@ -36,6 +37,7 @@ const landTypes = ['Промышленный', 'Парки и зелень', 'Ж
 const landNames = ['Промзоны', 'Зелень', 'Жильё', 'Деловая застройка'];
 const decimal = (n: number) => n.toFixed(1).replace('.', ',');
 export const T = {
+  cards,
   visits: {
     letter: 'П',
     intro: '«П» на карте — поликлиника. Саквояж показывает врача на пути к дому. Врачи выезжают и по своим вызовам. Управлять ими не нужно.',
@@ -215,7 +217,7 @@ ${name}`,
     /** адрес вызова: «ул. Минина, 3А»; на улице — «у дома»; дом далеко — «около дома» */
     landmark: LANDMARK_WORDS,
     address: (a: { street: string; house: string; outside: boolean; far: boolean; uncertain?: boolean; approxNode?: number; landmark?: LandmarkKind }) =>
-      a.uncertain ? `${a.street}, ${a.house}?` : a.landmark ? LANDMARK_WORDS[a.landmark] : a.approxNode !== undefined ? `${a.street}, дом не узнан` : a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
+      a.uncertain ? `${a.street}, ${a.house}?` : a.landmark ? LANDMARK_WORDS[a.landmark] : a.approxNode !== undefined || !a.house ? `${a.street}, дом не узнан` : a.far ? `${a.street}, около дома ${a.house}` : a.outside ? `${a.street}, у дома ${a.house}` : `${a.street}, ${a.house}`,
     quote: (s: string) => `«${s}»`,
     tabLabel: (name: string) => `Вопросы: ${name}`,
     cost: (s: number) => `${s} с`,

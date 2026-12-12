@@ -1,13 +1,15 @@
 // Диспетчеры-правила (docs/02-architecture.md, §8; спецификация прототипа, §4): кто как играет смену. Их зовут
 // «виртуальный диспетчер» (tools/sim/shift.ts) и тесты разбора. Бот видит то же, что игрок: вид вызова — что
 // сказано, бригады, линию; правду о больном он не читает.
+import { activeCard, confirmed, waitingCards } from '../../src/engine/cards';
 import { free } from '../../src/engine/crews';
 import { formByKnown } from '../../src/engine/form';
 import { FAR } from '../../src/engine/road/route';
-import { advance, apply, asking, callOf, clinicOpen, type Command, crewOptions, type Lineup, type Logged, newShift, nextEvent, type Shift, type ShiftCtx } from '../../src/engine/shift';
+import { advance, apply, asking, cardOptions, callOf, clinicOpen, type Command, crewOptions, type Lineup, type Logged, newShift, nextEvent, type Shift, type ShiftCtx } from '../../src/engine/shift';
 
 export interface Bot {
   name: string;
+  separate?: boolean;
   /** какие вопросы задаёт по порядку */
   questions: readonly string[] | 'all';
   /** форма: по услышанному или всегда экстренная */
@@ -47,6 +49,19 @@ function freeCount(s: Shift): number {
 export function botMove(ctx: ShiftCtx, s: Shift, bot: Bot): Command | null {
   // запас бригад нужен, пока могут прийти новые звонки; смена кончилась — держать некого
   const reserve = s.t < ctx.setup.length * 1000 ? bot.reserve : 0;
+  const k = activeCard(s);
+  if (k) {
+    const id = k.id;
+    if (k.source === 'road') return { c: 'card', id, action: 'work' };
+    if (k.source === 'witness') {
+      if (!k.checked && !k.address?.house) return { c: 'card', id, action: 'check' };
+      const match = confirmed(s, k);
+      if (match && !bot.separate) return { c: 'card', id, action: 'link', call: match };
+    }
+    const wait = k.source === 'transfer' && bot.ordered && s.calls.some(c => c.state === 'wait' && c.form === 'emergency');
+    const opt = !wait && cardOptions(ctx, s, k)[0];
+    return opt ? { c: 'card', id, action: 'send', crew: opt.crew } : { c: 'card', id, action: 'hold' };
+  }
   if (s.open) {
     const call = callOf(s, s.open)!;
     if (call.addressPending) return { c: 'ask', q: call.landmarkLesson ? 'q.landmark' : 'q.address' };
@@ -98,6 +113,10 @@ export function botMove(ctx: ShiftCtx, s: Shift, bot: Bot): Command | null {
     if (w.form === 'urgent' && bot.ordered && (waiting.some(x => x.form === 'emergency') || freeCount(s) <= reserve)) continue;
     const opt = crewOptions(ctx, s, w.id).find(o => !o.redirect && (w.form === 'emergency' || !bot.ordered || general(s, o.crew)));
     if (opt) return { c: 'send', call: w.id, crew: opt.crew };
+  }
+  for (const job of waitingCards(s)) {
+    if (job.source === 'transfer' && bot.ordered && waiting.some(c => c.form === 'emergency')) continue;
+    if (cardOptions(ctx, s, job).length) return { c: 'card', id: job.id, action: 'resume' };
   }
   return null;
 }

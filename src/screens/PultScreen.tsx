@@ -4,6 +4,9 @@
 import React, { useEffect, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
+import { activeCard, incoming } from '../engine/cards';
+import { description } from '../state/cardView';
+import { DispatchPanel } from '../scenes/pult/DispatchPanel';
 import { CLINIC_HOURS } from '../engine/rules';
 import { status, visitAt } from '../state/clinicLife';
 import { clinicOpen, crewOptions, type Shift, type ShiftCtx } from '../engine/shift';
@@ -81,6 +84,18 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   if (!x) return null;
   const { ctx, s } = x;
   const view = pultView(ctx, s);
+  const card = activeCard(s);
+  const next = incoming(s);
+  const answer = () => {
+    if (card || command({ c: 'answer' })) return;
+    cue(next?.reporter ? 'radio' : 'pickup');
+    setQueueOpen(false);
+    setPick(null);
+    setCrewPick(null);
+    showVisit(undefined);
+    showDistrict(undefined);
+    if (!next) onCall();
+  };
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     if (!size || size.w !== width || size.h !== height) setSize({ w: width, h: height });
@@ -92,6 +107,16 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   const selected = visits.find(v => v.id === visitId);
   const area = districtIndex === undefined ? undefined : town.districts[districtIndex];
   const openWaiting = (id: string) => {
+    if (card) return;
+    if (s.cards?.some(k => k.id === id && k.phase === 'wait')) {
+      command({ c: 'card', id, action: 'resume' });
+      setQueueOpen(false);
+      setPick(null);
+      showVisit(undefined);
+      showDistrict(undefined);
+      setCrewPick(null);
+      return;
+    }
     showDistrict(undefined);
     showVisit(undefined);
     setPick(id);
@@ -132,6 +157,10 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
         actions={[{ label: T.intro.go, onPress: dismissIntro, testID: 'intro-go' }]}
       />
     );
+  } else if (card) {
+    panel = <DispatchPanel ctx={ctx} s={s} card={card} act={cmd => {
+      if (!command(cmd) && cmd.action === 'voice') onCall();
+    }} />;
   } else if (view.ask && view.ask.kind === 'resus') {
     // бригада на месте просит реанимационную (срез, С4): послать — одно касание; не ответили — везут сами
     const a = view.ask;
@@ -240,7 +269,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
         })}
         actions={[
           // перезвонить ждущему — уточнить, пока линия свободна (игра владельца 22.11.2026)
-          ...(lineBusy ? [] : [{ label: T.crews.dial, onPress: () => { if (!command({ c: 'dial', call: picked.id })) { setPick(null); onCall(); } }, testID: 'crews-dial' }]),
+          ...(lineBusy || s.cards?.some(k => k.call === picked.id && k.source === 'road') ? [] : [{ label: T.crews.dial, onPress: () => { if (!command({ c: 'dial', call: picked.id })) { setPick(null); onCall(); } }, testID: 'crews-dial' }]),
           { label: T.crews.close, onPress: () => setPick(null), testID: 'crews-close' },
         ]}
       />
@@ -254,13 +283,14 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
         title={T.pult.queue(view.waiting.length)}
         empty={T.pult.waitingNone}
         rows={view.waiting.map(w => {
-          const form = T.pult.forms[w.form][1];
-          const address = w.address ? T.call.address(w.address) : T.call.addressUnknown;
+          const form = w.source ? T.cards.source[w.source] : T.pult.forms[w.form][1];
+          const message = s.cards?.find(k => k.id === w.id);
+          const address = message ? description(ctx, message) : w.address ? T.call.address(w.address) : T.call.addressUnknown;
           return {
             key: w.id,
-            text: T.pult.queueRow(w.no, form, T.pult.waited(w.minutes) + T.pult.repeats(w.repeats)),
+            text: message ? [form, T.pult.waited(w.minutes)].join(' · ') : T.pult.queueRow(w.no, form, T.pult.waited(w.minutes) + T.pult.repeats(w.repeats)),
             sub: address,
-            label: T.pult.queueLabel(w.no, form, w.minutes, address),
+            label: message ? [form, T.pult.waited(w.minutes), address].join('. ') : T.pult.queueLabel(w.no, form, w.minutes, address),
             onPress: () => { setReturnTo(w.id); openWaiting(w.id); },
             testID: `waiting-queue-${w.id}`,
           };
@@ -303,7 +333,9 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           clock={view.clock}
           speed={x.speed}
           line={view.line}
-          waiting={view.waiting.map(w => ({ id: w.id, kind: w.form, minutes: w.minutes, repeats: w.repeats, addressPending: !!w.addressPending }))}
+          source={next && T.cards.short[next.source]}
+          radioMessage={next?.reporter ? T.cards.radio(crewNo(next.reporter)) : undefined}
+          waiting={view.waiting.map(w => ({ id: w.id, kind: w.form, source: w.source && T.cards.short[w.source], minutes: w.minutes, repeats: w.repeats, addressPending: !!w.addressPending }))}
           radio={view.radio && view.radio.what === 'died' && softOutcome() ? { ...view.radio, what: 'grave' } : view.radio}
           clinic={!panel && !scene && !view.line && own.length ? { count: own.length, open: () => showVisit('clinic') } : undefined}
           onSkip={!panel && !scene && canSkip(ctx, s) ? skipWaiting : undefined}
@@ -313,10 +345,11 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           night={nightOf(view.clock)}
           overlay={zoom => <CrewLayer visits={visits} ctx={ctx} shift={s} pos={pos} zoom={zoom} />}
           panel={panel}
-          onPhone={() => { if (!command({ c: 'answer' })) { cue('pickup'); onCall(); } }}
-          onWaiting={id => { setQueueOpen(false); setReturnTo(null); openWaiting(id); }}
-          onQueue={() => { showVisit(undefined); showDistrict(undefined); setPick(null); setCrewPick(null); setReturnTo(null); setQueueOpen(open => !open); }}
+          onPhone={answer}
+          onWaiting={id => { if (card) return; setQueueOpen(false); setReturnTo(null); openWaiting(id); }}
+          onQueue={() => { if (card) return; showVisit(undefined); showDistrict(undefined); setPick(null); setCrewPick(null); setReturnTo(null); setQueueOpen(open => !open); }}
           onMapTap={(mx, my, zoom) => {
+            if (card) return;
             const crew = crewAt(ctx, s, mx, my, TAP_DP / zoom);
             openCrew(crew);
             if (!crew && !view.line && !view.ask && !view.report && !x.intro) {
@@ -325,7 +358,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
               else showDistrict(districtHit(ctx.map, mx, my, zoom));
             }
           }}
-          onRadio={() => openCrew(view.radio?.id ?? null)}
+          onRadio={() => { if (next?.reporter) answer(); else if (!card) openCrew(view.radio?.id ?? null); }}
           onClock={togglePause}
           onSpeed={nextSpeed}
         />

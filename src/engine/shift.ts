@@ -5,6 +5,7 @@
 // смена с теми же командами — тот же итог байт в байт. Состояние меняется на месте, `rev` растёт с каждым событием и
 // каждой принятой командой — по нему экран знает, что перерисовать; ход часов без событий его не меняет: часы экран
 // берёт из `t` (0.10.1 — раньше `rev` рос на каждом кадре, и пульт пересобирался целиком 60–120 раз в секунду). Сохранение — зерно и команды с их временем (src/state/session.ts).
+import { activeCard, available, confirmed, dispatchInfo, enqueue, transfer, witnesses, type Card, type CardCommand } from './cards';
 import { location } from '../i18n/location';
 import { otherHouse, prepareReply, type Reply } from './location';
 import type { ContentDb } from '../content/med';
@@ -33,6 +34,7 @@ const recordsAddress = (ctx: ShiftCtx) => ['review', 'clarify'].includes(ctx.add
 
 /** Что не меняется за смену: база, карта, дороги, город. Строится один раз (`shiftCtx`). */
 export interface ShiftCtx {
+  incidents?: boolean;
   /** Без указания — текущие правила. */
   addressRules?: AddressRules;
   db: Db;
@@ -54,7 +56,7 @@ export function shiftCtx(db: Db, med: ContentDb, setupId: string, map: MapData, 
   const city = setup.hospitals || setup.hospitalClosed
     ? { ...all, hospitals: all.hospitals.filter(h => (!setup.hospitals || setup.hospitals.includes(h.id)) && h.id !== setup.hospitalClosed) }
     : all;
-  return { db, med, setup, city, map, road: roadOf(map), times: new Map() };
+  return { db, med, setup, city, map, incidents: /^shift\.(week-[3-7]|second-|free\.)/.test(setup.id), road: roadOf(map), times: new Map() };
 }
 
 /** Время рёбер по часу суток и погоде смены. */
@@ -287,6 +289,7 @@ export interface Lineup {
 export const NO_LINEUP: Lineup = { extra: [], kits: {}, trained: [] };
 
 export interface Shift {
+  cards?: Card[];
   setup: string;
   seed: number;
   /** что дала станция: сохраняется со сменой — переигровка начинает с того же */
@@ -321,6 +324,7 @@ export interface Trail {
 }
 
 export type Command =
+  | CardCommand
   | { c: 'answer'; ring?: string }
   | { c: 'ask'; q: string }
   | { c: 'form'; form: FormKind | 'none' }
@@ -405,6 +409,15 @@ function levelFlow(ctx: ShiftCtx): number {
 }
 
 function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | null): void {
+  const slot = !scripted && available(ctx, s);
+  const source = rngOf(s, 'dispatch:' + (s.n + 1));
+  const job = slot && transfer(ctx, s, source.fork('transfer'));
+  if (job) {
+    s.n++;
+    (s.cards ??= []).push(job);
+    enqueue(s, job);
+    return;
+  }
   s.n += 1;
   const id = `call.${s.n}`;
   const r = rngOf(s, `call:${s.n}`);
@@ -468,6 +481,19 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
     const plan = planOf(r.fork('snag').int(10_000), rule.snags);
     // До 0.34.0 точный адрес мог измениться на месте. Старые журналы повторяют этот бросок.
     if (plan !== 'address' || !recordsAddress(ctx)) call.plan = plan;
+  }
+  const card = ctx.incidents && !scripted ? dispatchInfo(ctx, s, call, source, !!slot) : undefined;
+  if (ctx.incidents && !scripted && card?.source !== 'road') witnesses(ctx, s, call, source);
+  if (card) {
+    (s.cards ??= []).push(card);
+    if (card.phase === 'ring') {
+      if (card.reporter) {
+        const crew = crewOf(s, card.reporter)!;
+        setCrew(s, { ...crew, at: card.node, route: null, until: FAR, state: 'scene', call: card.id });
+      }
+      enqueue(s, card);
+      return;
+    }
   }
   s.rings.push({ id: `ring.${s.n}`, call: id, at: s.t, repeat: false, again: false, refused: false, clinic: false, againAt: s.t + repeatIn(s, `line:${s.n}`) });
   s.notices.push({ t: s.t, kind: 'ring', call: id });
@@ -554,6 +580,49 @@ function setCrew(s: Shift, c: Crew): void {
 function crewEvent(ctx: ShiftCtx, s: Shift, crew: Crew): void {
   const call = crew.call ? callOf(s, crew.call) : undefined;
   const times = timesAt(ctx, s.t);
+  const job = crew.call && s.cards?.find(k => k.id === crew.call);
+  if (job) {
+    if (job.phase === 'drive' && job.source === 'transfer' && crew.state === 'drive') {
+      const dest = ctx.city.hospitals.find(h => h.id === job.to)!;
+      const trip = toHospital(ctx.road, times, onScene(crew, s.t), dest.node, s.t)!;
+      // Обе дороги занимают реальное время. Подготовка к переводу — в первой больнице.
+      const ready = Math.max(s.t, job.sent! + job.duration! - HANDOVER - (arrival(trip.route!) - s.t));
+      job.arrived = s.t;
+      setCrew(s, onScene(crew, ready));
+    } else if (job.phase === 'drive' && crew.state === 'scene') {
+      const dest = ctx.city.hospitals.find(h => h.id === job.to)!;
+      const route = toHospital(ctx.road, timesAt(ctx, job.arrived!), crew, dest.node, s.t)!;
+      job.phase = 'transport';
+      setCrew(s, route);
+    } else if (job.phase === 'transport') {
+      job.phase = 'hospital';
+      job.arrived = s.t;
+      setCrew(s, atHospital(crew, s.t + HANDOVER));
+    } else {
+      job.phase = 'done';
+      job.completed = s.t;
+      // При отдельной отправке очевидцу первой может успеть именно эта машина.
+      const first = job.source === 'witness' && job.call ? callOf(s, job.call) : undefined;
+      if (first && first.arrivedAt === null && (first.state === 'wait' || first.state === 'sent')) {
+        const prior = first.crew && crewOf(s, first.crew);
+        if (!prior || prior.state === 'drive') {
+          if (prior) {
+            const left = home(ctx.road, times, { ...prior, call: null }, s.t);
+            setCrew(s, left);
+          }
+          first.crew = crew.id;
+          first.sentAt = job.sent!;
+          first.repeatAt = null;
+          s.rings = s.rings.filter(r => r.call !== first.id);
+          reach(ctx, s, first, { ...crew, call: first.id });
+          return;
+        }
+      }
+      setCrew(s, home(ctx.road, times, { ...crew, call: null }, s.t));
+      s.notices.push({ t: s.t, kind: 'free', crew: crew.id });
+    }
+    return;
+  }
   if (crew.state === 'drive' && call && call.second?.crew === crew.id) {
     // приехала реанимационная: первая бригада свободна (её укладка потрачена), дальше — реанимационная, с начала
     const first = crewOf(s, call.crew!)!;
@@ -686,7 +755,7 @@ function finishAddressSearch(ctx: ShiftCtx, s: Shift, call: CallRec, crew: Crew)
 
 /** Срок ответа на просьбу не про медицину: диспетчер на звонке — срок не идёт, пока разговор не закроют (окно просьбы
  *  на пульте он увидит только тогда). */
-const askUntil = (s: Shift) => (s.open ? FAR : s.t + ASK_WAIT);
+const askUntil = (s: Shift) => (s.open || activeCard(s) ? FAR : s.t + ASK_WAIT);
 
 /** Вопрос «как пройти»: подъезд, этаж, код домофона (content/questions/access.yaml). */
 export const ACCESS = 'q.access';
@@ -759,6 +828,7 @@ function nextAt(ctx: ShiftCtx, s: Shift): number {
   const script = ctx.setup.script[s.script];
   if (script) t = Math.min(t, script.at * 1000);
   else if (s.nextRing < end) t = Math.min(t, s.nextRing);
+  for (const k of s.cards ?? []) if (k.phase === 'later') t = Math.min(t, k.at);
   for (const c of s.crews) t = Math.min(t, crewNext(c));
   for (const c of s.calls) if (c.state === 'wait' && c.repeatAt !== null) t = Math.min(t, c.repeatAt);
   for (const c of s.calls) if (c.callbackAt !== null) t = Math.min(t, c.callbackAt);
@@ -786,6 +856,7 @@ function fireAll(ctx: ShiftCtx, s: Shift): void {
     s.flowN += 1;
     s.nextRing = t + gapAfter(ctx.db.flow, ctx.setup.start + Math.floor(t / 1000), rngOf(s, `flow:${s.flowN}`), levelFlow(ctx));
   }
+  for (const k of s.cards ?? []) if (k.phase === 'later' && k.at === t) enqueue(s, k);
   for (const c of [...s.crews]) if (crewNext(c) === t) crewEvent(ctx, s, crewOf(s, c.id)!);
   for (const c of s.calls) {
     if (c.state !== 'wait' || c.repeatAt !== t) continue;
@@ -887,7 +958,7 @@ function checkOver(ctx: ShiftCtx, s: Shift): void {
   if (s.over || s.t < lengthOf(ctx) || s.open || s.rings.length || ctx.setup.script[s.script]) return;
   // в поликлинике и вернуться не должен — смена его не ждёт: вызов закрыт приездом её врача (срез, С5)
   const left = (c: CallRec) => !(c.state === 'done' && c.callbackAt === null) && !(c.state === 'clinic' && !clinicBack(ctx, c));
-  if (!s.calls.some(left)) {
+  if (!s.calls.some(left) && !s.cards?.some(k => k.phase !== 'done')) {
     for (const c of s.calls) if (c.state === 'clinic') {
       c.clinic!.back = null;
       served(c);
@@ -915,7 +986,7 @@ function runTo(ctx: ShiftCtx, s: Shift, to: number): void {
 
 /** Часы между командами: сдвинуть на `ms`. Пока открыт разговор, часы стоят (ADR 0003). */
 export function advance(ctx: ShiftCtx, s: Shift, ms: number): void {
-  if (s.open || s.over || ms <= 0) return;
+  if (s.open || activeCard(s) || s.over || ms <= 0) return;
   runTo(ctx, s, s.t + Math.floor(ms));
 }
 
@@ -985,6 +1056,8 @@ export function apply(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
 
 function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
   if (s.over) return 'over';
+  if (cmd.c === 'card') return cardAction(ctx, s, cmd);
+  if (activeCard(s)) return 'talking';
   const open = s.open ? callOf(s, s.open)! : null;
   switch (cmd.c) {
     case 'answer': {
@@ -992,6 +1065,25 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       const r = cmd.ring ? s.rings.find(x => x.id === cmd.ring) : s.rings[0];
       if (!r) return 'noRing';
       s.rings = s.rings.filter(x => x !== r);
+      const card = s.cards?.find(k => k.id === r.call);
+      if (card) {
+        card.phase = 'open';
+        card.read = s.t;
+        if (card.source !== 'witness' && card.call) {
+          const c = callOf(s, card.call)!;
+          c.first = firstWords(ctx.db, c.truth);
+          for (const l of c.first.learned) c.heard[l.f] = l.heard;
+          c.answeredAt = s.t;
+          c.state = 'talk';
+          const rough = card.source === 'service' && c.truth.where === 'street' && rngOf(s, 'rough:' + c.id).chance(4000);
+          updateAddress(ctx, s, c, rough ? 'landmark' : 'house');
+          card.address = c.addr ? { ...c.addr } : undefined;
+          card.words = c.first.words;
+          card.who = c.truth.relation.caller;
+          c.form = 'emergency';
+        }
+        return null;
+      }
       const call = callOf(s, r.call)!;
       s.open = call.id;
       call.openedAt = s.t;
@@ -1027,6 +1119,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       const call = callOf(s, cmd.call);
       if (!call) return 'unknown';
       if (call.state !== 'wait') return 'notWaiting';
+      if (s.cards?.some(k => k.call === call.id && k.source === 'road')) return 'unknown';
       s.open = call.id;
       call.openedAt = s.t;
       call.dialedAt = s.t;
@@ -1085,7 +1178,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       open.decidedAt = s.t;
       const heard = new Map(Object.entries(open.heard));
       // врач поликлиники сказал «угроза жизни» — по известному вызов экстренный, что бы ни назвал звонящий (срез, С5)
-      const known = open.clinic?.back === 'emergency' ? 'emergency' : formByKnown(ctx.db, heard);
+      const known = open.clinic?.back === 'emergency' || s.cards?.some(k => k.call === open.id && k.source === 'service') ? 'emergency' : formByKnown(ctx.db, heard);
       open.decisions.push({ t: s.t, form: cmd.form, known, threats: threatsHeard(ctx.db, heard) });
       runTo(ctx, s, s.t + DECIDE);
       if (cmd.form === 'none') {
@@ -1255,4 +1348,100 @@ export function replay(ctx: ShiftCtx, seed: number, log: readonly Logged[], line
     apply(ctx, s, cmd);
   }
   return s;
+}
+
+/** Список общепрофильных для перевода или свободных для отдельной проверки места. */
+export function cardOptions(ctx: ShiftCtx, s: Shift, k: Card): CrewOption[] {
+  if (k.source !== 'transfer' && k.source !== 'witness') return crewOptions(ctx, s, k.call!);
+  const to = search(ctx.road, timesAt(ctx, s.t), k.node, true);
+  return s.crews.filter(c => free(c) && (k.source !== 'transfer' || c.kind === 'crew.general'))
+    .map(c => ({ crew: c.id, eta: to.dist[nodeNow(c, s.t)], redirect: false }))
+    .filter(o => o.eta !== FAR).sort((a, b) => a.eta - b.eta || a.crew.localeCompare(b.crew));
+}
+
+function cardAction(ctx: ShiftCtx, s: Shift, cmd: CardCommand): Refusal | null {
+  const k = s.cards?.find(x => x.id === cmd.id);
+  if (!k || s.open) return 'notOpen';
+  if (cmd.action === 'resume') {
+    if (activeCard(s) || k.phase !== 'wait') return 'notWaiting';
+    k.phase = 'open';
+    return null;
+  }
+  if (k.phase !== 'open') return 'notOpen';
+  const at = s.t;
+  const c = k.call ? callOf(s, k.call) : undefined;
+  const emergency = s.calls.some(w => w !== c && w.state === 'wait' && w.form === 'emergency');
+  if (k.source === 'witness' || k.source === 'transfer') {
+    if (cmd.action === 'check' && k.source === 'witness' && !k.checked) {
+      const address = callAddress(ctx.city.map, k.node, s.seed + ':' + k.call);
+      if (address) k.address = { ...address, outside: true };
+      k.checked = true;
+      runTo(ctx, s, at + AGAIN);
+      return null;
+    }
+    if (cmd.action === 'send' && k.source === 'witness' && !k.address?.house && !k.checked) return 'noAddress';
+    if (cmd.action === 'link' && k.source === 'witness' && confirmed(s, k) === cmd.call) {
+      k.linked = cmd.call;
+      k.outcome = 'linked';
+      k.phase = 'done';
+    } else if (cmd.action === 'hold') {
+      k.phase = 'wait';
+      k.outcome = 'hold';
+    } else if (cmd.action === 'send') {
+      const crew = crewOf(s, cmd.crew);
+      if (!crew || !free(crew) || (k.source === 'transfer' && crew.kind !== 'crew.general')) return 'crewBusy';
+      const sent = send(ctx.road, timesAt(ctx, at), crew, k.id, k.node, at);
+      if (!sent) return 'noRoute';
+      if (k.source === 'transfer' && emergency) k.error = 'order';
+      if (k.source === 'witness' && confirmed(s, k) === k.call && c?.sentAt != null) k.error = 'extra';
+      k.outcome = k.source === 'witness' ? 'separate' : 'direct';
+      k.phase = 'drive';
+      k.crew = crew.id;
+      k.sent = at;
+      setCrew(s, sent);
+    } else return 'unknown';
+  } else {
+    if (!c) return 'unknown';
+    if (cmd.action === 'voice' && k.source !== 'road') {
+      k.phase = 'done';
+      k.outcome = 'voice';
+      k.decision = at;
+      c.form = null;
+      c.openedAt = at;
+      s.open = c.id;
+      runTo(ctx, s, at + SNAG_PHONE);
+      return null;
+    }
+    if (k.source === 'road') {
+      const crew = crewOf(s, k.reporter!)!;
+      if (cmd.action === 'work') {
+        c.sentAt = at;
+        c.crew = crew.id;
+        k.outcome = 'work';
+        reach(ctx, s, c, { ...crew, call: c.id });
+      } else if (cmd.action === 'release') {
+        if (!emergency) k.error = 'release';
+        k.outcome = 'release';
+        c.state = 'wait';
+        setCrew(s, home(ctx.road, timesAt(ctx, at), { ...crew, call: null }, at));
+      } else return 'unknown';
+    } else if (cmd.action === 'hold') {
+      if (s.crews.some(free)) k.error = 'delay';
+      k.outcome = 'hold';
+      c.state = 'wait';
+      c.repeatAt = at + repeatIn(s, 'card:' + k.id);
+    } else if (cmd.action === 'send') {
+      k.phase = 'done';
+      const why = command(ctx, s, { c: 'send', call: c.id, crew: cmd.crew });
+      if (why) { k.phase = 'open'; return why; }
+      k.outcome = 'direct';
+    } else return 'unknown';
+    c.decidedAt = at;
+    c.decisions.push({ t: at, form: 'emergency', known: 'emergency', threats: threatsHeard(ctx.db, new Map(Object.entries(c.heard))) });
+    k.phase = 'done';
+  }
+  k.decision = at;
+  close(s);
+  runTo(ctx, s, at + DECIDE);
+  return null;
 }

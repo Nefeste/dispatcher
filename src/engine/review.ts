@@ -49,6 +49,7 @@ export interface Outcome {
 export type Tier = 'ok' | 'late' | 'died';
 
 export type Mistake =
+  | { kind: 'dispatch'; issue: 'delay' | 'release' | 'extra' }
   /** без выезда, а помощь была нужна */
   | { kind: 'noDispatch' }
   /** неотложная, а по услышанному — угроза жизни */
@@ -96,7 +97,7 @@ export interface Review {
 
 /** Порядок важности ошибок при равной цене: сперва то, что ближе к жизни. */
 const WEIGHT: Record<Mistake['kind'], number> = {
-  noDispatch: 12, underTriage: 11, missedQuestion: 10, noSecond: 9, door: 8, address: 7, alone: 6, order: 5, taken: 4, hospital: 3, crew: 2, overTriage: 1,
+  dispatch: 6, noDispatch: 12, underTriage: 11, missedQuestion: 10, noSecond: 9, door: 8, address: 7, alone: 6, order: 5, taken: 4, hospital: 3, crew: 2, overTriage: 1,
 };
 
 /** Что было услышано к моменту `t`: первые слова и ответы на вопросы, заданные раньше. */
@@ -225,6 +226,11 @@ export function reviewCall(ctx: ShiftCtx, s: Shift, call: CallRec): CallReview {
         if (spent > local + extra) mistakes.push({ m: { kind: 'address', missed: 'landmark' }, cost: Math.ceil((spent - local - extra) / 60_000) });
       }
     }
+  }
+  for (const k of s.cards ?? []) {
+    if (k.call !== call.id || !k.error || k.error === 'order') continue;
+    const cost = k.error === 'extra' ? ((k.completed ?? s.t) - k.sent!) : (call.sentAt ?? s.t) - k.decision!;
+    mistakes.push({ m: { kind: 'dispatch', issue: k.error }, cost: Math.max(0, Math.ceil(cost / 60000)) });
   }
   mistakes.push(...snagMistakes(ctx, s, call));
   return {

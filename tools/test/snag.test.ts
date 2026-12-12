@@ -69,7 +69,12 @@ describe('просьбы бригады на месте', () => {
   test('подъезд: только дома и когда «как пройти» не спросили; перезвонили — вошли через минуту, ждали — позже', () => {
     const ctx = shiftCtx(DB, MED, week[2].id, map);
     const asked = playWith(ctx, 4, 'door', 'phone', 'rules');
-    expect(asked.calls.some(c => c.snag)).toBe(false);
+    // При прямой отправке по карточке 112 разговора и вопроса о подъезде не было.
+    expect(asked.calls.some(c => c.asked.some(a => a.q === ACCESS))).toBe(true);
+    for (const c of asked.calls.filter(c => c.snag)) {
+      expect(c.asked.some(a => a.q === ACCESS)).toBe(false);
+      expect(asked.cards?.some(k => k.source === 'service' && k.call === c.id && k.outcome === 'direct')).toBe(true);
+    }
     const phone = playWith(ctx, 4, 'door', 'phone');
     const wait = playWith(ctx, 4, 'door', 'wait');
     for (const s of [phone, wait]) {

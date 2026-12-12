@@ -116,28 +116,40 @@ async function finishShortShift(p: Page): Promise<void> {
   const by = (id: string) => p.getByTestId(id).first();
   const visible = (id: string) => by(id).isVisible();
   const tap = (id: string) => by(id).click({ timeout: 1000 }).catch(() => {});
-  const deadline = Date.now() + 90_000;
-  while (Date.now() < deadline && !(await visible('end'))) {
-    if (await visible('insert')) await tap('insert');
-    else if (await visible('call-crews')) {
-      await tap(await visible('call-crew-0') ? 'call-crew-0' : 'call-hold');
-    } else if (await visible('call')) {
+  const deadline = Date.now() + Number(process.env.E2E_SHIFT_MS ?? 90_000);
+  while (Date.now() < deadline) {
+    const shown = new Set(await p.locator('[data-testid]:visible').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-testid'))));
+    if (shown.has('end')) break;
+    if (shown.has('insert')) await tap('insert');
+    else if (shown.has('dispatch-work')) await tap('dispatch-work');
+    else if (shown.has('dispatch-check')) await tap('dispatch-check');
+    else if (shown.has('dispatch-link')) await tap('dispatch-link');
+    else if (shown.has('dispatch-send-0')) await tap('dispatch-send-0');
+    else if (shown.has('dispatch-hold')) await tap('dispatch-hold');
+    else if (shown.has('call-crews')) {
+      await tap(shown.has('call-crew-0') ? 'call-crew-0' : 'call-hold');
+    } else if (shown.has('call')) {
       const place = await by('call-tab-place').getAttribute('aria-label', { timeout: 1000 }).catch(() => null);
       if (place?.includes('Спросите адрес')) {
         await tap('call-tab-place');
         await tap(await visible('call-q-q.landmark') ? 'call-q-q.landmark' : 'call-q-q.address');
       }
       await tap('call-form-emergency');
-    } else if (await visible('report-h-0')) await tap('report-h-0');
-    else if (await visible('snag-wait')) await tap('snag-wait');
-    else if (await visible('ask-own')) await tap('ask-own');
-    else if (await visible('crews')) await tap(await visible('crews-0') ? 'crews-0' : 'crews-close');
-    else if (await visible('pult')) {
+    } else if (shown.has('report-h-0')) await tap('report-h-0');
+    else if (shown.has('snag-wait')) await tap('snag-wait');
+    else if (shown.has('ask-own')) await tap('ask-own');
+    else if (shown.has('crews')) await tap(shown.has('crews-0') ? 'crews-0' : 'crews-close');
+    else if (shown.has('pult')) {
       const phone = await by('pult-phone').getAttribute('aria-label', { timeout: 1000 }).catch(() => null);
       if (Number(/на линии (\d+)/.exec(phone ?? '')?.[1] ?? 0)) await tap('pult-phone');
-      else if (await visible('pult-waiting-0')) await tap('pult-waiting-0');
+      else if (shown.has('pult-waiting-0')) await tap('pult-waiting-0');
       else await p.waitForTimeout(100);
     } else await p.waitForTimeout(100);
+  }
+  if (!(await visible('end'))) {
+    await snap(p, 'unfinished');
+    throw new Error('Смена не завершена. Видны ' + (await p.locator('[data-testid]:visible').evaluateAll(
+      nodes => nodes.map(node => node.getAttribute('data-testid')))).join(', '));
   }
   await see(p, 'end');
 }
@@ -783,7 +795,8 @@ try {
   // с адресом нужно прокрутить список.
   {
     const setup = weekShifts(DB, 'week.second')[1].id;
-    const ctx = shiftCtx(DB, MED, setup, loadMap(DB.cities[DB.shifts[setup].city].map));
+    // Очередь записана до появления карточек. Продолжаем с тем же потоком, что и в сохранении.
+    const ctx = { ...shiftCtx(DB, MED, setup, loadMap(DB.cities[DB.shifts[setup].city].map)), incidents: false };
     const seed = 2;
     const s = newShift(ctx, seed);
     const log: Logged[] = [];
@@ -815,7 +828,7 @@ try {
       if (Object.keys(rows).every(k => localStorage.getItem(k) !== null)) return;
       for (const [k, v] of Object.entries(rows)) localStorage.setItem(k, v);
     }, {
-      [KEYS.continuation]: JSON.stringify({ v: SAVE_V, setup, seed, t: s.t, log, addressRules: CURRENT_ADDRESS_RULES }),
+      [KEYS.continuation]: JSON.stringify({ v: SAVE_V, setup, seed, t: s.t, log, flow: 2, addressRules: CURRENT_ADDRESS_RULES }),
       [KEYS.settings]: JSON.stringify({ textSize: 2, lessMotion: true, sound: false }),
     });
     await queue.goto(`http://localhost:${server.port}/`);
@@ -859,7 +872,7 @@ try {
     }
     if (!pultView(ctx, s).report || pultView(ctx, s).waiting.length < 3) throw new Error('Нужен доклад при очереди');
     await queue.evaluate(([key, value]) => localStorage.setItem(key, value), [KEYS.continuation,
-      JSON.stringify({ v: SAVE_V, setup, seed, t: s.t, log, addressRules: CURRENT_ADDRESS_RULES })]);
+      JSON.stringify({ v: SAVE_V, setup, seed, t: s.t, log, flow: 2, addressRules: CURRENT_ADDRESS_RULES })]);
     await queue.reload();
     await queue.getByTestId('title-resume').click();
     await see(queue, 'report');

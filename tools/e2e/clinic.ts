@@ -34,7 +34,7 @@ try {
   };
   await page.goto('http://localhost:' + server.port);
   const setup = 'shift.week-3', seed = 3;
-  const ctx = shiftContext(setup);
+  const ctx = { ...shiftContext(setup), incidents: false };
   const { log } = play(ctx, seed, BOTS.rules);
   const pass = log.findIndex(l => l.cmd.c === 'pass');
   assert(pass > 0);

@@ -43,6 +43,7 @@
 
 | Когда | Вопрос |
 |---|---|
+| до приёмки В2 | [как измерять пользу связи сообщений очевидцев](https://github.com/Nefeste/dispatcher/issues/102) |
 | до теста 1.0 | [категория в анкете](https://github.com/Nefeste/dispatcher/issues/87) |
 
 ## Решения владельца

@@ -79,6 +79,9 @@ After the shift you can see the address the crew received and how long the searc
 Tap a district name on the map to learn more about it.
 After you refer a call to a clinic, follow the doctor’s bag on the map as the doctor heads to the house.
 
+From the third shift, handle reports from the 112 service and the police, answer crews on the radio and arrange hospital transfers.
+When several people call about the same incident, compare their accounts and addresses to link the calls.
+
 Ambulances on the map show their crew numbers. Their lights flash on the way to a call or to hospital.
 With Reduce Motion enabled, the lights stay on steadily.
 
