@@ -59,6 +59,8 @@ export interface CallView {
   address: CallAddress | null;
   addressPending: boolean;
   rows: CardRow[];
+  /** Дословно по порядку, без замены прежних ответов при уточнении. */
+  answers: { question: string; words: string; clarification: boolean; unsure: boolean }[];
   /** на линии в этом разговоре, игровых секунд */
   seconds: number;
   groups: { id: QuestionGroup; questions: QuestionView[] }[];
@@ -145,6 +147,13 @@ export function callView(ctx: ShiftCtx, s: Shift, id: string): CallView | null {
       : [];
   return {
     id: call.id, no: callNo(call.id), who: call.truth.relation.caller, picture: pictureOf(call), self: kind.self, repeat, said, address: addressOf(ctx, s, call), addressPending: !!call.addressPending, rows,
+    answers: call.asked.map(a => ({
+      question: render(call.truth, db.phone.questions[a.q].text),
+      words: a.words, clarification: a.n > 0,
+      unsure: a.learned.some(l => l.heard === 'unsure') ||
+        (db.phone.questions[a.q].about === 'age' && call.age?.exact === false) ||
+        (!a.learned.length && kind.unsure.some(line => render(call.truth, line) === a.words)),
+    })),
     seconds: Math.floor((s.t - (call.openedAt ?? s.t)) / 1000), groups, form: call.form, options,
     pass: !call.addressPending && call.addr?.approxNode === undefined && call.form === 'urgent' && clinicOpen(ctx, s) && !call.clinic,
     passClosed: !call.addressPending && call.form === 'urgent' && ctx.setup.clinic && !clinicOpen(ctx, s) && !call.clinic,

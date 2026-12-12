@@ -62,8 +62,9 @@ export interface PultProps {
   waiting: readonly WaitingTile[];
   /** последняя строка рации или пусто */
   radio: { crew: number; what: RadioWhat; transport: boolean } | null;
-  /** звонков после конца смены не будет */
+  /** приём новых вызовов окончен, возможен повторный звонок */
   closing?: boolean;
+  remaining?: keyof typeof T.pult.remaining;
   overlay?: MapOverlay;
   /** свет часа на карте, 0…1 */
   dusk?: number;
@@ -101,13 +102,20 @@ function width(font: SkFont | null, s: string) {
 /** Высота строки OpenStreetMap внизу карты (src/ui/map/MapView.tsx) с запасом. */
 const OSM_LINE = 22;
 
-export function PultScene({ width: W, height: H, map, clock, speed, line, waiting, radio, closing, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
+export function PultScene({ width: W, height: H, map, clock, speed, line, waiting, radio, closing, remaining, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
   // размер текста (§12 геймдизайна; срез, С8б): шрифты строки программы, вызовов и рации — по ступени, полосы — выше
   const s = useTextScale();
-  const queue = waiting.length > 2 && Boolean(onQueue);
-  const L = useMemo(() => pultLayout(W, H, s, queue), [W, H, s, queue]);
+  // При длинной очереди отдаём место двух миниатюр докладу или списку на мониторе.
+  const compact = waiting.length > 2 && Boolean(panel);
+  const queue = !compact && waiting.length > 2 && Boolean(onQueue);
+  const tiles = compact ? [] : waiting.slice(0, 2);
+  const L = useMemo(() => pultLayout(W, H, s, queue, compact), [W, H, s, queue, compact]);
   const queueTop = L.waiting.y + L.waiting.h - 44;
   const queueText = T.pult.queue(waiting.length);
+  const openQueue = T.pult.openQueue;
+  const waitingTitle = closing ? T.pult.closing : waiting.length ? queueText : T.pult.waitingHead;
+  const status = closing && waiting.length ? [waitingTitle, queueText].join(' · ') : waitingTitle;
+  const emptyText = closing && remaining ? T.pult.remaining[remaining] : T.pult.waitingNone;
   const desk = useSkiaImage(DESK);
   const bar = useSkiaFont(Onest_500Medium, 15 * s);
   const small = useSkiaFont(Onest_400Regular, 12 * s);
@@ -189,13 +197,16 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
           {/* вызовы, ждущие бригаду */}
           <Rect x={L.waiting.x} y={L.waiting.y} width={L.waiting.w} height={L.waiting.h} color={UI.bg} />
           <Rect x={L.waiting.x} y={L.waiting.y} width={L.waiting.w} height={1} color={UI.line} />
-          {head ? <SkText x={12} y={L.waiting.y + 16 * s} text={closing ? T.pult.closing : T.pult.waitingHead} font={head} color={closing ? UI.amber : UI.dim} /> : null}
-          {!waiting.length && small ? <SkText x={12} y={L.waiting.y + 44 * s} text={T.pult.waitingNone} font={small} color={UI.dim} /> : null}
-          {waiting.slice(0, 2).map((c, i) => {
+          {head ? <SkText x={12} y={L.waiting.y + (compact ? 22 + 4 * s : 16 * s)} text={status} font={head} color={closing ? UI.amber : UI.dim} /> : null}
+          {!waiting.length && small ? <SkText x={12} y={L.waiting.y + 44 * s} text={emptyText} font={small} color={UI.dim} /> : null}
+          {tiles.map((c, i) => {
             const [letter, form] = T.pult.forms[c.kind];
             const n = T.pult.callNo(c.id);
             const waited = fit(c.addressPending ? T.call.addressUnknown : T.pult.waited(c.minutes) + T.pult.repeats(c.repeats), (W - 36) / 2 - 40 * s, x => width(small, x));
             const kind = c.kind;
+            const room = (W - 36) / 2 - 38 * s;
+            const full = [n, form].join(' · ');
+            const label = width(tile, full) <= room ? full : [n, T.pult.shortForm[kind]].join(' · ');
             const tw = (W - 12 * 3) / 2;
             const x = 12 + i * (tw + 12);
             const y = L.waiting.y + 22 * s;
@@ -205,7 +216,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
                 <RoundedRect x={x} y={y} width={tw} height={38 * s} r={8} color={UI.line} style="stroke" strokeWidth={1} />
                 <Circle cx={x + 15 * s} cy={y + 19 * s} r={10 * s} color={FORM[kind]} />
                 {tile ? <SkText x={x + 15 * s - width(tile, letter) / 2} y={y + 23.5 * s} text={letter} font={tile} color={UI.bg} /> : null}
-                {tile ? <SkText x={x + 32 * s} y={y + 16 * s} text={`${n} · ${form}`} font={tile} color={UI.text} /> : null}
+                {tile ? <SkText x={x + 32 * s} y={y + 16 * s} text={label} font={tile} color={UI.text} /> : null}
                 {small ? <SkText x={x + 32 * s} y={y + 31 * s} text={waited} font={small} color={UI.dim} /> : null}
               </Group>
             );
@@ -214,7 +225,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
           {queue && head ? (
             <>
               <Rect x={12} y={queueTop} width={W - 24} height={1} color={UI.line} />
-              <SkText x={(W - width(head, queueText)) / 2} y={queueTop + 22 + 4 * s} text={queueText} font={head} color={UI.text} />
+              <SkText x={(W - width(head, openQueue)) / 2} y={queueTop + 22 + 4 * s} text={openQueue} font={head} color={UI.text} />
             </>
           ) : null}
 
@@ -260,7 +271,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
         </Canvas>
       </View>
 
-      {waiting.slice(0, 2).map((c, i) => {
+      {tiles.map((c, i) => {
         const tw = (W - 12 * 3) / 2;
         return (
           <Pressable
@@ -274,12 +285,14 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
           />
         );
       })}
+      <View accessible pointerEvents="none" accessibilityLabel={waiting.length ? status : [status, emptyText].join('. ')}
+        style={[styles.abs, { left: 0, top: L.waiting.y, width: W, height: 20 * s }]} testID="pult-status" />
       {queue ? (
         <Pressable
           style={[styles.abs, { left: 12, top: queueTop, width: W - 24, height: 44 }]}
           onPress={() => { tick(); onQueue?.(); }}
           accessibilityRole="button"
-          accessibilityLabel={queueText}
+          accessibilityLabel={[openQueue, queueText].join('. ')}
           testID="pult-queue"
         />
       ) : null}

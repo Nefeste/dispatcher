@@ -72,8 +72,9 @@ export interface PultView {
   radio: RadioView | null;
   report: ReportView | null;
   ask: AskView | null;
-  /** звонков после конца смены не будет */
+  /** Приём новых вызовов закрыт. По прежним делам ещё могут звонить. */
   closing: boolean;
+  remaining: 'ring' | 'ask' | 'report' | 'moving' | 'pending';
   over: boolean;
 }
 
@@ -121,6 +122,8 @@ export function pultView(ctx: ShiftCtx, s: Shift): PultView {
     : null;
   return {
     clock: ctx.setup.start + Math.floor(s.t / 1000), line: s.rings.length, again: s.rings.some(x => x.repeat || x.again), waiting, radio, report, ask,
+    remaining: ask ? 'ask' : report ? 'report' : s.rings.length ? 'ring'
+      : s.calls.some(c => ['sent', 'scene', 'transport', 'hospital'].includes(c.state)) ? 'moving' : 'pending',
     closing: s.t >= ctx.setup.length * 1000, over: s.over,
   };
 }

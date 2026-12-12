@@ -26,6 +26,7 @@ export function CallScreen({ onDone, onSent }: { onDone: () => void; onSent: () 
   };
   const view = x?.s.open ? callView(x.ctx, x.s, x.s.open) : null;
   const hint = x?.s.open ? callHint(x.ctx, x.s, x.s.open) : null;
+  const layout = size && callLayout(size.w, size.h, textScale());
   // время игры идёт и в разговоре: часы смены стоят, а настоящие — нет
   useEffect(() => {
     const id = setInterval(() => tick(0), 1000);
@@ -64,7 +65,7 @@ export function CallScreen({ onDone, onSent }: { onDone: () => void; onSent: () 
         />
       ) : null}
       <Dialog spec={dialog} onClose={() => setDialog(null)} />
-      {size && hint ? <HintBar text={T.tutorial[hint]} top={callLayout(size.w, size.h, textScale()).tabs.y - 70} /> : null}
+      {layout && hint ? <HintBar text={T.tutorial[hint]} top={layout.fields.h < 92 ? 6 : layout.tabs.y - 90} /> : null}
     </View>
   );
 }
