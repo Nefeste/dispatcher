@@ -9,6 +9,7 @@ start: 68400
 length: 7200
 season: autumn
 flow: 115
+event: { kind: bridge, bridge: molitovsky, from: 4500, until: 5400 }
 crews:
   - { id: crew.1, kind: crew.general, base: base.north }
   - { id: crew.2, kind: crew.general, base: base.north }

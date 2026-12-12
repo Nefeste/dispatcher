@@ -8,6 +8,7 @@ import { landmarkAt } from '../map/landmarks';
 import { Rng } from './core/rng';
 import type { FormKind } from '../content/types';
 import { formByTruth } from './form';
+import { hospitalsAt } from './events';
 import { FAR, search } from './road/route';
 import { ADDRESS_LOCAL_SEARCH, NORM_EMERGENCY, NORM_URGENT, SNAG_PHONE } from './rules';
 import type { CallRec, Shift, ShiftCtx } from './shift';
@@ -126,7 +127,7 @@ export function outcomeOf(ctx: ShiftCtx, s: Shift, call: CallRec): Outcome {
     if (!ok) {
       // перевод: от выбранной больницы до ближайшей нужного профиля
       const tree = search(ctx.road, timesAt(ctx, call.hospitalAt ?? s.t), chosen.node);
-      const best = ctx.city.hospitals.filter(h => h.profiles.includes(pc.hospital) && tree.dist[h.node] !== FAR).sort((a, b) => tree.dist[a.node] - tree.dist[b.node])[0];
+      const best = hospitalsAt(ctx, call.transportAt ?? s.t, pc.hospital).filter(h => h.profiles.includes(pc.hospital) && tree.dist[h.node] !== FAR).sort((a, b) => tree.dist[a.node] - tree.dist[b.node])[0];
       if (best) {
         right = best.id;
         transfer = tree.dist[best.node];

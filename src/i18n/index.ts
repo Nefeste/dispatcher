@@ -38,6 +38,18 @@ const landNames = ['Промзоны', 'Зелень', 'Жильё', 'Делов
 const decimal = (n: number) => n.toFixed(1).replace('.', ',');
 export const T = {
   cards,
+  events: {
+    bridge: 'Молитовский мост закрыт',
+    open: 'Молитовский мост открыт',
+    closed: (n: string) => `Больница № ${n} не принимает`,
+    accepting: (n: string) => `Больница № ${n} снова принимает`,
+    profile: (n: string, profile: string) => `Больница № ${n} не принимает по профилю «${profile}»`,
+    schedule: (from: string, to: string, text: string) => `${from}–${to} · ${text}`,
+    until: (to: string, text: string) => `${text} до ${to}`,
+    history: 'Условия смены',
+    detour: 'Бригады в пути получат объезд. Машины на мосту закончат проезд.',
+    agreed: 'Пациентов, которых уже везут, и согласованные переводы примут.',
+  },
   visits: {
     letter: 'П',
     intro: '«П» на карте — поликлиника. Саквояж показывает врача на пути к дому. Врачи выезжают и по своим вызовам. Управлять ими не нужно.',

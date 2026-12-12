@@ -19,6 +19,7 @@ export interface Tree {
  * Куча — пары (время, узел) в двух массивах, устаревшие записи пропускаются.
  */
 export function search(road: Road, times: Uint32Array, src: number, back = false): Tree {
+  if (road.detour && times[road.detour.blocked] === FAR) road = road.detour.road;
   const n = road.n;
   const dist = new Uint32Array(n).fill(FAR);
   const via = new Int32Array(n).fill(-1);

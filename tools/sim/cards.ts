@@ -11,7 +11,7 @@ for (const week of weeksOf()) for (const id of week.shifts) {
   if (process.argv[3] && process.argv[3] !== id) continue;
   for (const [mode, bot] of Object.entries({ rules: BOTS.rules, silent: BOTS.noQuestions, separate: { ...BOTS.rules, separate: true } })) {
     const r = { id, mode, count, emergency: 0, ok: 0, accepted: 0, service: 0, police: 0, road: 0, transfer: 0, witness: 0,
-      linked: 0, extra: 0, onTime: 0, after: 0, longest: 0 };
+      linked: 0, extra: 0, extraMs: 0, onTime: 0, after: 0, longest: 0 };
     for (let seed = 1; seed <= count; seed++) {
       const { s } = play(ctx, seed, bot);
       const t = totals(ctx, s);
@@ -24,7 +24,10 @@ for (const week of weeksOf()) for (const id of week.shifts) {
         if (k.phase !== 'done') throw Error(k.id);
         r[k.source]++;
         if (k.linked) r.linked++;
-        if (k.error === 'extra') r.extra++;
+        if (k.error === 'extra') {
+          r.extra++;
+          r.extraMs += k.completed! - k.sent!;
+        }
         if (k.source === 'transfer') {
           if (k.completed! <= k.due!) r.onTime++;
           r.longest = Math.max(r.longest, k.completed! - k.sent!);

@@ -5,7 +5,7 @@ import { waitingCards, type Source } from '../engine/cards';
 import { MED } from '../content/generated/med';
 import type { FormKind, Profile } from '../content/types';
 import { FAR, search } from '../engine/road/route';
-import { asking, crewOptions, type NoticeKind, type Shift, type ShiftCtx, type SnagKind, timesAt } from '../engine/shift';
+import { reportHospitals, asking, crewOptions, type NoticeKind, type Shift, type ShiftCtx, type SnagKind, timesAt } from '../engine/shift';
 import { addressOf, type CallAddress, callNo, crewNo } from './callView';
 
 export interface WaitingView {
@@ -107,7 +107,7 @@ export function pultView(ctx: ShiftCtx, s: Shift): PultView {
     const crew = s.crews.find(c => c.id === r.crew)!;
     report = {
       call: r.id, no: callNo(r.id), crew: crewNo(r.crew!), diagnosis: name.charAt(0).toLowerCase() + name.slice(1),
-      hospitals: ctx.city.hospitals
+      hospitals: reportHospitals(ctx, s, r)
         .map(h => ({ id: h.id, name: h.name, profiles: h.profiles, minutes: tree.dist[h.node] === FAR ? 0 : Math.ceil(tree.dist[h.node] / 60_000), suggested: h.id === r.suggested }))
         .sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.minutes - b.minutes),
       left: Math.max(0, Math.ceil((crew.until - s.t) / 1000)),

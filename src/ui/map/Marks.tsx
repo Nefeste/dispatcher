@@ -4,7 +4,7 @@
 import { Circle, DashPathEffect, Group, Path, Rect, RoundedRect, type SkFont, type SkPath, Skia, Text } from '@shopify/react-native-skia';
 import React from 'react';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
-import { CLINIC, MARK, VAN } from './palette';
+import { CLINIC, MARK, VAN, FORM_MARK } from './palette';
 
 export interface CrewMarkProps {
   i: number;
@@ -64,6 +64,20 @@ export function CrewMark({ i, pos, zoom, label, color, busy, siren, blink, font,
 }
 
 /** Неподвижный знак: подстанция (дом) или больница (буква H на квадрате). */
+export function RestrictionMark({ x, y, zoom, partial }: {
+  x: number; y: number; zoom: SharedValue<number>; partial?: boolean;
+}) {
+  const transform = useDerivedValue(() => [{ translateX: x }, { translateY: y }, { scale: 1 / zoom.get() }]);
+  return <Group transform={transform}>
+    <Circle cx={0} cy={0} r={11} color={MARK.halo} />
+    <Circle cx={0} cy={0} r={9} color={partial ? FORM_MARK.urgent : FORM_MARK.emergency} />
+    {partial ? <>
+      <Rect x={-1.5} y={-6} width={3} height={7} color={MARK.label} />
+      <Circle cx={0} cy={4} r={1.6} color={MARK.label} />
+    </> : <Rect x={-6} y={-2} width={12} height={4} color={MARK.label} />}
+  </Group>;
+}
+
 export function PlaceMark({ x, y, zoom, kind, font }: { x: number; y: number; zoom: SharedValue<number>; kind: 'base' | 'hospital'; font: SkFont | null }) {
   const transform = useDerivedValue(() => [{ translateX: x }, { translateY: y }, { scale: 1 / zoom.get() }]);
   if (kind === 'base') {

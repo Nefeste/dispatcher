@@ -32,6 +32,7 @@ const SEALED: Record<string, string> = {
   '0.42.0': '508a5b258a41f37813e0e7011b59cb588cd5ece172d17a20e887f8a6afa8870d',
   '0.43.0': '6a3726a513c659497b052466e7417a5dce8d4e68cfc55a93a1565881a5ef8f9e',
   '0.44.0': '59438f95237e182b92af21e93477128f5b4d87de254a2a4fb026035c99e61caa',
+  '0.45.0': 'ce026be86056c983b96152d8cab53c8bb1f14bc350b0f757587f68c8e04cbb40',
 };
 
 const DIR = join(import.meta.dir, 'fixtures/saves');

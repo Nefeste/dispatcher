@@ -5,6 +5,7 @@ start: 72000
 length: 7200
 season: winter
 flow: 108
+event: { kind: hospital, hospital: hosp.72, profile: infect, from: 1800, until: 4500 }
 crews:
   - { id: crew.1, kind: crew.general, base: base.av-north }
   - { id: crew.2, kind: crew.general, base: base.av-south }
