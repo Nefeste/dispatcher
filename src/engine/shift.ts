@@ -1058,9 +1058,10 @@ export function crewOptions(ctx: ShiftCtx, s: Shift, callId: string): CrewOption
   if (!call) return [];
   const node = knownCallNode(call);
   if (node === null) return [];
+  const candidates = s.crews.filter(c => canTake(s, call, c));
+  if (!candidates.length) return [];
   const back = search(ctx.road, timesAt(ctx, s.t), node, true);
-  return s.crews
-    .filter(c => canTake(s, call, c))
+  return candidates
     .map(c => ({ crew: c.id, eta: back.dist[nodeNow(c, s.t)], redirect: !free(c) }))
     .filter(o => o.eta !== FAR)
     .sort((a, b) => a.eta - b.eta || a.crew.localeCompare(b.crew));
@@ -1385,8 +1386,10 @@ export function replay(ctx: ShiftCtx, seed: number, log: readonly Logged[], line
 /** Список общепрофильных для перевода или свободных для отдельной проверки места. */
 export function cardOptions(ctx: ShiftCtx, s: Shift, k: Card): CrewOption[] {
   if (k.source !== 'transfer' && k.source !== 'witness') return crewOptions(ctx, s, k.call!);
+  const candidates = s.crews.filter(c => free(c) && (k.source !== 'transfer' || c.kind === 'crew.general'));
+  if (!candidates.length) return [];
   const to = search(ctx.road, timesAt(ctx, s.t), k.node, true);
-  return s.crews.filter(c => free(c) && (k.source !== 'transfer' || c.kind === 'crew.general'))
+  return candidates
     .map(c => ({ crew: c.id, eta: to.dist[nodeNow(c, s.t)], redirect: false }))
     .filter(o => o.eta !== FAR).sort((a, b) => a.eta - b.eta || a.crew.localeCompare(b.crew));
 }

@@ -37,7 +37,7 @@ try {
     page.setDefaultTimeout(45000);
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
-    const raw = JSON.stringify({ setup, seed, t: s.t, v: SAVE_V, log, level: 'expert', addressRules: CURRENT_ADDRESS_RULES });
+    const raw = JSON.stringify({ setup, seed, t: s.t, v: SAVE_V, log, level: 'expert', flow: 5, addressRules: CURRENT_ADDRESS_RULES });
     await page.addInitScript(rows => {
       for (const [key, value] of Object.entries(rows)) localStorage.setItem(key, value);
     }, { [KEYS.current]: raw, [KEYS.settings]: JSON.stringify({ textSize, sound: false, lessMotion: true }) });

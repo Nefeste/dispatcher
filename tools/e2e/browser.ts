@@ -13,6 +13,7 @@ import { chromium, type Page } from 'playwright';
 import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
 import { advance, apply, type Command, CURRENT_ADDRESS_RULES, type Logged, newShift, nextEvent, shiftCtx } from '../../src/engine/shift';
+import { recordedSetup } from '../../src/engine/schedule';
 import { pultView } from '../../src/state/pultView';
 import { T } from '../../src/i18n';
 import { SAVE_V } from '../../src/state/session';
@@ -811,7 +812,8 @@ try {
   {
     const setup = weekShifts(DB, 'week.second')[1].id;
     // Очередь записана до появления карточек. Продолжаем с тем же потоком, что и в сохранении.
-    const ctx = { ...shiftCtx(DB, MED, setup, loadMap(DB.cities[DB.shifts[setup].city].map)), incidents: false };
+    const base = shiftCtx(DB, MED, setup, loadMap(DB.cities[DB.shifts[setup].city].map));
+    const ctx = { ...base, setup: recordedSetup(base.setup, 2), incidents: false };
     const seed = 2;
     const s = newShift(ctx, seed);
     const log: Logged[] = [];

@@ -43,7 +43,13 @@ export function shiftSnapshot(ctx: ShiftCtx, s: Shift, words: SnapWords, fonts: 
     return p;
   };
   canvas.drawRect(Skia.XYWHRect(0, 0, W, H), fill(C.linen));
-  canvas.drawText(words.title, 60, 100, fill(C.ink), fonts.title);
+  // Название дня и диапазон времени должны поместиться между полями даже в длинную смену.
+  const scale = Math.min(1, (W - 120) / Math.max(1, fonts.title.getTextWidth(words.title)));
+  canvas.save();
+  canvas.translate(60, 100);
+  canvas.scale(scale, scale);
+  canvas.drawText(words.title, 0, 0, fill(C.ink), fonts.title);
+  canvas.restore();
 
   // карта — во всю ширину под заголовком, с сохранением пропорций
   const m = ctx.map;
@@ -158,7 +164,13 @@ export function weekSnapshot(m: MapData, city: Pick<City, 'bases' | 'hospitals'>
     return p;
   };
   canvas.drawRect(Skia.XYWHRect(0, 0, W, H), fill(C.linen));
-  canvas.drawText(words.title, 60, 100, fill(C.ink), fonts.title);
+  // Название дня и диапазон времени должны поместиться между полями даже в длинную смену.
+  const scale = Math.min(1, (W - 120) / Math.max(1, fonts.title.getTextWidth(words.title)));
+  canvas.save();
+  canvas.translate(60, 100);
+  canvas.scale(scale, scale);
+  canvas.drawText(words.title, 0, 0, fill(C.ink), fonts.title);
+  canvas.restore();
   const box = { x: 40, y: 140, w: W - 80, h: H - 140 - 640 };
   const k = mapUnder(canvas, m, box, fill, stroke);
   // смены — по порядку: поздние ложатся поверх ранних; ребро — отдельным отрезком, без порядка проезда

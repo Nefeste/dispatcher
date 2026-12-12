@@ -70,7 +70,7 @@ export function CrewLayer({ ctx, shift, pos, zoom, visits }: { visits: Visit[]; 
     <>
       {ctx.setup.clinic ? city.clinics.map(c => <ClinicMark key={c.id} x={at(c.node)[0]} y={at(c.node)[1]} zoom={zoom} open={clinicOpen(ctx, shift)} font={font} label={T.visits.letter} />) : null}
       {visits.map((v, i) => <DoctorMark key={v.id} i={shift.crews.length + i} pos={pos} zoom={zoom} />)}
-      {labelsFor(map).map(d => <DistrictMark key={d.index} {...d} zoom={zoom} font={font} />)}
+      {labelsFor(map).map(d => <DistrictMark pos={pos} offsets={off} key={d.index} {...d} zoom={zoom} font={font} />)}
       {shift.crews.map(c => (c.route ? <RouteOf key={`r${c.id}`} map={map} route={c.route} zoom={zoom} color={colorOf(c)} /> : null))}
       {event?.kind === 'bridge' ? <RestrictionMark zoom={zoom}
         x={(map.nodes.x[map.edges.a[span]] + map.nodes.x[map.edges.b[span]]) / 2}

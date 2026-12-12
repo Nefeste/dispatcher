@@ -3,6 +3,11 @@
 import { T } from '../i18n';
 import type { MistakeView } from '../state/reviewView';
 
+export function mistakeCost(v: MistakeView) {
+  return v.m.kind === 'order' && v.delayed !== undefined
+    ? T.review.orderCost(v.delayed, v.cost) : T.review.cost(v.cost);
+}
+
 /** Строка ошибки словами. */
 export function mistakeText(v: MistakeView): string {
   const m = v.m;

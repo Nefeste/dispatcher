@@ -33,6 +33,7 @@ export interface MistakeView {
   cost: number;
   /** номера вызовов вместо идентификаторов, имена больниц, слова вопроса и признака — для строки */
   bypassed?: number[];
+  delayed?: number;
   hospital?: { chosen: string; right: string };
   /** вопрос, который стоило задать, и что звонящий ответил бы */
   question?: { text: string; answer: string };
@@ -127,6 +128,11 @@ export function reviewView(ctx: ShiftCtx, s: Shift): ReviewView {
     const x = call(c.id);
     const v: MistakeView = { m, cost };
     if (m.kind === 'order' || m.kind === 'taken') v.bypassed = m.bypassed.map(callNo);
+    if (m.kind === 'order' && cost > 0) {
+      // Вклад в разбор равен наибольшему опозданию среди ожидавших.
+      const id = m.bypassed.find(id => Math.ceil((byId.get(id)?.outcome.late ?? 0) / 60_000) === cost);
+      if (id) v.delayed = callNo(id);
+    }
     if (m.kind === 'noSecond') v.crewNo = crewNo(m.crew);
     if (m.kind === 'hospital') v.hospital = { chosen: hospitalName(m.chosen), right: hospitalName(m.right) };
     if (m.kind === 'underTriage' && m.threats.length) v.heard = saidAbout(x, m.threats[0]);

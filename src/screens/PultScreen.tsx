@@ -19,7 +19,7 @@ import { CrewLayer } from '../scenes/pult/CrewLayer';
 import { PultScene } from '../scenes/pult/PultScene';
 import { ProgramPanel } from '../scenes/panel';
 import { callNo, addressOf, crewNo } from '../state/callView';
-import { crewAt, crewCard, crewPoint } from '../state/crewView';
+import { crewAt, crewCard, crewPoint, knownRelease } from '../state/crewView';
 import { mark } from '../state/marks';
 import { pultView } from '../state/pultView';
 import { canSkip } from '../engine/nextChoice';
@@ -246,6 +246,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       actions={[{ label: T.crews.close, onPress: () => showDistrict(undefined), testID: 'district-close' }]} />;
   } else if (picked) {
     const opts = crewOptions(ctx, s, picked.id);
+    const release = !opts.length && knownRelease(s);
     const lineBusy = s.rings.length > 0 || s.open !== null;
     const pickedCall = s.calls.find(c => c.id === picked.id);
     const pickedAddress = pickedCall ? addressOf(ctx, s, pickedCall) : null;
@@ -253,9 +254,9 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       <ProgramPanel
         testID="crews"
         conditions={weather}
-        title={T.crews.head(picked.no)}
+        title={T.crews.head(picked.no, opts.length)}
         lead={[pickedAddress ? T.call.address(pickedAddress) : T.call.addressUnknown, T.pult.waited(picked.minutes)].join(' · ')}
-        empty={pickedCall?.addressPending ? T.refusal.noAddress : T.crews.none}
+        empty={pickedCall?.addressPending ? T.refusal.noAddress : release ? T.crews.available(release.no, release.minutes) : T.crews.none}
         // линия одна: пока звонит телефон или идёт разговор, перезвонить нельзя — так и сказано
         note={lineBusy ? T.refusal.ringing : undefined}
         rows={opts.map((o, i) => {

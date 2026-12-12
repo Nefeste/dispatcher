@@ -1,7 +1,7 @@
 # «Вторая неделя», смена 2. Поток и состав — docs/08-game-design.md, §8.
 week: { n: 2, day: "Вторник, утро", what: "Утренний поток и гололёд" }
 city: city.avtozavod
-start: 25200
+start: 26100
 length: 7200
 season: winter
 flow: 100

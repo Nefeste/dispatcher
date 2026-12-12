@@ -8,6 +8,8 @@ import { totals } from '../engine/totals';
 import type { ShiftReport } from '../engine/station';
 
 export interface WeekEntry {
+  /** Первоначальное расписание хранится неявно. С 0.46.0 сохраняем изменённое начало. */
+  start?: number;
   shift: string;
   emergency: number;
   inNorm: number;
@@ -51,7 +53,8 @@ export function edgesOf(paths: string, edges: number): number[] {
 /** Строка журнала закрытой смены — из того же итога, что пришёл на станцию, и путей бригад. */
 export function entryOf(ctx: ShiftCtx, s: Shift, rep: ShiftReport): WeekEntry {
   const t = totals(ctx, s);
-  return { shift: rep.shift, emergency: t.emergency, inNorm: t.inNorm, deaths: rep.deaths, paths: pathsOf(ctx, s) };
+  const time = ctx.setup.id === 'shift.second-2' && ctx.setup.start !== 25200 ? { start: ctx.setup.start } : {};
+  return { shift: rep.shift, ...time, emergency: t.emergency, inNorm: t.inNorm, deaths: rep.deaths, paths: pathsOf(ctx, s) };
 }
 
 /** Смена в журнал; та, что уже есть, — не меняется (как станция). Карта другая — журнал с этой смены. */
@@ -70,7 +73,9 @@ export function parseWeekLog(raw: string | null): WeekLog {
     const shifts = x.shifts
       .filter(e => e && typeof e.shift === 'string')
       .map(e => ({
-        shift: e.shift, emergency: num(e.emergency), inNorm: num(e.inNorm), deaths: num(e.deaths),
+        shift: e.shift,
+        ...(e.start !== undefined && Number.isInteger(e.start) && e.start >= 0 && e.start < 86400 ? { start: e.start } : {}),
+        emergency: num(e.emergency), inNorm: num(e.inNorm), deaths: num(e.deaths),
         paths: typeof e.paths === 'string' && /^[0-9a-f]*$/.test(e.paths) ? e.paths : '',
       }));
     return { map: x.map, edges: x.edges!, shifts };

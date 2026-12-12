@@ -48,7 +48,7 @@ try {
   const setup = 'shift.week-2';
   const ctx = shiftContext(setup);
   const open = async (seed: number, t: number, log: Logged[]) => {
-    const raw = JSON.stringify({ v: SAVE_V, seed, setup, t, log, addressRules: CURRENT_ADDRESS_RULES, flow: 2 });
+    const raw = JSON.stringify({ v: SAVE_V, seed, setup, t, log, addressRules: CURRENT_ADDRESS_RULES, flow: 5 });
     await page.evaluate(({ current, settings, data }) => {
       localStorage.setItem(current, data);
       localStorage.setItem(settings, JSON.stringify({ sound: false, lessMotion: true, textSize: 2 }));
