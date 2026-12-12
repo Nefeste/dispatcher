@@ -9,7 +9,7 @@ import { softOutcome, useSession } from '../state/session';
 import { UI } from '../scenes/palette';
 import { Button, Card, Overline, Screen, Txt } from '../ui/kit';
 import { G } from '../ui/theme';
-import { mistakeText, mistakeWhy, tierWord } from './reviewWords';
+import { mistakeCost, mistakeText, mistakeWhy, tierWord } from './reviewWords';
 
 export function CallReviewScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const x = useSession();
@@ -65,7 +65,7 @@ export function CallReviewScreen({ id, onBack }: { id: string; onBack: () => voi
             <View key={i} style={styles.line}>
               <Txt style={styles.bad}>{mistakeText(m)}</Txt>
               <Txt dim>{mistakeWhy(m)}</Txt>
-              {m.cost ? <Txt dim>{T.review.cost(m.cost)}</Txt> : null}
+              {m.cost ? <Txt dim>{mistakeCost(m)}</Txt> : null}
             </View>
           ))
         ) : (

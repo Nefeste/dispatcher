@@ -7,6 +7,7 @@ import type { Shift, ShiftCtx } from '../engine/shift';
 import { callNo } from './callView';
 
 export type Hint =
+  | 'returnToAsk' | 'chooseAgain' | 'holdBusy' | 'passOrWait'
   | 'ring' | 'clock' | 'report'
   | 'askBreathing' | 'formEmergency' | 'sendNearest'
   | 'askSafe' | 'askAddress' | 'formUrgent' | 'sendUrgent'
@@ -32,6 +33,15 @@ export function callHint(ctx: ShiftCtx, s: Shift, id: string): Hint | null {
   if (k === 1) return !asked('q.breathing') && !asked('q.conscious') ? 'askSafe' : !decided ? 'formUrgent' : 'sendUrgent';
   if (k === 2) return !asked('q.conscious') && !asked('q.answers') ? 'askConscious' : !decided ? 'formKnown' : 'sendNearest';
   return null;
+}
+
+/** После перезвона и «Ещё спросить» форма уже есть, но списка машин ещё нет. */
+export function visibleHint(hint: Hint | null, crewsOpen: boolean, count: number, pass: boolean): Hint | null {
+  if (!hint) return null;
+  if (!crewsOpen) return hint === 'sendNearest' || hint === 'sendUrgent' ? 'chooseAgain' : hint;
+  if (hint === 'askAddress' || hint === 'askLandmark') return 'returnToAsk';
+  if (!count) return pass ? 'passOrWait' : 'holdBusy';
+  return hint === 'sendNearest' || hint === 'sendUrgent' ? hint : 'returnToAsk';
 }
 
 /** Подсказка на пульте: учебный звонок на линии, доклад по учебному вызову, первая бригада уехала. */

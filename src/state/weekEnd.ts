@@ -4,6 +4,7 @@
 // Без React: проверяется тестом.
 import { DB } from '../content/generated/db';
 import { DEFAULT_LEVEL, type Db, type Level } from '../content/types';
+import { recordedSetup } from '../engine/schedule';
 import type { Station } from '../engine/station';
 import type { Best } from './progress';
 import { bestKey, firstWeek, weekShifts } from './week';
@@ -51,8 +52,9 @@ export function weekEnd(st: Station, log: WeekLog, best: Readonly<Record<string,
   const baseName = (id: string) => city.bases.find(b => b.id === id)?.short ?? id;
   const rows = shifts.map(s => {
     const e = log.shifts.find(x => x.shift === s.id);
+    const from = e ? e.start ?? recordedSetup(s).start : s.start;
     return {
-      id: s.id, n: s.week!.n, day: s.week!.day, from: s.start, to: s.start + s.length,
+      id: s.id, n: s.week!.n, day: s.week!.day, from, to: from + s.length,
       played: e ? { emergency: e.emergency, inNorm: e.inNorm, deaths: e.deaths } : null,
       best: best[bestKey(s.id, level)] ?? null,
     };

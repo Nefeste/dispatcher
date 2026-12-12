@@ -29,6 +29,17 @@ export interface CrewCard {
 
 export type OnScene = 'door' | 'flat' | 'stop';
 
+/** Показываем только срок, после которого машину точно можно назначить.
+ * У бригады на месте ещё может появиться перевозка, у машины без укладки — пополнение. */
+export function knownRelease(s: Shift) {
+  let next: Shift['crews'][number] | undefined;
+  for (const c of s.crews) {
+    if (c.state !== 'restock' && !(c.state === 'hospital' && c.kit > 0)) continue;
+    if (c.until > s.t && (!next || c.until < next.until)) next = c;
+  }
+  return next && { no: crewNo(next.id), minutes: Math.ceil((next.until - s.t) / 60000) };
+}
+
 /** Где бригада сейчас — точка карты: едущая — на пути, стоящая — в узле. */
 export function crewPoint(ctx: ShiftCtx, s: Shift, i: number): [number, number] {
   const c = s.crews[i];

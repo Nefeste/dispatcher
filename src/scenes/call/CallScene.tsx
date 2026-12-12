@@ -10,7 +10,10 @@ import { Onest_600SemiBold } from '@expo-google-fonts/onest/600SemiBold';
 import { Canvas, Circle, Group, Image, LinearGradient, Rect, rect, RoundedRect, Text as SkText, type SkFont, vec } from '@shopify/react-native-skia';
 import { useSkiaFont, useSkiaImage } from '../../ui/skiaAssets';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Txt } from '../../ui/kit';
+import { type Hint, visibleHint } from '../../state/tutorial';
+import { HintBar } from '../hint';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { QuestionGroup } from '../../content/types';
 import { T } from '../../i18n';
 import { useTextScale } from '../../ui/textScale';
@@ -41,6 +44,7 @@ export interface CallProps {
   width: number;
   height: number;
   view: CallView;
+  hint: Hint | null;
   onAsk: (q: string) => void;
   onForm: (kind: 'emergency' | 'urgent' | 'none') => void;
   onSend: (crew: string) => void;
@@ -50,7 +54,7 @@ export interface CallProps {
 
 const tw = (f: SkFont | null, s: string) => (f ? f.getTextWidth(s) : s.length * 7);
 
-export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, onHold, onPass }: CallProps) {
+export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSend, onHold, onPass }: CallProps) {
   // размер текста (§12 геймдизайна; срез, С8б): шрифты — по ступени, касания и строки карточки — выше
   const s = useTextScale();
   const L = useMemo(() => callLayout(W, H, s), [W, H, s]);
@@ -87,6 +91,11 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
   // назвать форму снова; разговор новый — снова окно бригад; перезвонили ждущему — сначала вопросы
   const [asking, setAsking] = useState(view.dialed);
   const crewsOpen = decided && !asking;
+  const advice = visibleHint(hint, crewsOpen, view.options.length, view.pass);
+  const grid = L.questions[0];
+  const choiceTop = Math.max(L.fields.y + L.fieldStep, L.choice.y - 48 * s);
+  const hintBottom = crewsOpen ? choiceTop : L.tabs.y;
+  const hintTop = hintBottom - L.fields.y >= 92 * s + 2 * L.fieldStep ? hintBottom - 92 * s : 6;
   // что сейчас под пальцем — вопрос, вкладка или форма: рисуется нажатым (премиум-отделка); касание — с откликом
   const [down, setDown] = useState<string | null>(null);
   const hold = (id: string) => ({ onPressIn: () => setDown(id), onPressOut: () => setDown(x => (x === id ? null : x)) });
@@ -181,22 +190,6 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
                   </Group>
                 );
               })}
-              {/* вопросы группы: текст и цена; заданный — приглушён, его можно переспросить дешевле */}
-              {qs.map((q, i) => {
-                const r = L.questions[i];
-                if (!r) return null;
-                const cost = T.call.cost(q.cost);
-                const textLines = wrap(q.text, r.w - 20 - tw(small, cost), x => tw(small, x), 2);
-                return (
-                  <Group key={q.id} opacity={q.asked ? 0.55 : 1}>
-                    <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={10} color={down === q.id ? UI.line : UI.panel} />
-                    <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={10} color={down === q.id ? UI.dim : UI.line} style="stroke" strokeWidth={1} />
-                    {small ? textLines.map((l, j) => <SkText key={j} x={r.x + 10} y={r.y + r.h / 2 + (j - (textLines.length - 1) / 2) * 15 * s + 4 * s} text={l} font={small} color={UI.text} />) : null}
-                    {small ? <SkText x={r.x + r.w - 8 - tw(small, cost)} y={r.y + r.h - 8} text={cost} font={small} color={UI.amber} /> : null}
-                    {q.hint ? <Circle cx={r.x + r.w - 10} cy={r.y + 10} r={4 * s} color={UI.amber} /> : null}
-                  </Group>
-                );
-              })}
             </Group>
           ) : null}
           {/* решение: форма вызова — цвет и буква; выбранная — с обводкой */}
@@ -230,26 +223,31 @@ export function CallScene({ width: W, height: H, view, onAsk, onForm, onSend, on
             />
           ))
         : null}
-      {!crewsOpen
-        ? qs.map((q, i) =>
-            L.questions[i] ? (
-              <Pressable
-                key={q.id}
-                style={[styles.abs, { left: L.questions[i].x, top: L.questions[i].y, width: L.questions[i].w, height: L.questions[i].h }]}
-                onPress={() => { tick(); onAsk(q.id); }}
-                {...hold(q.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`${T.call.questionLabel(q.text, q.cost)}${q.hint ? `. ${T.call.hint}` : ''}`}
-                testID={`call-q-${q.id}`}
-              />
-            ) : null,
-          )
-        : null}
+      {!crewsOpen ? (
+        <ScrollView key={group} testID="questions" style={[styles.abs, { left: grid.x, top: grid.y, width: L.tabs.w, height: L.forms[0].y - grid.y - 6 }]}
+          contentContainerStyle={styles.questions} persistentScrollbar>
+          {qs.map(q => (
+            <Pressable key={q.id} onPress={() => { tick(); onAsk(q.id); }}
+              accessibilityRole="button" accessibilityLabel={T.call.questionLabel(q.text, q.cost) + (q.hint ? `. ${T.call.hint}` : '')}
+              testID={`call-q-${q.id}`}
+              style={({ pressed }) => [styles.question, { width: s > 1.15 || grid.w < 144 ? L.tabs.w : grid.w,
+                minHeight: grid.h, opacity: q.asked ? 0.65 : 1, backgroundColor: pressed ? UI.line : UI.panel }]}>
+              <Txt style={styles.questionText}>{q.text}</Txt>
+              <View style={styles.price}>
+                {q.hint ? <View style={styles.dot} /> : null}
+                <Txt style={styles.seconds}>{T.call.cost(q.cost)}</Txt>
+              </View>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
+      {advice ? <HintBar text={T.tutorial[advice]} top={hintTop} /> : null}
       {crewsOpen ? (
-        <View style={[styles.abs, { left: L.choice.x, top: L.choice.y, width: L.choice.w, height: L.choice.h }]}>
+        <View style={[styles.abs, { left: L.choice.x, top: choiceTop, width: L.choice.w, height: L.choice.h + L.choice.y - choiceTop }]}>
           <ProgramPanel
             testID="call-crews"
-            title={T.crews.head(view.no)}
+            title={T.crews.head(view.no, view.options.length)}
+            compact
             empty={view.addressPending ? T.refusal.noAddress : T.crews.none}
             rows={[
               // врач поликлиники на дом — первой строкой и с объяснением: что это и чем кончится (игра владельца 22.11.2026)
@@ -307,4 +305,10 @@ function Label({ font, variants, cx, y, max, color }: { font: SkFont; variants: 
 
 const styles = StyleSheet.create({
   abs: { position: 'absolute' },
+  questions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  question: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: UI.line, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 5 },
+  questionText: { flex: 1, color: UI.text, fontSize: 12, lineHeight: 16 },
+  price: { alignItems: 'flex-end', gap: 3 },
+  seconds: { fontSize: 12, lineHeight: 15, color: UI.amber },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: UI.amber },
 });

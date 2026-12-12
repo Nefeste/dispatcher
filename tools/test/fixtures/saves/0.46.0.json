@@ -1,0 +1,49 @@
+{
+ "version": "0.46.0",
+ "saveV": 8,
+ "keys": {
+  "dispatcher.crashlog.v1": "[{\"at\":1797102217656,\"kind\":\"error\",\"message\":\"make-save-fixture\\nError: образец сохранений: запись журнала\\n    at /home/manylov/Documents/Codex/2026-12-10/github-api-nefeste-gornitsa-https-github/work/dispatcher-flow/tools/test/make-save-fixture.ts:63:31\\n    at asyncModuleEvaluation (native:2)\"}]",
+  "dispatcher.progress.v1": "{\"best\":{\"shift.week-1\":{\"emergency\":4,\"inNorm\":4,\"urgentMedian\":750536,\"accepted\":7}}}",
+  "dispatcher.settings.v1": "{\"autopause\":true,\"sound\":false,\"haptics\":true,\"softOutcome\":true,\"textSize\":1,\"lessMotion\":true}",
+  "dispatcher.shift.current.v1": "{\"v\":8,\"setup\":\"shift.week-2\",\"seed\":202,\"t\":1847000,\"log\":[{\"t\":191520,\"cmd\":{\"c\":\"answer\"}},{\"t\":211520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.address\"}},{\"t\":226520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.conscious\"}},{\"t\":241520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.breathing\"}},{\"t\":256520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.face\"}},{\"t\":281520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.pain_where\"}},{\"t\":301520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.skin\"}},{\"t\":316520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.access\"}},{\"t\":331520,\"cmd\":{\"c\":\"form\",\"form\":\"urgent\"}},{\"t\":341520,\"cmd\":{\"c\":\"send\",\"call\":\"call.1\",\"crew\":\"crew.4\"}},{\"t\":380520,\"cmd\":{\"c\":\"answer\"}},{\"t\":400520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.address\"}},{\"t\":415520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.conscious\"}},{\"t\":430520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.breathing\"}},{\"t\":445520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.face\"}},{\"t\":470520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.pain_where\"}},{\"t\":490520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.skin\"}},{\"t\":505520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.access\"}},{\"t\":520520,\"cmd\":{\"c\":\"form\",\"form\":\"urgent\"}},{\"t\":530520,\"cmd\":{\"c\":\"send\",\"call\":\"call.2\",\"crew\":\"crew.1\"}},{\"t\":740520,\"cmd\":{\"c\":\"answer\"}},{\"t\":760520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.address\"}},{\"t\":775520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.conscious\"}},{\"t\":790520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.breathing\"}},{\"t\":805520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.face\"}},{\"t\":830520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.pain_where\"}},{\"t\":850520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.skin\"}},{\"t\":865520,\"cmd\":{\"c\":\"ask\",\"q\":\"q.access\"}},{\"t\":880520,\"cmd\":{\"c\":\"form\",\"form\":\"urgent\"}},{\"t\":890520,\"cmd\":{\"c\":\"send\",\"call\":\"call.3\",\"crew\":\"crew.2\"}},{\"t\":981360,\"cmd\":{\"c\":\"answer\"}},{\"t\":1001360,\"cmd\":{\"c\":\"ask\",\"q\":\"q.address\"}},{\"t\":1016360,\"cmd\":{\"c\":\"ask\",\"q\":\"q.conscious\"}},{\"t\":1031360,\"cmd\":{\"c\":\"ask\",\"q\":\"q.breathing\"}},{\"t\":1046360,\"cmd\":{\"c\":\"ask\",\"q\":\"q.face\"}},{\"t\":1071360,\"cmd\":{\"c\":\"ask\",\"q\":\"q.pain_where\"}},{\"t\":1091360,\"cmd\":{\"c\":\"ask\",\"q\":\"q.skin\"}},{\"t\":1106360,\"cmd\":{\"c\":\"ask\",\"q\":\"q.access\"}},{\"t\":1121360,\"cmd\":{\"c\":\"form\",\"form\":\"urgent\"}},{\"t\":1131360,\"cmd\":{\"c\":\"send\",\"call\":\"call.4\",\"crew\":\"crew.5\"}},{\"t\":1298160,\"cmd\":{\"c\":\"answer\"}},{\"t\":1318160,\"cmd\":{\"c\":\"ask\",\"q\":\"q.conscious\"}},{\"t\":1333160,\"cmd\":{\"c\":\"ask\",\"q\":\"q.breathing\"}},{\"t\":1348160,\"cmd\":{\"c\":\"ask\",\"q\":\"q.face\"}},{\"t\":1373160,\"cmd\":{\"c\":\"ask\",\"q\":\"q.pain_where\"}},{\"t\":1393160,\"cmd\":{\"c\":\"ask\",\"q\":\"q.skin\"}},{\"t\":1408160,\"cmd\":{\"c\":\"ask\",\"q\":\"q.access\"}},{\"t\":1423160,\"cmd\":{\"c\":\"form\",\"form\":\"urgent\"}},{\"t\":1433160,\"cmd\":{\"c\":\"send\",\"call\":\"call.5\",\"crew\":\"crew.6\"}},{\"t\":1467000,\"cmd\":{\"c\":\"answer\"}},{\"t\":1487000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.address\"}},{\"t\":1502000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.address\"}},{\"t\":1512000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.conscious\"}},{\"t\":1527000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.breathing\"}},{\"t\":1542000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.face\"}},{\"t\":1567000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.pain_where\"}},{\"t\":1587000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.skin\"}},{\"t\":1602000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.access\"}},{\"t\":1617000,\"cmd\":{\"c\":\"form\",\"form\":\"urgent\"}},{\"t\":1627000,\"cmd\":{\"c\":\"hold\",\"call\":\"call.6\"}},{\"t\":1627000,\"cmd\":{\"c\":\"answer\"}},{\"t\":1647000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.address\"}},{\"t\":1662000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.conscious\"}},{\"t\":1677000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.breathing\"}},{\"t\":1692000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.face\"}},{\"t\":1717000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.pain_where\"}},{\"t\":1737000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.skin\"}},{\"t\":1752000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.access\"}},{\"t\":1767000,\"cmd\":{\"c\":\"form\",\"form\":\"urgent\"}},{\"t\":1777000,\"cmd\":{\"c\":\"hold\",\"call\":\"call.7\"}},{\"t\":1777000,\"cmd\":{\"c\":\"dial\",\"call\":\"call.6\"}},{\"t\":1837000,\"cmd\":{\"c\":\"ask\",\"q\":\"q.age\"}},{\"t\":1847000,\"cmd\":{\"c\":\"hold\",\"call\":\"call.6\"}}],\"played\":148,\"lineup\":{\"extra\":[],\"kits\":{},\"trained\":[],\"plus\":[],\"stock\":[]},\"flow\":5,\"addressRules\":\"clarify\"}",
+  "dispatcher.station.v1": "{\"fund\":152500,\"extra\":[],\"trained\":[],\"kits\":{},\"plus\":[],\"stock\":[],\"journal\":[{\"kind\":\"shift\",\"amount\":140000,\"after\":\"shift.week-1\"},{\"kind\":\"thanks\",\"amount\":30000,\"after\":\"shift.week-1\"},{\"kind\":\"kits\",\"amount\":-17500,\"after\":\"shift.week-1\",\"crews\":[\"crew.1\",\"crew.4\",\"crew.5\"]}],\"letter\":{\"after\":\"shift.week-1\",\"emergency\":4,\"inNorm\":4,\"income\":140000,\"thanks\":true,\"longWaits\":0,\"refusals\":0,\"deaths\":0,\"inquiries\":[],\"fine\":0},\"done\":[\"shift.week-1\"],\"decided\":1}",
+  "dispatcher.week.v1": "{\"map\":\"nn-center\",\"edges\":3072,\"shifts\":[{\"shift\":\"shift.week-1\",\"emergency\":4,\"inNorm\":4,\"deaths\":0,\"paths\":\"0000008b10400c0c300040001000000000000fec1200070000000004000000000000ef900e1000000000000000000000000431800004000000035800400000000864000c8c140000000000900022f300a3068b108730810000001000a000000000800000102000000000c000000000000000310c000008300005381000000001e00e06000000000000000008100c70000000000083000000004806300000000000000000000000000000000000000000000000000000000000000000000000000c100000000000100008440004030002000000000451000000000080c0e0001000060f4000000004006700000000000000000005008f7000f101081608000000000000020020000000000061000000000087600000000010000000030000000b50000891000008f9f818ff1c1000f3100efff00400080000000000000000006010080260900000007efffff700e0000000c900001480000020000080c00002710000000000000000004008b9f708f18f31000600000002cff8ff104000200410\"}]}"
+ },
+ "seen": {
+  "settings": {
+   "autopause": true,
+   "sound": false,
+   "haptics": true,
+   "softOutcome": true,
+   "textSize": 1,
+   "lessMotion": true
+  },
+  "station": {
+   "fund": 152500,
+   "done": [
+    "shift.week-1"
+   ],
+   "decided": 1,
+   "extra": 0,
+   "kits": {}
+  },
+  "weekShifts": [
+   "shift.week-1"
+  ],
+  "best": {
+   "shift.week-1": {
+    "emergency": 4,
+    "inNorm": 4,
+    "urgentMedian": 750536,
+    "accepted": 7
+   }
+  },
+  "crashlog": 1,
+  "shift": {
+   "setup": "shift.week-2",
+   "seed": 202,
+   "commands": 73,
+   "t": 1847000
+  }
+ }
+}

@@ -11,7 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { cue } from '../audio/feedback';
 import { T } from '../i18n';
 import type { ReviewRow } from '../state/reviewView';
-import { mistakeText, mistakeWhy, tierWord } from './reviewWords';
+import { mistakeCost, mistakeText, mistakeWhy, tierWord } from './reviewWords';
 import { eventView } from '../state/eventView';
 import { cardHistory } from '../state/cardView';
 import { reviewView } from '../state/reviewView';
@@ -149,7 +149,7 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
           <>
             <Txt style={styles.mainText}>{T.review.mainLine(view.main.row.no, mistakeText(view.main.mistake))}</Txt>
             <Txt dim testID="review-main-why">{mistakeWhy(view.main.mistake)}</Txt>
-            {view.main.mistake.cost ? <Txt dim>{T.review.cost(view.main.mistake.cost)}</Txt> : null}
+            {view.main.mistake.cost ? <Txt dim>{mistakeCost(view.main.mistake)}</Txt> : null}
             <Button label={T.review.toCall} kind="ghost" small onPress={() => onCall(view.main!.row.id)} testID="review-main-call" />
           </>
         ) : (

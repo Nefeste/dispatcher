@@ -173,13 +173,23 @@ function housePaths(): [SkPath, SkPath] {
 }
 
 /** Географические подписи под оперативными знаками. Размер в точках экрана при любом масштабе. */
-export function DistrictMark({ x, y, name, minZoom, zoom, font }: {
+export function DistrictMark({ x, y, name, minZoom, zoom, font, pos, offsets }: {
+  pos: SharedValue<number[]>; offsets: readonly (readonly number[])[];
   x: number; y: number; name: string; minZoom: number; zoom: SharedValue<number>; font: SkFont | null;
 }) {
   const transform = useDerivedValue(() => [{ translateX: x }, { translateY: y }, { scale: 1 / zoom.get() }]);
-  const opacity = useDerivedValue(() => zoom.get() >= minZoom ? 1 : 0);
+  const w = font?.getTextWidth(name) ?? 0;
+  const opacity = useDerivedValue(() => {
+    const k = zoom.get();
+    if (k < minZoom) return 0;
+    const points = pos.get();
+    for (let i = 0; i < offsets.length; i++) {
+      if (Math.abs((points[2 * i] - x) * k + offsets[i][0]) < w / 2 + 23 &&
+          Math.abs((points[2 * i + 1] - y) * k + offsets[i][1]) < 24) return 0;
+    }
+    return 1;
+  });
   if (!font) return null;
-  const w = font.getTextWidth(name);
   return (
     <Group transform={transform} opacity={opacity}>
       <RoundedRect x={-w / 2 - 6} y={-10} width={w + 12} height={20} r={6} color="rgba(22,36,44,0.78)" />

@@ -26,6 +26,7 @@ export interface PanelRow {
 }
 
 export interface PanelProps {
+  compact?: boolean;
   title: string;
   conditions?: string;
   returnTo?: string | null;
@@ -42,13 +43,13 @@ export function ProgramPanel(props: PanelProps) {
   return <PanelBody key={props.testID} {...props} />;
 }
 
-function PanelBody({ title, lead, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
+function PanelBody({ compact, title, lead, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
   const list = useRef<ScrollView>(null);
   const [details, setDetails] = useState(false);
   const anchor = useRef(returnTo);
   return (
     <Appear rise={12} duration={200} style={styles.root}>
-     <View style={styles.in} testID={testID}>
+     <View style={[styles.in, compact && styles.compact]} testID={testID}>
       <View style={styles.header}>
         <Txt style={styles.title}>{title}</Txt>
         {conditions ? (
@@ -59,7 +60,7 @@ function PanelBody({ title, lead, rows, empty, note, actions, testID, returnTo, 
           </Press>
         ) : null}
       </View>
-      <ScrollView ref={list} style={styles.list} contentContainerStyle={styles.listIn}>
+      <ScrollView persistentScrollbar ref={list} style={styles.list} contentContainerStyle={styles.listIn}>
         {details && conditions ? <Txt style={styles.note} testID="panel-weather">{conditions}</Txt> : null}
         {lead ? <Txt style={styles.lead}>{lead}</Txt> : null}
         {!rows.length && empty ? <Txt style={styles.empty}>{empty}</Txt> : null}
@@ -69,7 +70,7 @@ function PanelBody({ title, lead, rows, empty, note, actions, testID, returnTo, 
             anchor.current = null;
             const y = e.nativeEvent.layout.y;
             requestAnimationFrame(() => list.current?.scrollTo({ y, animated: false }));
-          }} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
+          }} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, compact && styles.shortRow, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
             <View style={styles.rowText}>
               <Txt style={styles.text}>{r.text}</Txt>
               {r.sub ? <Txt style={styles.sub}>{r.sub}</Txt> : null}
@@ -99,6 +100,8 @@ const styles = StyleSheet.create({
   // стекло программы (docs/13-art.md, §7): то же, что у окна меню и итога
   root: { flexShrink: 1, margin: 8 },
   in: { flexShrink: 1, padding: 14, borderRadius: R.card + 4, backgroundColor: GLASS.window, borderWidth: 1, borderColor: UI.line, borderTopColor: GLASS.edge, gap: 10 },
+  compact: { padding: 8, gap: 6 },
+  shortRow: { minHeight: 44, paddingVertical: 4, paddingHorizontal: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   conditions: { borderRadius: R.button, minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderWidth: 1, borderColor: UI.line },
   title: { flex: 1, color: UI.text, fontSize: 16, lineHeight: 22, fontFamily: FONTS.bold },
