@@ -9,13 +9,13 @@ import { DB } from '../content/generated/db';
 import { MED } from '../content/generated/med';
 import { DEFAULT_LEVEL, isLevel, type Level } from '../content/types';
 import { type AddressRules, CURRENT_ADDRESS_RULES, type Command, type Lineup, type Logged, NO_LINEUP, type Notice, newShift, nextEvent, type Refusal, replay, type Shift, type ShiftCtx, shiftCtx, timesAt, advance as advanceShift, apply } from '../engine/shift';
-import { totals } from '../engine/totals';
-import { recordShiftBestOnce } from './progress';
-import { recordShiftOnce } from './station';
+import { finishShift, recoverResults } from './finish';
+import { slotForWeek } from './station';
+import { weekOfShift } from './week';
 import { loadMap } from '../map/load';
 import { dbFor, freeOf, setupOf } from './free';
 import type { IntroNote } from './stationView';
-import { KEYS, readRaw, writeRaw } from './storage';
+import { KEYS, readGame, writeGame, storageBlocked } from './storage';
 
 /** ×1 — игровая минута за 2,5 с настоящего времени (docs/08-game-design.md, §9): в 24 раза быстрее. */
 export const SPEED_X1 = 24;
@@ -39,6 +39,7 @@ export const FIRST_SHIFT = 'shift.week-1';
 export const SAVE_V = 8;
 
 export interface Session {
+  result?: Promise<Awaited<ReturnType<typeof finishShift>>>;
   ctx: ShiftCtx;
   s: Shift;
   log: Logged[];
@@ -147,7 +148,7 @@ export function startShift(shiftId: string, seed = fixedSeed ?? (Date.now() ^ 0x
   const ctx = atLevel(ctxOf(shiftId), level);
   cur = { ctx, s: newShift(ctx, seed, lineup), log: [], speed: 0, looked: 0, autopause: autopause && level !== 'expert', resume: null, intro: true, note, played: 0, v: 0 };
   lastTouch = Date.now();
-  void save();
+  save();
   emit();
   return cur;
 }
@@ -162,11 +163,51 @@ export async function savedShift(): Promise<string | null> {
   return (await savedRun())?.setup ?? null;
 }
 
-export async function savedRun(): Promise<{ setup: string; level: Level } | null> {
-  await finishingExpert;
-  const raw = await readRaw(KEYS.current);
-  const sv = raw ? parseSave(raw) : null;
-  return sv ? { setup: sv.setup, level: sv.level ?? DEFAULT_LEVEL } : null;
+export interface Run { setup: string; level: Level }
+export const runSlot = (setup: string) => slotForWeek(weekOfShift(setup));
+
+/** 0.39.0 писала в один ключ. Сначала копируем, только затем убираем старую запись. */
+export async function prepareSaves() {
+  await recoverResults();
+  const raw = await readGame(KEYS.current);
+  const old = raw && parseSave(raw);
+  if (!old || runSlot(old.setup) === KEYS.current) return;
+  const other = await readGame(KEYS.continuation);
+  if (other !== null && other !== raw) return;
+  if (!other) await writeGame(KEYS.continuation, raw);
+  await writeGame(KEYS.current, null);
+}
+
+export type Runs = { active: Run[]; unreadable: string[] };
+export async function savedRuns(): Promise<Runs> {
+  await writes;
+  const active: Run[] = [];
+  const unreadable: string[] = [];
+  for (const slot of [KEYS.current, KEYS.continuation]) {
+    const raw = await readGame(slot);
+    if (raw === null) continue;
+    const sv = parseSave(raw);
+    if (!sv || runSlot(sv.setup) !== slot) unreadable.push(slot);
+    else active.push({ setup: sv.setup, level: sv.level ?? DEFAULT_LEVEL });
+  }
+  return { active, unreadable };
+}
+
+export async function savedRun(): Promise<Run | null> {
+  return (await savedRuns()).active[0] ?? null;
+}
+
+/** Все пути входа проверяют право и сохранения до блокировки уровня станции. */
+export function enterRun(runs: Runs, picked: Run, campaign: boolean) {
+  const slot = runSlot(picked.setup);
+  if (slot === KEYS.continuation && !campaign) return { kind: 'offer' } as const;
+  if (runs.unreadable.includes(slot)) return { kind: 'unknown' } as const;
+  const saved = runs.active.find(x => runSlot(x.setup) === slot);
+  if (saved?.setup === picked.setup && saved.level === picked.level) return { kind: 'resume', saved } as const;
+  const expert = runs.active.find(x => x.level === 'expert' && (campaign || runSlot(x.setup) === KEYS.current));
+  if (expert && expert.setup !== picked.setup) return { kind: 'expert', saved: expert } as const;
+  if (!saved) return { kind: 'new' } as const;
+  return saved.level === 'expert' ? { kind: 'expert', saved } as const : { kind: 'replace', saved } as const;
 }
 
 interface Save {
@@ -204,17 +245,18 @@ function lineupFrom(x: unknown): Lineup {
 function parseSave(raw: string): Save | null {
   try {
     const x = JSON.parse(raw) as Save;
-    return x.v === SAVE_V && Boolean(setupOf(x.setup)) && Number.isInteger(x.seed) && Array.isArray(x.log) && (x.level === undefined || isLevel(x.level)) ? x : null;
+    return x.v === SAVE_V && typeof x.setup === 'string' && Boolean(setupOf(x.setup)) && Number.isSafeInteger(x.t) && x.t >= 0 && Number.isInteger(x.seed) && Array.isArray(x.log) && (x.level === undefined || isLevel(x.level)) ? x : null;
   } catch {
     return null;
   }
 }
 
 /** Продолжить сохранённую смену: переиграть команды и довести часы до той же секунды; на паузе. */
-export async function resumeShift(autopause = true): Promise<Session | null> {
-  const raw = await readRaw(KEYS.current);
+export async function resumeShift(autopause = true, expected?: Run): Promise<Session | null> {
+  await writes;
+  const raw = await readGame(expected ? runSlot(expected.setup) : KEYS.current);
   const sv = raw ? parseSave(raw) : null;
-  if (!sv) return null;
+  if (!sv || (expected && (expected.setup !== sv.setup || expected.level !== (sv.level ?? DEFAULT_LEVEL)))) return null;
   const base = atLevel(ctxOf(sv.setup), sv.level ?? DEFAULT_LEVEL);
   const addressRules = sv.addressRules ?? (sv.addressFlow === true ? 'flow' : sv.addressLesson === true ? 'lesson' : 'original');
   const ctx: ShiftCtx = { ...base, addressRules };
@@ -227,22 +269,33 @@ export async function resumeShift(autopause = true): Promise<Session | null> {
 }
 
 let lastSave = 0;
-let finishingExpert: Promise<void> | undefined;
-async function save(): Promise<void> {
+// Снимок сериализуем сейчас, пока следующая команда не изменила журнал.
+// Завершение всегда идёт после всех снимков этой смены.
+let writes = Promise.resolve();
+export const flushed = () => writes;
+
+function save(): void {
   if (!cur) return;
+  const x = cur;
   lastSave = Date.now();
-  const sv: Save = { v: SAVE_V, setup: cur.ctx.setup.id, seed: cur.s.seed, t: cur.s.t, log: cur.log, played: cur.played, lineup: cur.s.lineup, addressRules: cur.ctx.addressRules ?? CURRENT_ADDRESS_RULES };
-  if (cur.ctx.setup.level) sv.level = cur.ctx.setup.level;
-  if (cur.s.over && sv.level === 'expert') {
-    const { ctx, s } = cur;
-    finishingExpert ??= Promise.all([
-      recordShiftBestOnce(ctx.setup.id, s.seed, 'expert', totals(ctx, s)),
-      ...(ctx.setup.week ? [recordShiftOnce(ctx, s)] : []),
-    ]).then(() => writeRaw(KEYS.current, null)).finally(() => { finishingExpert = undefined; });
-    await finishingExpert;
+  if (x.s.over) {
+    if (x.result) return;
+    x.result = writes.then(() => finishShift(x.ctx, x.s));
+    writes = x.result.then(() => undefined);
     return;
   }
-  await writeRaw(KEYS.current, cur.s.over ? null : JSON.stringify(sv));
+  const sv: Save = { v: SAVE_V, setup: x.ctx.setup.id, seed: x.s.seed, t: x.s.t, log: x.log, played: x.played, lineup: x.s.lineup, addressRules: x.ctx.addressRules ?? CURRENT_ADDRESS_RULES };
+  if (x.ctx.setup.level) sv.level = x.ctx.setup.level;
+  const raw = JSON.stringify(sv);
+  writes = writes.then(() => writeGame(runSlot(sv.setup), raw));
+}
+
+export function leaveShift() {
+  if (cur) {
+    cur.speed = 0;
+    save();
+  }
+  return writes;
 }
 
 /** Время игры: настоящее время между касаниями смены; перерыв дольше `GAP` (игру свернули) не считается. */
@@ -278,9 +331,7 @@ export function dismissIntro(): void {
 
 /** Закончить: сохранение больше не нужно. */
 export function closeShift(): void {
-  const keep = cur?.ctx.setup.level === 'expert';
   cur = null;
-  if (!keep) void writeRaw(KEYS.current, null);
   emit();
 }
 
@@ -319,6 +370,7 @@ function after(x: Session, rev: number): void {
  *  случилось или сменилась игровая минута. */
 export function tick(realMs: number): void {
   const x = cur;
+  if (storageBlocked()) return;
   if (x) touch(x);
   if (!x || x.speed === 0 || x.s.open || x.s.over) return;
   const rev = x.s.rev;
@@ -336,7 +388,7 @@ export function tick(realMs: number): void {
     if (fresh.length) look(x, fresh);
   }
   const changed = Math.floor(x.s.t / 60_000) !== minute;
-  if ((x.s.over && x.ctx.setup.level === 'expert') || (changed && Date.now() - lastSave > 5000)) void save();
+  if (x.s.over || (changed && Date.now() - lastSave > 5000)) save();
   // доклад ждёт ответа (автопауза выключена): его отсчёт в секундах — на экране, перерисовать раз в четверть секунды
   const now = Date.now();
   const countdown = now - lastCountdown >= COUNTDOWN_MS && x.s.calls.some(c => c.state === 'report' || c.state === 'ask');
@@ -359,7 +411,7 @@ export function command(cmd: Command): Refusal | null {
   const why = apply(x.ctx, x.s, cmd);
   if (why) return why;
   x.log.push({ t, cmd });
-  void save();
+  save();
   after(x, rev);
   // автопауза держит мир, пока звонок и доклад не решены; решены — часы идут дальше с прежней скоростью
   if (x.resume !== null && x.speed === 0 && settled(x.s)) {

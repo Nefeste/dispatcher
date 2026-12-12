@@ -82,3 +82,5 @@ and Free Shift mode.
 
 The game is coming to RuStore on Android. No in-game account is required. Shifts and maps work offline.
 You need an internet connection to check the price, buy the additional content or restore your purchase through RuStore.
+
+The first week and the additional content have separate saves. After changing phones or reinstalling the game, you can restore your purchase with the same RuStore account even before completing the first week again.

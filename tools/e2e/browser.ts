@@ -156,6 +156,8 @@ try {
     if (await locked.getByTestId('week-second-1').count()) throw new Error('смена второй недели доступна без покупки');
     await locked.getByTestId('week-second-purchase').click();
     await see(locked, 'purchase', 'Первая неделя бесплатна');
+    await see(locked, 'purchase-condition', 'пройдите первую неделю');
+    if (await locked.getByTestId('purchase-buy').count()) throw new Error('Ранняя покупка');
     await see(locked, 'purchase-restore', 'Восстановить покупку');
     await locked.getByTestId('purchase-back').click();
     await see(locked, 'week-1');
@@ -634,6 +636,7 @@ try {
   // которые читает «Замер»: шесть смен сыграны — станция зовёт на седьмую; семь — итог недели, снимок
   // недели, «Неделя заново»
   const put = async (rows: Record<string, string>) => {
+    await page.evaluate(keys => keys.forEach(k => localStorage.removeItem(k)), [KEYS.current, KEYS.continuation]);
     await page.evaluate(r => { for (const [k, v] of Object.entries(r)) localStorage.setItem(k, v); }, rows);
     await page.reload();
     await see(page, 'title-name');
@@ -738,12 +741,35 @@ try {
     await page.getByTestId('intro-go').click();
     await see(page, 'shift-conditions', 'Снегопад');
     await snap(page, 'free-avtozavod-snow');
-    await page.waitForFunction(([key, id]) => JSON.parse(localStorage.getItem(key) ?? 'null')?.setup === id, [KEYS.current, snowId]);
+    await page.waitForFunction(([key, id]) => JSON.parse(localStorage.getItem(key) ?? 'null')?.setup === id, [KEYS.continuation, snowId]);
     await page.reload();
     await page.getByTestId('title-resume').click();
     await see(page, 'shift-conditions', 'Снегопад');
     await see(page, 'map-osm', 'OpenStreetMap');
     await page.getByTestId('map-back').click();
+    // Идём через список с другими условиями. Отмена не меняет ни секунды старой смены.
+    await see(page, 'title-name');
+    const snapshot = () => page.evaluate(k => localStorage.getItem(k), KEYS.continuation);
+    const before = await snapshot();
+    await page.getByTestId('title-start').click();
+    await page.getByTestId('free-go').click();
+    await page.getByText(T.save.replace, { exact: true }).waitFor();
+    await page.getByText(T.common.cancel, { exact: true }).click();
+    if (!before || await snapshot() !== before) throw new Error('Отмена затёрла смену');
+    await page.getByTestId('free-go').click();
+    await page.getByText(T.level.resume, { exact: true }).last().click();
+    await see(page, 'shift-conditions', 'Снегопад');
+    await page.getByTestId('map-back').click();
+    await page.getByTestId('title-start').click();
+    await page.getByTestId('free-go').click();
+    await page.getByText(T.save.another, { exact: true }).click();
+    await see(page, 'insert');
+    await page.getByTestId('insert').click();
+    await see(page, 'intro', 'Центр и Канавино');
+    await page.getByTestId('intro-go').click();
+    await page.getByTestId('map-back').click();
+    await see(page, 'title-name');
+    if (JSON.parse((await snapshot())!).setup === snowId) throw new Error('Замена не сработала');
   }
 
   // Сохранённая очередь на узком экране с самым крупным текстом. До последнего вызова

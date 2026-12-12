@@ -12,3 +12,21 @@ export function campaignOwned(purchases: readonly RsPurchase[]): boolean {
 export function campaignOpen(gated: boolean, cached: string | null): boolean {
   return !gated || cached === CAMPAIGN_PRODUCT;
 }
+
+interface AccessFile {
+  create(options: { overwrite: boolean }): void;
+  write(value: string): void;
+  textSync(): string;
+}
+
+/** Не обещаем игру без сети, пока не прочитали записанное право. */
+export function saveAccess(marker: () => AccessFile): boolean {
+  try {
+    const file = marker();
+    file.create({ overwrite: true });
+    file.write(CAMPAIGN_PRODUCT);
+    return campaignOpen(true, file.textSync());
+  } catch {
+    return false;
+  }
+}

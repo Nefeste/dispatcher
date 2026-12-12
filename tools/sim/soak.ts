@@ -16,12 +16,10 @@ const write = process.argv.includes('--write');
 const rows = memoryPhone();
 
 const { lineupOf } = await import('../../src/engine/station');
-const { totals } = await import('../../src/engine/totals');
 const { readCrashlog } = await import('../../src/state/crashlog');
 const { freeId } = await import('../../src/state/free');
-const { recordBestOnce } = await import('../../src/state/progress');
 const session = await import('../../src/state/session');
-const { decideAndSave, readStation, recordShiftOnce, resetWeek } = await import('../../src/state/station');
+const { decideAndSave, readStation, resetWeek } = await import('../../src/state/station');
 const { introNote } = await import('../../src/state/stationView');
 const { weekShifts } = await import('../../src/state/week');
 const { BOTS, botMove } = await import('./bots');
@@ -59,9 +57,8 @@ async function playShift(id: string, week: boolean): Promise<void> {
   }
   const x = session.session()!;
   if (!x.s.over) throw new Error(`${id}: смена не кончилась`);
-  if (week) await recordShiftOnce(x.ctx, x.s);
-  const t = totals(x.ctx, x.s);
-  await recordBestOnce(`${id}:${x.s.seed}`, id, { emergency: t.emergency, inNorm: t.inNorm, urgentMedian: t.urgentMedian, accepted: t.accepted });
+  if (!x.result) throw new Error('нет записи итога');
+  await x.result;
   session.closeShift();
   await settle();
   shifts++;
@@ -90,7 +87,7 @@ const growth = out[out.length - 1].heap - out[0].heap;
 const longest = Math.max(...out.flatMap(r => Object.values(r.rows)));
 const crash = (await readCrashlog())?.length ?? -1;
 const keys = [...new Set(out.flatMap(r => Object.keys(r.rows)))].sort();
-const ok = growth <= GROWTH_MAX && longest <= ROW_MAX && crash === 0 && !rows.has('dispatcher.shift.current.v1');
+const ok = growth <= GROWTH_MAX && longest <= ROW_MAX && crash === 0 && !rows.has('dispatcher.shift.current.v1') && !rows.has('dispatcher.shift.continuation.v1');
 
 const md = [
   '# Долгий прогон',
