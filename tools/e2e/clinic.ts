@@ -34,7 +34,7 @@ try {
   };
   await page.goto('http://localhost:' + server.port);
   const setup = 'shift.week-3', seed = 3;
-  const ctx = { ...shiftContext(setup), incidents: false };
+  const ctx = { ...shiftContext(setup), incidents: false, legacyCalls: true };
   const { log } = play(ctx, seed, BOTS.rules);
   const pass = log.findIndex(l => l.cmd.c === 'pass');
   assert(pass > 0);
@@ -54,6 +54,32 @@ try {
       box.y + box.height / 2 + (y - ctx.map.height / 2) * fit);
   };
   const before = !!process.env.E2E_BEFORE;
+  // По журналу первого разговора всё ещё можно уточнить вопрос.
+  const first = log.findIndex(l => l.cmd.c === 'ask' && l.cmd.q === 'q.conscious');
+  const second = log.findIndex(l => l.cmd.c === 'form' && l.cmd.form === 'emergency');
+  assert(first > 0 && second > first);
+  await open(log[first].t, log.slice(0, first));
+  await tap('call-form-urgent');
+  await by('call-pass').waitFor();
+  await shot('question');
+  if (!before) {
+    await tap('call-more');
+    await by('questions').waitFor();
+  }
+  await open(log[second].t, log.slice(0, second));
+  await tap('call-form-urgent');
+  await by('call-pass').waitFor();
+  await shot('risk');
+  if (!before) {
+    await tap('call-pass');
+    await page.getByText(T.crews.passWarning).waitFor();
+    await shot('warning');
+    await page.getByText(T.common.cancel, { exact: true }).last().click();
+    await tap('call-more');
+    await tap('call-form-emergency');
+    await by('call-crews').waitFor();
+    assert.equal(await by('call-pass').count(), 0);
+  }
   await open(log[pass].t, log.slice(0, pass));
   await tap('call-pass');
   await by('map-view').waitFor();

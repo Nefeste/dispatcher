@@ -6,7 +6,7 @@ import { advance, apply, newShift, nextEvent, replay } from '../../src/engine/sh
 import { callView } from '../../src/state/callView';
 import { pultView } from '../../src/state/pultView';
 import { shiftContext } from '../../src/state/session';
-import { type Campaign, campaign, paceFixture, eventsFixture, cardsFixture, currentFixture, fixture } from './campaign';
+import { type Campaign, campaign, clinicFixture, paceFixture, eventsFixture, cardsFixture, currentFixture, fixture } from './campaign';
 import { compare } from '../sim/next-choice';
 import { hasChoice, pauses, percentile } from '../sim/pace';
 
@@ -40,10 +40,16 @@ test('поток 5 — обе недели с новым темпом вторы
   expect(campaign(data)).toEqual(data);
 }, 60000);
 
+test('поток 6 — обе недели с подбором различимых вызовов', () => {
+  const data: Campaign = JSON.parse(readFileSync(clinicFixture, 'utf8'));
+  expect(data.flow).toBe(6);
+  expect(campaign(data)).toEqual(data);
+}, 60000);
+
 for (const week of recorded.weeks) {
   test(week.id + ' — воспроизведение разговора и последнего доклада после перезапуска', () => {
     const run = week.runs[0];
-    const ctx = { ...shiftContext(run.id), addressRules: recorded.addressRules, incidents: false };
+    const ctx = { ...shiftContext(run.id), addressRules: recorded.addressRules, incidents: false, legacyCalls: true };
     const ask = run.log.findIndex(x => x.cmd.c === 'ask');
     const hospital = run.log.map(x => x.cmd.c).lastIndexOf('hospital');
     expect(ask).toBeGreaterThan(0);

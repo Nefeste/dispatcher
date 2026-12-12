@@ -90,6 +90,9 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
   // «Ещё спросить» (игра владельца 22.11.2026): форма названа, бригаду не послали — можно вернуться к вопросам и
   // назвать форму снова; разговор новый — снова окно бригад; перезвонили ждущему — сначала вопросы
   const [asking, setAsking] = useState(view.dialed);
+  const passSub = T.crews.passSub(...view.clinicMin);
+  const passText = view.passThreat ? T.crews.passThreat + '. ' + passSub :
+    view.passQuestion ? T.crews.passCheck(view.passQuestion.label) + ' ' + passSub : passSub;
   const crewsOpen = decided && !asking;
   const advice = visibleHint(hint, crewsOpen, view.options.length, view.pass);
   const grid = L.questions[0];
@@ -254,9 +257,8 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
               ...(view.pass ? [{
                 key: 'pass',
                 text: T.crews.pass,
-                sub: T.crews.passSub(view.clinicMin[0], view.clinicMin[1]),
-                mark: T.crews.passMark,
-                label: `${T.crews.pass}. ${T.crews.passSub(view.clinicMin[0], view.clinicMin[1])}`,
+                sub: passText,
+                label: `${T.crews.pass}. ${passText}`,
                 onPress: onPass,
                 testID: 'call-pass',
               }] : []),
@@ -271,7 +273,10 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
             ]}
             note={view.address?.uncertain ? T.call.hintHouse : view.passClosed ? T.crews.passClosed(view.clinicHours[0], view.clinicHours[1]) : streetOnly ? T.call.hintStreet : undefined}
             actions={[
-              { label: T.crews.more, onPress: () => setAsking(true), testID: 'call-more' },
+              { label: T.crews.more, onPress: () => {
+                if (view.passQuestion) setGroup(view.passQuestion.group);
+                setAsking(true);
+              }, testID: 'call-more' },
               { label: T.crews.hold, onPress: onHold, testID: 'call-hold' },
             ]}
           />

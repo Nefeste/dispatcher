@@ -36,6 +36,8 @@ const recordsAddress = (ctx: ShiftCtx) => ['review', 'clarify'].includes(ctx.add
 /** Что не меняется за смену: база, карта, дороги, город. Строится один раз (`shiftCtx`). */
 export interface ShiftCtx {
   incidents?: boolean;
+  /** У записей до 0.47.0 сохраняем первоначальный подбор звонков. */
+  legacyCalls?: boolean;
   /** Без указания — текущие правила. */
   addressRules?: AddressRules;
   db: Db;
@@ -412,7 +414,9 @@ const repeatIn = (s: Shift, key: string) => {
 // --- события -----------------------------------------------------------------------------------------------------
 
 function levelFlow(ctx: ShiftCtx): number {
-  return Math.round(ctx.setup.flowPct * ctx.db.levels[ctx.setup.level ?? DEFAULT_LEVEL].flow / 100);
+  const level = ctx.setup.level ?? DEFAULT_LEVEL;
+  const pct = ctx.legacyCalls && (level === 'hard' || level === 'expert') ? 105 : ctx.db.levels[level].flow;
+  return Math.round(ctx.setup.flowPct * pct / 100);
 }
 
 function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | null): void {
@@ -441,6 +445,20 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
       const weight = formByTruth(ctx.db, truth) === 'emergency' ? rule.severe : 100;
       if (r.fork(`level:accept:${i}`).int(maxWeight) < weight) break;
       truth = newCall(ctx.db, ctx.med, r.fork(`level:call:${i}`).u32(), opts);
+    }
+  }
+  // Одна и та же задача для всех уровней. Если ни один ответ не выдаст угрозу,
+  // попробуем подобрать другой целый случай той же болезни в том же месте.
+  if (!scripted && !ctx.legacyCalls && ctx.setup.id !== 'shift.proto' &&
+    formByTruth(ctx.db, truth) === 'emergency' && !canHearThreat(ctx, truth)) {
+    for (let k = 0; k < 2; k++) {
+      const next = newCall(ctx.db, ctx.med, r.fork(`audible:${k}`).u32(), {
+        ...opts, condition: truth.condition, where: truth.where,
+      });
+      if (canHearThreat(ctx, next)) {
+        truth = next;
+        break;
+      }
     }
   }
   // учебный звонок — случай без редкостей: у болезни есть свой признак, о котором можно спросить, а у экстренной —
@@ -535,6 +553,17 @@ function served(c: CallRec): void {
   c.arrivedAt = at;
   c.inAt = at;
   c.doneAt = at;
+}
+
+/** Можно ли услышать угрозу в начале разговора или одним из обычных вопросов, без переспроса. */
+export function canHearThreat(ctx: ShiftCtx, truth: CallTruth): boolean {
+  const threat = (l: Learned) => l.heard === 'yes' && ctx.db.phone.findings[l.f]?.threat;
+  const first = firstWords(ctx.db, truth);
+  if (first.learned.some(threat)) return true;
+  const heard = new Map(first.learned.map(l => [l.f, l.heard]));
+  return Object.values(ctx.db.phone.questions).some(q =>
+    (q.about === 'more' || q.opens.some(f => ctx.db.phone.findings[f]?.threat)) &&
+    askCaller(ctx.db, ctx.med, truth, q.id, heard, 0).learned.some(threat));
 }
 
 /** Учебный случай: у больного есть признак основной болезни, который знает телефон; у экстренной — признак угрозы. */
@@ -1212,6 +1241,9 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       const heard = new Map(Object.entries(open.heard));
       // врач поликлиники сказал «угроза жизни» — по известному вызов экстренный, что бы ни назвал звонящий (срез, С5)
       const known = open.clinic?.back === 'emergency' || s.cards?.some(k => k.call === open.id && k.source === 'service') ? 'emergency' : formByKnown(ctx.db, heard);
+      // До выхода из разговора игрок может исправить форму через «Ещё спросить».
+      // Решение прошлого разговора остаётся в разборе, в том числе после возврата врача.
+      if (!ctx.legacyCalls && (open.decisions.at(-1)?.t ?? -1) >= (open.openedAt ?? s.t)) open.decisions.pop();
       open.decisions.push({ t: s.t, form: cmd.form, known, threats: threatsHeard(ctx.db, heard) });
       runTo(ctx, s, s.t + DECIDE);
       if (cmd.form === 'none') {

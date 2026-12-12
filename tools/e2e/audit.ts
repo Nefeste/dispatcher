@@ -10,7 +10,7 @@ import { KEYS } from '../../src/state/storage';
 // Три учебных звонка, затем на четвёртый уходит последняя машина.
 // Перезвон по третьему вызову проверяем до и после этой отправки.
 const setup = 'shift.week-1', seed = 2;
-const ctx = shiftContext(setup);
+const ctx = { ...shiftContext(setup), legacyCalls: true };
 const s = newShift(ctx, seed);
 const log: Logged[] = [];
 const run = (cmd: Command) => {

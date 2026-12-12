@@ -31,7 +31,7 @@ try {
   };
   await page.goto('http://localhost:' + server.port);
   const setup = 'shift.week-3';
-  const ctx = shiftContext(setup);
+  const ctx = { ...shiftContext(setup), legacyCalls: true };
   for (const [seed, id, name, action] of [
     [1, 'card.10', 'service', 'send-0'],
     [1, 'card.17', 'police', 'voice'],

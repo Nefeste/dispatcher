@@ -57,7 +57,13 @@ export function CallScreen({ onDone, onSent }: { onDone: () => void; onSent: () 
             if (!command({ c: 'hold', call: view.id })) onDone();
           }}
           onPass={() => {
-            if (!command({ c: 'pass', call: view.id })) onDone();
+            const pass = () => { if (!command({ c: 'pass', call: view.id })) onDone(); };
+            if (!view.passThreat) return pass();
+            setDialog({
+              title: T.crews.passThreat, text: T.crews.passWarning,
+              actions: [{ label: T.crews.passAnyway, onPress: pass }],
+              cancel: T.common.cancel,
+            });
           }}
         />
       ) : null}

@@ -813,7 +813,7 @@ try {
     const setup = weekShifts(DB, 'week.second')[1].id;
     // Очередь записана до появления карточек. Продолжаем с тем же потоком, что и в сохранении.
     const base = shiftCtx(DB, MED, setup, loadMap(DB.cities[DB.shifts[setup].city].map));
-    const ctx = { ...base, setup: recordedSetup(base.setup, 2), incidents: false };
+    const ctx = { ...base, setup: recordedSetup(base.setup, 2), incidents: false, legacyCalls: true };
     const seed = 2;
     const s = newShift(ctx, seed);
     const log: Logged[] = [];

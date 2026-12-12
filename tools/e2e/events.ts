@@ -33,7 +33,7 @@ try {
   for (const [setup, name] of [
     ['shift.week-6', 'bridge'], ['shift.second-4', 'profile'], ['shift.second-7', 'hospital'],
   ] as const) {
-    const ctx = shiftContext(setup);
+    const ctx = { ...shiftContext(setup), legacyCalls: true };
     const e = ctx.setup.event!;
     const from = e.from * 1000, until = e.until * 1000;
     const seed = 1;

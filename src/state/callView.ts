@@ -73,6 +73,8 @@ export interface CallView {
   options: CrewChoice[];
   /** неотложный можно передать в поликлинику: она открыта (срез, С5) */
   pass: boolean;
+  passThreat: boolean;
+  passQuestion?: { label: string; group: QuestionGroup };
   /** неотложный, а поликлиника в этой смене есть, но закрыта: сказать, с какого часа (игра владельца 22.11.2026) */
   passClosed: boolean;
   /** что диспетчер сказал последним — строкой над словами звонящего (как по телефону): принял звонок, перезвонил
@@ -142,6 +144,11 @@ export function callView(ctx: ShiftCtx, s: Shift, id: string): CallView | null {
         return { id: q.id, text: render(call.truth, q.text), cost: (asked ? AGAIN / 1000 : q.cost) + (waiting ? 30 : 0), asked, hint: hints?.has(q.id) ?? false };
       }),
   }));
+  const pass = !call.addressPending && !call.addr?.uncertain && call.addr?.approxNode === undefined &&
+    call.form === 'urgent' && clinicOpen(ctx, s) && !call.clinic;
+  const passThreat = pass && !!hints && call.decisions.at(-1)?.known === 'emergency';
+  const next = pass && !passThreat && hints ? Object.values(db.phone.questions)
+    .filter(q => hints.has(q.id)).sort((a, b) => a.cost - b.cost || a.rank - b.rank)[0] : undefined;
   const options =
     call.form === 'emergency' || call.form === 'urgent'
       ? crewOptions(ctx, s, call.id).map(o => ({
@@ -163,7 +170,7 @@ export function callView(ctx: ShiftCtx, s: Shift, id: string): CallView | null {
         (!a.learned.length && kind.unsure.some(line => render(call.truth, line) === a.words)),
     })),
     seconds: Math.floor((s.t - (call.openedAt ?? s.t)) / 1000), groups, form: call.form, options,
-    pass: !call.addressPending && !call.addr?.uncertain && call.addr?.approxNode === undefined && call.form === 'urgent' && clinicOpen(ctx, s) && !call.clinic,
+    pass, passThreat, passQuestion: next && { group: next.group, label: render(call.truth, next.text) },
     passClosed: !call.addressPending && call.form === 'urgent' && ctx.setup.clinic && !clinicOpen(ctx, s) && !call.clinic,
     me: sinceOpen.length ? { kind: 'asked', text: db.phone.questions[sinceOpen[sinceOpen.length - 1].q].text } : dialed ? { kind: 'dial' } : { kind: 'answer' },
     dialed: dialed && !sinceOpen.length,

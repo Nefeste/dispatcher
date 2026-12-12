@@ -18,7 +18,7 @@ const server = Bun.serve({ port: 0, fetch(req) {
   return new Response(Bun.file(join(dist, path === '/' ? 'index.html' : path)));
 } });
 const setup = 'shift.week-2', seed = 1;
-const ctx = shiftContext(setup);
+const ctx = { ...shiftContext(setup), legacyCalls: true };
 const s = newShift(ctx, seed);
 const log: Logged[] = [];
 advance(ctx, s, nextEvent(ctx, s));
