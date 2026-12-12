@@ -1,6 +1,7 @@
 // Вид пульта (часть П5; docs/08-game-design.md, §2, §5): часы, линия, вызовы, ждущие бригаду, строка рации и доклад
 // бригады с выбором больницы. Доклад — то, что бригада увидела на месте (её подозрение), а не правда движка: правду
 // о признаках экран не получает (ADR 0005).
+import { waitingCards, type Source } from '../engine/cards';
 import { MED } from '../content/generated/med';
 import type { FormKind, Profile } from '../content/types';
 import { FAR, search } from '../engine/road/route';
@@ -8,6 +9,7 @@ import { asking, crewOptions, type NoticeKind, type Shift, type ShiftCtx, type S
 import { addressOf, type CallAddress, callNo, crewNo } from './callView';
 
 export interface WaitingView {
+  source?: Source;
   id: string;
   no: number;
   form: FormKind;
@@ -81,10 +83,14 @@ export interface PultView {
 const RADIO: readonly NoticeKind[] = ['scene', 'ask', 'door', 'address', 'victim', 'report', 'auto', 'free', 'restock', 'base', 'recall'];
 
 export function pultView(ctx: ShiftCtx, s: Shift): PultView {
-  const waiting = s.calls
+  const waiting: WaitingView[] = s.calls
     .filter(c => c.state === 'wait' && (c.form === 'emergency' || c.form === 'urgent'))
-    .map(c => ({ id: c.id, no: callNo(c.id), form: c.form as FormKind, minutes: Math.floor((s.t - c.ringAt) / 60_000), repeats: c.repeats, address: addressOf(ctx, s, c), ...(c.addressPending ? { addressPending: c.addressPending } : {}) }))
-    .sort((a, b) => (a.form === b.form ? b.minutes - a.minutes : a.form === 'emergency' ? -1 : 1));
+    .map(c => ({ id: c.id, no: callNo(c.id), form: c.form as FormKind, minutes: Math.floor((s.t - c.ringAt) / 60_000), repeats: c.repeats, address: addressOf(ctx, s, c), ...(c.addressPending ? { addressPending: c.addressPending } : {}) }));
+  for (const k of waitingCards(s)) waiting.push({
+    id: k.id, no: callNo(k.id), form: k.source === 'transfer' ? 'urgent' : 'emergency', source: k.source,
+    minutes: Math.floor((s.t - k.at) / 60000), repeats: 0, address: k.address ?? null,
+  });
+  waiting.sort((a, b) => (a.form === b.form ? b.minutes - a.minutes : a.form === 'emergency' ? -1 : 1));
   let radio: RadioView | null = null;
   for (let i = s.notices.length - 1; i >= 0; i--) {
     const n = s.notices[i];
@@ -123,7 +129,7 @@ export function pultView(ctx: ShiftCtx, s: Shift): PultView {
   return {
     clock: ctx.setup.start + Math.floor(s.t / 1000), line: s.rings.length, again: s.rings.some(x => x.repeat || x.again), waiting, radio, report, ask,
     remaining: ask ? 'ask' : report ? 'report' : s.rings.length ? 'ring'
-      : s.calls.some(c => ['sent', 'scene', 'transport', 'hospital'].includes(c.state)) ? 'moving' : 'pending',
+      : s.cards?.some(k => k.crew && k.phase !== 'done') || s.calls.some(c => ['sent', 'scene', 'transport', 'hospital'].includes(c.state)) ? 'moving' : 'pending',
     closing: s.t >= ctx.setup.length * 1000, over: s.over,
   };
 }

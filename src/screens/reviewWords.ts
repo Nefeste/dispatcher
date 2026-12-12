@@ -7,6 +7,7 @@ import type { MistakeView } from '../state/reviewView';
 export function mistakeText(v: MistakeView): string {
   const m = v.m;
   switch (m.kind) {
+    case 'dispatch': return T.cards.errors[m.issue];
     case 'noDispatch': return T.review.mistake.noDispatch();
     case 'underTriage': return T.review.mistake.underTriage(v.heard);
     case 'missedQuestion': return T.review.mistake.missedQuestion(v.question!.text, v.question!.answer);
@@ -25,6 +26,7 @@ export function mistakeText(v: MistakeView): string {
 /** Почему это ошибка — правило и что было слышно. */
 export function mistakeWhy(v: MistakeView): string {
   const m = v.m;
+  if (m.kind === 'dispatch') return T.cards.why[m.issue];
   if (m.kind === 'address' && m.missed) return T.review.why[m.missed]();
   return m.kind === 'overTriage' ? T.review.why.overTriage(v.cleared ?? []) : T.review.why[m.kind]();
 }

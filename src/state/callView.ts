@@ -4,6 +4,7 @@
 import { districtAt } from '../map/districts';
 import { QUESTION_GROUPS, type FormKind, type QuestionGroup } from '../content/types';
 import { fnv1a } from '../engine/core/hash';
+import { cards } from '../i18n/cards';
 import { location } from '../i18n/location';
 import { AGAIN, CLINIC_ARRIVE, CLINIC_HOURS } from '../engine/rules';
 import { knownCallNode, type CallAddress, type CallRec, crewOf, crewOptions, type Shift, type ShiftCtx, clinicOpen } from '../engine/shift';
@@ -153,7 +154,7 @@ export function callView(ctx: ShiftCtx, s: Shift, id: string): CallView | null {
       : [];
   return {
     district: call.addr ? districtAt(ctx.map.id, knownCallNode(call) ?? undefined)?.name : undefined,
-    id: call.id, no: callNo(call.id), who: call.truth.relation.caller, picture: pictureOf(call), self: kind.self, repeat, said, address: addressOf(ctx, s, call), addressPending: !!call.addressPending, rows,
+    id: call.id, no: callNo(call.id), who: s.cards?.some(k => k.call === call.id && k.source === 'police') ? cards.source.police : call.truth.relation.caller, picture: pictureOf(call), self: kind.self, repeat, said, address: addressOf(ctx, s, call), addressPending: !!call.addressPending, rows,
     answers: call.asked.map(a => ({
       question: render(call.truth, db.phone.questions[a.q].text),
       words: a.words, clarification: a.n > 0,

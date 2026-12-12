@@ -12,6 +12,7 @@ import { cue } from '../audio/feedback';
 import { T } from '../i18n';
 import type { ReviewRow } from '../state/reviewView';
 import { mistakeText, mistakeWhy, tierWord } from './reviewWords';
+import { cardHistory } from '../state/cardView';
 import { reviewView } from '../state/reviewView';
 import { shiftSnapshot } from '../scenes/snapshot';
 import { DEFAULT_LEVEL } from '../content/types';
@@ -151,9 +152,17 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
             <Button label={T.review.toCall} kind="ghost" small onPress={() => onCall(view.main!.row.id)} testID="review-main-call" />
           </>
         ) : (
-          <Txt>{T.review.noMistakes}</Txt>
+          <Txt>{x.s.cards?.some(k => k.error === 'order') ? T.cards.errors.order : T.review.noMistakes}</Txt>
         )}
       </Card>
+      {x.s.cards?.length ? <Card testID="dispatch-history">
+        <Overline>{T.cards.log}</Overline>
+        {cardHistory(x.ctx, x.s).map(k => <View key={k.id} style={{ gap: 4 }}>
+          <Txt>{k.title}</Txt>
+          <Txt dim>{k.body}</Txt>
+          {k.error ? <Txt style={{ color: UI.amber }}>{k.error}</Txt> : null}
+        </View>)}
+      </Card> : null}
       <View style={styles.listHead}>
         <Overline>{T.review.callsHead}</Overline>
         <Txt dim style={styles.first}>{T.review.legend}</Txt>

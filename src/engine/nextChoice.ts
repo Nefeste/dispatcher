@@ -1,9 +1,10 @@
 // Между событиями нет команд. Повтор сохраняется обычным временем смены, без новой записи в журнал.
+import { activeCard, waitingCards } from './cards';
 import { FAR } from './road/route';
 import { advance, nextEvent, type Shift, type ShiftCtx } from './shift';
 
 export function hasChoice(s: Shift): boolean {
-  return Boolean(s.open || s.rings.length || s.calls.some(c => c.state === 'wait' || c.state === 'report' || c.state === 'ask'));
+  return Boolean(activeCard(s) || waitingCards(s).length || s.open || s.rings.length || s.calls.some(c => c.state === 'wait' || c.state === 'report' || c.state === 'ask'));
 }
 
 export function canSkip(ctx: ShiftCtx, s: Shift): boolean {

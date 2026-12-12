@@ -41,6 +41,7 @@ const LCD = { w: 200, h: 56 } as const;
 
 /** Вызов, ждущий бригаду, — плашка под картой. */
 export interface WaitingTile {
+  source?: string;
   id: string;
   kind: 'emergency' | 'urgent';
   /** сколько ждёт, игровых минут */
@@ -60,6 +61,8 @@ export interface PultProps {
   speed: number;
   /** звонков на линии */
   line: number;
+  source?: string;
+  radioMessage?: string;
   waiting: readonly WaitingTile[];
   /** последняя строка рации или пусто */
   radio: { crew: number; what: RadioWhat; transport: boolean } | null;
@@ -105,7 +108,7 @@ function width(font: SkFont | null, s: string) {
 /** Высота строки OpenStreetMap внизу карты (src/ui/map/MapView.tsx) с запасом. */
 const OSM_LINE = 22;
 
-export function PultScene({ width: W, height: H, map, clock, speed, line, waiting, radio, clinic, onSkip, closing, remaining, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
+export function PultScene({ width: W, height: H, map, clock, speed, line, source, radioMessage, waiting, radio, clinic, onSkip, closing, remaining, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
   // размер текста (§12 геймдизайна; срез, С8б): шрифты строки программы, вызовов и рации — по ступени, полосы — выше
   const s = useTextScale();
   // При длинной очереди отдаём место двух миниатюр докладу или списку на мониторе.
@@ -125,7 +128,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
   const head = useSkiaFont(Onest_500Medium, 12 * s);
   const tile = useSkiaFont(Onest_500Medium, 13 * s);
   const lcd = useSkiaFont(Onest_600SemiBold, 28);
-  const lineText = T.pult.line(line);
+  const lineText = source ? [source, line].join(' · ') : T.pult.line(line);
   const paused = speed === 0;
   const clockText = T.pult.clock(clock);
   const speedText = paused ? T.pult.paused : T.pult.speed(speed);
@@ -135,7 +138,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
   const hold = (id: string) => ({ onPressIn: () => setDown(id), onPressOut: () => setDown(x => (x === id ? null : x)) });
   const lineW = width(bar, lineText);
   const lineX = W - 14 - lineW - (line > 0 ? 6 : 0);
-  const radioSays = radio ? T.pult.radioSays(radio.crew, radio.what, radio.transport) : null;
+  const radioSays = radioMessage ?? (radio ? T.pult.radioSays(radio.crew, radio.what, radio.transport) : null);
   const mon = L.monitor;
   const deskBack = L.desk.y + L.desk.h * 0.24;
   const deskFront = L.desk.y + L.desk.h * 0.9;
@@ -209,7 +212,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
             const kind = c.kind;
             const room = (W - 36) / 2 - 38 * s;
             const full = [n, form].join(' · ');
-            const label = width(tile, full) <= room ? full : [n, T.pult.shortForm[kind]].join(' · ');
+            const label = c.source ?? (width(tile, full) <= room ? full : [n, T.pult.shortForm[kind]].join(' · '));
             const tw = (W - 12 * 3) / 2;
             const x = 12 + i * (tw + 12);
             const y = L.waiting.y + 22 * s;
@@ -245,7 +248,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
           </Rect>
 
           {/* телефон: огонёк линии и экранчик */}
-          <Lcd quad={L.phone.lcd} font={lcd} back={SCENE.lcdPhone} ink={SCENE.lcdPhoneInk} text={T.pult.phoneLcd(line)} />
+          <Lcd quad={L.phone.lcd} font={lcd} back={SCENE.lcdPhone} ink={SCENE.lcdPhoneInk} text={source ?? T.pult.phoneLcd(line)} />
           {line > 0 ? (
             <Group>
               <Circle cx={lx} cy={ly} r={lr * 5}>
@@ -283,7 +286,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
             onPress={() => { tick(); onWaiting?.(c.id); }}
             {...hold(c.id)}
             accessibilityRole="button"
-            accessibilityLabel={T.pult.tileLabel(Number(c.id.split('.')[1]), T.pult.forms[c.kind][1], c.minutes) + (c.addressPending ? `. ${T.call.addressUnknown}` : '')}
+            accessibilityLabel={c.source ? [c.source, T.pult.waited(c.minutes)].join('. ') : T.pult.tileLabel(Number(c.id.split('.')[1]), T.pult.forms[c.kind][1], c.minutes) + (c.addressPending ? `. ${T.call.addressUnknown}` : '')}
             testID={`pult-waiting-${i}`}
           />
         );
@@ -315,7 +318,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
       {/* под окном карта приглушена: окно читается, карта остаётся видна */}
       {panel ? <View style={[styles.abs, styles.scrim, { left: L.map.x, top: L.map.y, width: L.map.w, height: L.map.h }]} pointerEvents="none" /> : null}
       {panel ? <View style={[styles.abs, styles.panel, { left: L.map.x, top: L.map.y, width: L.map.w, height: L.map.h - OSM_LINE }]} pointerEvents="box-none">{panel}</View> : null}
-      <Pressable style={[styles.abs, box(L.phone.tap)]} onPress={onPhone} {...hold('phone')} accessibilityRole="button" accessibilityLabel={T.pult.phoneLabel(line)} testID="pult-phone" />
+      <Pressable style={[styles.abs, box(L.phone.tap)]} onPress={onPhone} {...hold('phone')} accessibilityRole="button" accessibilityLabel={[source, T.pult.phoneLabel(line)].filter(Boolean).join('. ')} testID="pult-phone" />
       <Pressable style={[styles.abs, box(L.radio.tap)]} onPress={() => { tick(); onRadio(); }} {...hold('radio')} accessibilityRole="button" accessibilityLabel={T.pult.radioLabel(radioSays)} testID="pult-radio" />
       <Pressable style={[styles.abs, { left: 0, top: L.bar.y, width: speedX - 10, height: L.bar.h }]} onPress={() => { tick(); onClock(); }} accessibilityRole="button" accessibilityLabel={T.pult.clockLabel(clockText)} testID="pult-clock" />
       <Pressable style={[styles.abs, { left: speedX - 10, top: L.bar.y, width: width(bar, speedText) + 20, height: L.bar.h }]} onPress={() => { tick(); onSpeed(); }} accessibilityRole="button" accessibilityLabel={T.pult.speedLabel(speedText)} testID="pult-speed" />

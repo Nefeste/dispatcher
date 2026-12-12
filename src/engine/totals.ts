@@ -29,5 +29,6 @@ export function totals(ctx: ShiftCtx, s: Shift): Totals {
   }
   urgent.sort((a, b) => a - b);
   const urgentMedian = urgent.length ? urgent[Math.floor((urgent.length - 1) / 2)] : null;
+  accepted += s.cards?.filter(k => k.read !== undefined && (k.source === 'witness' || k.source === 'transfer')).length ?? 0;
   return { emergency, inNorm, urgentMedian, accepted };
 }
