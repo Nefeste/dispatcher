@@ -115,11 +115,22 @@ const see = async (p: Page, id: string, text?: string) => {
 async function finishShortShift(p: Page): Promise<void> {
   const by = (id: string) => p.getByTestId(id).first();
   const visible = (id: string) => by(id).isVisible();
-  const tap = (id: string) => by(id).click({ timeout: 1000 }).catch(() => {});
-  const deadline = Date.now() + Number(process.env.E2E_SHIFT_MS ?? 90_000);
+  const tap = (id: string) => by(id).click({ timeout: 5000 }).catch(() => {});
+  // Программная отрисовка карты в Chromium замедляет нажатия. Проверяем продвижение смены.
+  const deadline = Date.now() + 360_000;
+  let lastStep = Date.now();
+  let previous = '';
   while (Date.now() < deadline) {
     const shown = new Set(await p.locator('[data-testid]:visible').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-testid'))));
     if (shown.has('end')) break;
+    const step = await p.evaluate(key => {
+      const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+      return [saved.log?.length, saved.t].join('/');
+    }, KEYS.continuation);
+    if (step !== previous) {
+      previous = step;
+      lastStep = Date.now();
+    } else if (Date.now() - lastStep > 90_000) break;
     if (shown.has('insert')) await tap('insert');
     else if (shown.has('dispatch-work')) await tap('dispatch-work');
     else if (shown.has('dispatch-check')) await tap('dispatch-check');
@@ -129,7 +140,7 @@ async function finishShortShift(p: Page): Promise<void> {
     else if (shown.has('call-crews')) {
       await tap(shown.has('call-crew-0') ? 'call-crew-0' : 'call-hold');
     } else if (shown.has('call')) {
-      const place = await by('call-tab-place').getAttribute('aria-label', { timeout: 1000 }).catch(() => null);
+      const place = await by('call-tab-place').getAttribute('aria-label', { timeout: 5000 }).catch(() => null);
       if (place?.includes('Спросите адрес')) {
         await tap('call-tab-place');
         await tap(await visible('call-q-q.landmark') ? 'call-q-q.landmark' : 'call-q-q.address');
@@ -139,8 +150,9 @@ async function finishShortShift(p: Page): Promise<void> {
     else if (shown.has('snag-wait')) await tap('snag-wait');
     else if (shown.has('ask-own')) await tap('ask-own');
     else if (shown.has('crews')) await tap(shown.has('crews-0') ? 'crews-0' : 'crews-close');
+    else if (shown.has('next-choice')) await tap('next-choice');
     else if (shown.has('pult')) {
-      const phone = await by('pult-phone').getAttribute('aria-label', { timeout: 1000 }).catch(() => null);
+      const phone = await by('pult-phone').getAttribute('aria-label', { timeout: 5000 }).catch(() => null);
       if (Number(/на линии (\d+)/.exec(phone ?? '')?.[1] ?? 0)) await tap('pult-phone');
       else if (shown.has('pult-waiting-0')) await tap('pult-waiting-0');
       else await p.waitForTimeout(100);
@@ -152,6 +164,8 @@ async function finishShortShift(p: Page): Promise<void> {
       nodes => nodes.map(node => node.getAttribute('data-testid')))).join(', '));
   }
   await see(p, 'end');
+  await see(p, 'dispatch-history', T.cards.log);
+  console.log('Смена завершена, история карточек доступна');
 }
 
 // WebGL без видеокарты — программный SwiftShader через ANGLE: без флагов Chromium без окна сцену не покажет
@@ -237,6 +251,7 @@ try {
     await levels.getByTestId('station-week').click();
     await see(levels, 'week-second-1', 'Смена пройдена на «Эксперте»');
     await levels.close();
+    console.log('Зимняя смена и история карточек проверены на двух уровнях');
   }
 
   // телефон в портрете (ADR 0006); снимки для людей — с плотностью 2
