@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { crewOptions, type Shift, type ShiftCtx } from '../engine/shift';
+import { districtHit, town } from '../map/districts';
 import { T } from '../i18n';
 import { textScale } from '../ui/textScale';
 import { CrewLayer } from '../scenes/pult/CrewLayer';
@@ -14,7 +15,8 @@ import { addressOf, crewNo } from '../state/callView';
 import { crewAt, crewCard, crewPoint } from '../state/crewView';
 import { mark } from '../state/marks';
 import { pultView } from '../state/pultView';
-import { command, dismissIntro, nextSpeed, session, softOutcome, tick, togglePause, useSession } from '../state/session';
+import { canSkip } from '../engine/nextChoice';
+import { skipWaiting, command, dismissIntro, nextSpeed, session, softOutcome, tick, togglePause, useSession } from '../state/session';
 import { pultHint } from '../state/tutorial';
 import { HintBar } from '../scenes/hint';
 import { pultLayout } from '../scenes/pult/layout';
@@ -40,6 +42,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
+  const [districtIndex, showDistrict] = useState<number>();
   const [crewPick, setCrewPick] = useState<string | null>(null);
   // вставка на месте вызова (срез, С4): касание бригады на месте — короткий ролик, потом её карточка
   // сколько звонков было на линии, когда вставку открыли: новый звонок её закрывает, прежние ждут 3 секунды
@@ -80,13 +83,16 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   // новый звонок, просьба бригады или доклад — вставка уступает им сразу и не возвращается
   if (scene && (view.ask || view.report || view.line > scene.line)) setScene(null);
   const picked = pick ? view.waiting.find(w => w.id === pick) : undefined;
+  const area = districtIndex === undefined ? undefined : town.districts[districtIndex];
   const openWaiting = (id: string) => {
+    showDistrict(undefined);
     setPick(id);
     setCrewPick(null);
   };
   // касание бригады на карте или рации, где она говорила последней, — её карточка; на месте вызова — сперва вставка
   // (срез, С4), но не во время выбора: просьба бригады, доклад, ввод смены
   const openCrew = (id: string | null) => {
+    showDistrict(undefined);
     setCrewPick(id);
     setPick(null);
     setQueueOpen(false);
@@ -94,6 +100,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     const place = id && !view.ask && !view.report && !x.intro ? crewCard(ctx, s, id)?.place : null;
     if (place) setScene({ place, line: view.line });
   };
+  if (area && (view.line || view.ask || view.report)) showDistrict(undefined);
   const hint = pultHint(ctx, s);
   const district = T.map.districts[ctx.city.map];
   const closed = ctx.setup.hospitalClosed && ctx.db.cities[ctx.setup.city].hospitals.find(h => h.id === ctx.setup.hospitalClosed);
@@ -181,6 +188,11 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
         }))}
       />
     );
+  } else if (area && !view.line) {
+    panel = <ProgramPanel testID="district-panel" title={area.name} conditions={weather}
+      lead={[T.town.type(area.kind), T.town.area(area.area), T.town.population(area)].join(' · ')}
+      rows={[]} empty={T.town.shares(area.shares)}
+      actions={[{ label: T.crews.close, onPress: () => showDistrict(undefined), testID: 'district-close' }]} />;
   } else if (picked) {
     const opts = crewOptions(ctx, s, picked.id);
     const lineBusy = s.rings.length > 0 || s.open !== null;
@@ -274,6 +286,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           line={view.line}
           waiting={view.waiting.map(w => ({ id: w.id, kind: w.form, minutes: w.minutes, repeats: w.repeats, addressPending: !!w.addressPending }))}
           radio={view.radio && view.radio.what === 'died' && softOutcome() ? { ...view.radio, what: 'grave' } : view.radio}
+          onSkip={!panel && !scene && canSkip(ctx, s) ? skipWaiting : undefined}
           closing={view.closing}
           remaining={view.remaining}
           dusk={duskOf(view.clock)}
@@ -282,8 +295,12 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           panel={panel}
           onPhone={() => { if (!command({ c: 'answer' })) { cue('pickup'); onCall(); } }}
           onWaiting={id => { setQueueOpen(false); setReturnTo(null); openWaiting(id); }}
-          onQueue={() => { setPick(null); setCrewPick(null); setReturnTo(null); setQueueOpen(open => !open); }}
-          onMapTap={(mx, my, zoom) => openCrew(crewAt(ctx, s, mx, my, TAP_DP / zoom))}
+          onQueue={() => { showDistrict(undefined); setPick(null); setCrewPick(null); setReturnTo(null); setQueueOpen(open => !open); }}
+          onMapTap={(mx, my, zoom) => {
+            const crew = crewAt(ctx, s, mx, my, TAP_DP / zoom);
+            openCrew(crew);
+            if (!crew && !view.line && !view.ask && !view.report) showDistrict(districtHit(ctx.map, mx, my, zoom));
+          }}
           onRadio={() => openCrew(view.radio?.id ?? null)}
           onClock={togglePause}
           onSpeed={nextSpeed}

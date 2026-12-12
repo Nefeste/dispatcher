@@ -23,7 +23,7 @@ export interface Recording {
   state: string; review: string; fund: number; kits: string; station: string; journal: string;
 }
 export interface Campaign {
-  flow: 1; addressRules: AddressRules;
+  flow: 1 | 2; addressRules: AddressRules;
   weeks: { id: string; runs: Recording[]; final: string }[];
 }
 
@@ -59,7 +59,8 @@ export function campaign(source?: Campaign): Campaign {
     });
     return { id: week.id, runs, final: fingerprint(weekEnd(station, journal, best, DB, week.id)) };
   });
-  return { flow: 1, addressRules, weeks };
+  return { flow: addressRules === 'clarify' ? 2 : 1, addressRules, weeks };
 }
 
-if (import.meta.main && process.argv.includes('--write')) writeFileSync(fixture, JSON.stringify(campaign()) + '\n');
+export const currentFixture = join(import.meta.dir, 'fixtures/campaign-042.json');
+if (import.meta.main && process.argv.includes('--write')) writeFileSync(currentFixture, JSON.stringify(campaign()) + '\n');

@@ -14,6 +14,7 @@ import { FAR, search } from '../../src/engine/road/route';
 import type { MapData } from '../../src/map/format';
 import { loadMap } from '../../src/map/load';
 import { buildPhone } from './phone';
+import { checkCity } from '../city/validate';
 
 const ROOT = join(import.meta.dir, '../..');
 const CONTENT = join(ROOT, 'content');
@@ -44,6 +45,7 @@ function nearest(m: MapData, x: number, y: number): { node: number; m: number } 
 export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string[] } {
   const errors: string[] = [];
   const err = (s: string) => errors.push(s);
+  checkCity(JSON.parse(readFileSync(join(dir, 'geography/nn.json'), 'utf8')));
 
   const rawLevels = read(join(dir, 'levels.yaml'));
   const levels = Object.fromEntries(LEVELS.map(id => {

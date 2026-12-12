@@ -157,3 +157,19 @@ function housePaths(): [SkPath, SkPath] {
   if (!houses) houses = [house(1), house(1.25)];
   return houses;
 }
+
+/** Географические подписи под оперативными знаками. Размер в точках экрана при любом масштабе. */
+export function DistrictMark({ x, y, name, minZoom, zoom, font }: {
+  x: number; y: number; name: string; minZoom: number; zoom: SharedValue<number>; font: SkFont | null;
+}) {
+  const transform = useDerivedValue(() => [{ translateX: x }, { translateY: y }, { scale: 1 / zoom.get() }]);
+  const opacity = useDerivedValue(() => zoom.get() >= minZoom ? 1 : 0);
+  if (!font) return null;
+  const w = font.getTextWidth(name);
+  return (
+    <Group transform={transform} opacity={opacity}>
+      <RoundedRect x={-w / 2 - 6} y={-10} width={w + 12} height={20} r={6} color="rgba(22,36,44,0.78)" />
+      <Text x={-w / 2} y={4} text={name} font={font} color="#f0efe7" />
+    </Group>
+  );
+}

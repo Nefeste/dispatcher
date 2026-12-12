@@ -49,7 +49,8 @@ export function Notes({ view, layout }: { view: CallView; layout: CallLayout }) 
                 <View style={styles.address}>
                   <Txt dim style={styles.label}>{C.addressLabel}</Txt>
                   <Txt testID="notes-address">{address ? C.address(address) : C.addressUnknown}</Txt>
-                  {address?.approxNode !== undefined && !address.landmark ? <Txt style={styles.flag}>{C.unsure}</Txt> : null}
+                  {view.district ? <Txt dim testID="notes-district">{view.district}</Txt> : null}
+                  {address?.uncertain || (address?.approxNode !== undefined && !address.landmark) ? <Txt style={styles.flag}>{C.unsure}</Txt> : null}
                 </View>
                 {view.answers.map((a, i) => (
                   <View key={i} style={styles.row} testID={'notes-answer-' + i}>

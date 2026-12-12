@@ -172,7 +172,7 @@ describe('просьбы бригады на месте', () => {
     const ctx = shiftCtx(DB, MED, week[1].id, map);
     // диспетчер не отвечает на просьбы, а на звонки — отвечает: часть просьб приходит посреди разговора
     const s = playWith(ctx, 9, 'door', 'none');
-    const doors = s.calls.filter(c => c.snag);
+    const doors = s.calls.filter(c => c.snag?.kind === 'door');
     expect(doors.length).toBeGreaterThan(0);
     for (const c of doors) {
       const g = c.snag!;

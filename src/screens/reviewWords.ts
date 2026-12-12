@@ -15,7 +15,7 @@ export function mistakeText(v: MistakeView): string {
     case 'crew': return T.review.mistake.crew();
     case 'noSecond': return T.review.mistake.noSecond(v.crewNo ?? 0);
     case 'door': return T.review.mistake.door(v.cost, m.waited);
-    case 'address': return T.review.mistake.address(v.cost, m.streetSearch);
+    case 'address': return m.missed ? T.review.mistake[m.missed](v.cost) : T.review.mistake.address(v.cost, m.streetSearch);
     case 'alone': return T.review.mistake.alone(v.cost);
     case 'taken': return T.review.mistake.taken(v.bypassed ?? []);
     case 'overTriage': return T.review.mistake.overTriage(v.said ?? '');
@@ -25,6 +25,7 @@ export function mistakeText(v: MistakeView): string {
 /** Почему это ошибка — правило и что было слышно. */
 export function mistakeWhy(v: MistakeView): string {
   const m = v.m;
+  if (m.kind === 'address' && m.missed) return T.review.why[m.missed]();
   return m.kind === 'overTriage' ? T.review.why.overTriage(v.cleared ?? []) : T.review.why[m.kind]();
 }
 

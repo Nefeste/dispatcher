@@ -50,6 +50,7 @@ export interface CallDetail {
   /** улица и дом вызова (игра владельца 22.11.2026) */
   address: CallAddress | null;
   dispatches: { clock: number; crew: number; address: CallAddress | null }[];
+  mistakenHouse: boolean;
   addressSearch: { minutes: number; found: boolean } | null;
   who: string;
   self: boolean;
@@ -153,6 +154,7 @@ export function reviewView(ctx: ShiftCtx, s: Shift): ReviewView {
     return {
       row: rowOf(c), address: addressOf(ctx, s, x), who: x.truth.relation.caller, self: ctx.db.phone.callers[x.truth.caller].self, lines, decided: c.decided, known: c.known, changed: c.changed,
       dispatches: (x.dispatchAddresses ?? []).map(d => ({ clock: clockOf(d.at), crew: crewNo(d.crew), address: d.address })),
+      mistakenHouse: x.reply === 'confident' && x.dispatchAddresses?.at(-1)?.node !== x.node && x.addressSearchAt !== undefined,
       addressSearch: x.addressSearchAt === undefined ? null : {
         minutes: Math.ceil(((x.arrivedAt ?? s.t) - x.addressSearchAt) / 60_000),
         found: x.arrivedAt !== null,

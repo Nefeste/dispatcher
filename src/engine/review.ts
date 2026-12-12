@@ -4,12 +4,14 @@
 // - по правде — что было на самом деле, вовремя ли приехала помощь (норма доезда, окно болезни), та ли больница.
 // У ошибки — цена в минутах; главная ошибка смены — самая дорогая. Чистый TypeScript: правду читает только разбор
 // закрытой смены (ADR 0005), экран смены её не видит.
+import { landmarkAt } from '../map/landmarks';
+import { Rng } from './core/rng';
 import type { FormKind } from '../content/types';
 import { formByTruth } from './form';
 import { FAR, search } from './road/route';
-import { NORM_EMERGENCY, NORM_URGENT, SNAG_PHONE } from './rules';
+import { ADDRESS_LOCAL_SEARCH, NORM_EMERGENCY, NORM_URGENT, SNAG_PHONE } from './rules';
 import type { CallRec, Shift, ShiftCtx } from './shift';
-import { timesAt } from './shift';
+import { CURRENT_ADDRESS_RULES, timesAt } from './shift';
 import { ask, type Heard } from './talk';
 
 /** Окно болезни: уложились ли и на сколько вышли, мс. */
@@ -65,7 +67,7 @@ export type Mistake =
    *  (срез, С4, вторая половина) */
   | { kind: 'door'; waited: boolean }
   /** экстренный: адрес не тот, а уточнить у звонящего не стали — бригада искала сама */
-  | { kind: 'address'; streetSearch?: true }
+  | { kind: 'address'; streetSearch?: true; missed?: 'uncertain' | 'landmark' }
   /** экстренный: на месте второй пострадавший, свободная бригада была, а первая осталась одна — дольше на месте */
   | { kind: 'alone' }
   /** ко второму пострадавшему послали бригаду, пока экстренные ждали (388н, п. 12) */
@@ -207,6 +209,22 @@ export function reviewCall(ctx: ShiftCtx, s: Shift, call: CallRec): CallReview {
   if (call.second && call.second.answer !== 'sent' && call.second.answer !== null && call.second.free) {
     const cost = call.hospitalAt !== null ? Math.ceil((call.hospitalAt - call.second.at) / 60_000) : 0;
     mistakes.push({ m: { kind: 'noSecond', crew: call.second.by }, cost });
+  }
+  const sent = call.dispatchAddresses?.at(-1);
+  const point = sent?.address;
+  if ((ctx.addressRules ?? CURRENT_ADDRESS_RULES) === 'clarify' && sent && point && call.addressSearchAt !== undefined && formAt(call, sent.at) === 'emergency') {
+    const spent = (call.arrivedAt ?? s.t) - call.addressSearchAt;
+    if (point.uncertain) {
+      mistakes.push({ m: { kind: 'address', missed: 'uncertain' }, cost: Math.ceil(spent / 60_000) });
+    } else if (point.approxNode !== undefined && !point.landmark && !call.asked.some(a => a.q === 'q.landmark' && a.at <= sent.at)) {
+      const landmark = landmarkAt(ctx.city.map, call.node);
+      if (landmark) {
+        // Сравниваем только поиск и путь от ориентира до больного, без переезда через весь район.
+        const local = Rng.seeded(s.seed).fork('local-address:' + call.id).range(...ADDRESS_LOCAL_SEARCH);
+        const extra = search(ctx.road, timesAt(ctx, call.addressSearchAt + local), landmark.node).dist[call.node];
+        if (spent > local + extra) mistakes.push({ m: { kind: 'address', missed: 'landmark' }, cost: Math.ceil((spent - local - extra) / 60_000) });
+      }
+    }
   }
   mistakes.push(...snagMistakes(ctx, s, call));
   return {

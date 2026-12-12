@@ -18,6 +18,7 @@ export function AboutScreen({ onBack, onReport }: { onBack: () => void; onReport
       <Txt>{T.about.fictional}</Txt>
       <Txt dim>{T.about.clinic}</Txt>
       <Txt dim testID="about-osm">{T.about.map}</Txt>
+      <Txt dim>{T.town.sources}</Txt>
       <Txt dim>{T.about.medicine}</Txt>
       <Card>
         <Overline>{T.about.sourcesHead}</Overline>

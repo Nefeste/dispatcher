@@ -1,0 +1,221 @@
+{
+  "license": "© OpenStreetMap contributors, ODbL 1.0",
+  "mirrors": [
+    "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+  ],
+  "files": {
+    "districts.json": {
+      "sha256": "56b33e634ee3094baf2b035828de03a2254b7e7abd0d25e3821a822759f04990",
+      "query": "[out:json][timeout:120];rel(id:1203429,1203475,1203476,2006052,2006066,2006088,2006089,2006102);out geom;",
+      "asOf": "2026-12-12T15:06:17Z"
+    },
+    "land00.json": {
+      "sha256": "d6acc71c7ccb1f23f5ebe35b21d8a92e3ef1e172d9cccb19ec81446a6f1eb976",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.12,43.54,56.2,43.7);wr[\"natural\"=\"wood\"](56.12,43.54,56.2,43.7);wr[\"leisure\"=\"park\"](56.12,43.54,56.2,43.7););out geom;",
+      "asOf": "2026-12-12T15:07:17Z"
+    },
+    "land01.json": {
+      "sha256": "e3b26562c168c45095de899b0bbbbe526f38b388cc40a0fe73d4fa23fd432a5a",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.12,43.7,56.2,43.86);wr[\"natural\"=\"wood\"](56.12,43.7,56.2,43.86);wr[\"leisure\"=\"park\"](56.12,43.7,56.2,43.86););out geom;",
+      "asOf": "2026-12-12T15:07:17Z"
+    },
+    "land02.json": {
+      "sha256": "b50fa6915506b381a644ffa2ec062dc803439f99287987babbcb3928c110db7a",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.12,43.86,56.2,44.02);wr[\"natural\"=\"wood\"](56.12,43.86,56.2,44.02);wr[\"leisure\"=\"park\"](56.12,43.86,56.2,44.02););out geom;",
+      "asOf": "2026-12-12T15:07:17Z"
+    },
+    "land03.json": {
+      "sha256": "60e33b9074f57c5c09aaab69870f18c9ff02b117cf241acf1cc72ced9c69b688",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.12,44.02,56.2,44.18);wr[\"natural\"=\"wood\"](56.12,44.02,56.2,44.18);wr[\"leisure\"=\"park\"](56.12,44.02,56.2,44.18););out geom;",
+      "asOf": "2026-12-12T15:07:17Z"
+    },
+    "land10.json": {
+      "sha256": "c75e928d663e94b2867e95e8f1aae30daf676dacc7af272023e901413d18a11d",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.2,43.54,56.28,43.7);wr[\"natural\"=\"wood\"](56.2,43.54,56.28,43.7);wr[\"leisure\"=\"park\"](56.2,43.54,56.28,43.7););out geom;",
+      "asOf": "2026-12-12T15:07:17Z"
+    },
+    "land11.json": {
+      "sha256": "e8e5f4120e646fa3479f713acd35efc8aa4278d4523798c778f49305459a48b7",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.2,43.7,56.28,43.86);wr[\"natural\"=\"wood\"](56.2,43.7,56.28,43.86);wr[\"leisure\"=\"park\"](56.2,43.7,56.28,43.86););out geom;",
+      "asOf": "2026-12-12T15:07:17Z"
+    },
+    "land12.json": {
+      "sha256": "f093866258031c226d5c78728d0a27e09246c58bd4be5235c4d2d736e5d97b7c",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.2,43.86,56.28,44.02);wr[\"natural\"=\"wood\"](56.2,43.86,56.28,44.02);wr[\"leisure\"=\"park\"](56.2,43.86,56.28,44.02););out geom;",
+      "asOf": "2026-12-12T15:08:17Z"
+    },
+    "land13.json": {
+      "sha256": "e7dd0561ff5fa37758dfda7ff9ab103043a6c6fc9b77df6cb6448419e19d4ded",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.2,44.02,56.28,44.18);wr[\"natural\"=\"wood\"](56.2,44.02,56.28,44.18);wr[\"leisure\"=\"park\"](56.2,44.02,56.28,44.18););out geom;",
+      "asOf": "2026-12-12T15:07:17Z"
+    },
+    "land20.json": {
+      "sha256": "a8220fd45f81d110ef4296c32b7174dc383c015c502f28538c20d8f431f86757",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.28,43.54,56.36,43.7);wr[\"natural\"=\"wood\"](56.28,43.54,56.36,43.7);wr[\"leisure\"=\"park\"](56.28,43.54,56.36,43.7););out geom;",
+      "asOf": "2026-12-12T15:07:17Z"
+    },
+    "land2100.json": {
+      "sha256": "3387cdb96e4837eee0836c2343d91b33eeaf2d85e3a8121ab853a8ef0f40d7ae",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.28,43.7,56.32,43.78);wr[\"natural\"=\"wood\"](56.28,43.7,56.32,43.78);wr[\"leisure\"=\"park\"](56.28,43.7,56.32,43.78););out geom;",
+      "asOf": "2026-12-12T15:08:17Z"
+    },
+    "land2101.json": {
+      "sha256": "6b1fb0d58528bd525e3b38af73a7b5cabb7f100cf01d1cb1c00555af25817df9",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.28,43.78,56.32,43.86);wr[\"natural\"=\"wood\"](56.28,43.78,56.32,43.86);wr[\"leisure\"=\"park\"](56.28,43.78,56.32,43.86););out geom;",
+      "asOf": "2026-12-12T15:10:19Z"
+    },
+    "land2110.json": {
+      "sha256": "fb22104fe56e7b694f7a0b58aad49f18de0ee58d4e9ca5edb683d1d46759fe14",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.32,43.7,56.36,43.78);wr[\"natural\"=\"wood\"](56.32,43.7,56.36,43.78);wr[\"leisure\"=\"park\"](56.32,43.7,56.36,43.78););out geom;",
+      "asOf": "2026-12-12T15:08:17Z"
+    },
+    "land2111.json": {
+      "sha256": "d2380d893c20e806cb156e140b88827c09b888998599cc3b7186ad383ac489b2",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.32,43.78,56.36,43.86);wr[\"natural\"=\"wood\"](56.32,43.78,56.36,43.86);wr[\"leisure\"=\"park\"](56.32,43.78,56.36,43.86););out geom;",
+      "asOf": "2026-12-12T15:10:19Z"
+    },
+    "land22000000.json": {
+      "sha256": "6249ddf8d768e23935533c87ebad3c544bb5d7381ab2c41aa625de9a0be4d27b",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.28,43.86,56.29,43.88);wr[\"natural\"=\"wood\"](56.28,43.86,56.29,43.88);wr[\"leisure\"=\"park\"](56.28,43.86,56.29,43.88););out geom;",
+      "asOf": "2026-12-12T15:12:21Z"
+    },
+    "land22000001.json": {
+      "sha256": "6362ca8440694cce019f51d2db2476cc8cd327f56b07fb23c37eccb6eda34955",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.28,43.88,56.29,43.9);wr[\"natural\"=\"wood\"](56.28,43.88,56.29,43.9);wr[\"leisure\"=\"park\"](56.28,43.88,56.29,43.9););out geom;",
+      "asOf": "2026-12-12T15:12:21Z"
+    },
+    "land22000010.json": {
+      "sha256": "6456ce50a90ec0349bcb57d76aee7b6f7e792248c4bc4a4375087f7641b2bb16",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.29,43.86,56.3,43.88);wr[\"natural\"=\"wood\"](56.29,43.86,56.3,43.88);wr[\"leisure\"=\"park\"](56.29,43.86,56.3,43.88););out geom;",
+      "asOf": "2026-12-12T15:13:21Z"
+    },
+    "land22000011.json": {
+      "sha256": "4a1870053b23e4f63ba7517c402504618d6cdbedc0985671d38a73cded4f0faa",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.29,43.88,56.3,43.9);wr[\"natural\"=\"wood\"](56.29,43.88,56.3,43.9);wr[\"leisure\"=\"park\"](56.29,43.88,56.3,43.9););out geom;",
+      "asOf": "2026-12-12T15:12:21Z"
+    },
+    "land220001.json": {
+      "sha256": "3cc27015762279b54432de644c5495227b0be687f61d000e65f2e532d4600fa0",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.28,43.9,56.3,43.94);wr[\"natural\"=\"wood\"](56.28,43.9,56.3,43.94);wr[\"leisure\"=\"park\"](56.28,43.9,56.3,43.94););out geom;",
+      "asOf": "2026-12-12T15:11:20Z"
+    },
+    "land220010.json": {
+      "sha256": "e828ea48375a8a02f31200f025d38d36e2ad07f90b8d28c02db23563aa74a606",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.3,43.86,56.32,43.9);wr[\"natural\"=\"wood\"](56.3,43.86,56.32,43.9);wr[\"leisure\"=\"park\"](56.3,43.86,56.32,43.9););out geom;",
+      "asOf": "2026-12-12T15:11:20Z"
+    },
+    "land220011.json": {
+      "sha256": "cc27251ed2e5f41dfcac75dffb65e090ee124da88e047600ba01149b31fc4034",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.3,43.9,56.32,43.94);wr[\"natural\"=\"wood\"](56.3,43.9,56.32,43.94);wr[\"leisure\"=\"park\"](56.3,43.9,56.32,43.94););out geom;",
+      "asOf": "2026-12-12T15:11:20Z"
+    },
+    "land220100.json": {
+      "sha256": "742758e2740ebe06925f06226b1e5d473b73c53a6f6faae060523e02d231500e",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.28,43.94,56.3,43.98);wr[\"natural\"=\"wood\"](56.28,43.94,56.3,43.98);wr[\"leisure\"=\"park\"](56.28,43.94,56.3,43.98););out geom;",
+      "asOf": "2026-12-12T15:11:20Z"
+    },
+    "land220101.json": {
+      "sha256": "2e7b2ee588a8aac713c619b319eef75e6d12bfb1d952ed8bf57e790012822203",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.28,43.98,56.3,44.02);wr[\"natural\"=\"wood\"](56.28,43.98,56.3,44.02);wr[\"leisure\"=\"park\"](56.28,43.98,56.3,44.02););out geom;",
+      "asOf": "2026-12-12T15:11:20Z"
+    },
+    "land220110.json": {
+      "sha256": "041368ad61e8749e622d4ea494cf3c239f30621cd9058822dfda51e30129522a",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.3,43.94,56.32,43.98);wr[\"natural\"=\"wood\"](56.3,43.94,56.32,43.98);wr[\"leisure\"=\"park\"](56.3,43.94,56.32,43.98););out geom;",
+      "asOf": "2026-12-12T15:12:21Z"
+    },
+    "land220111.json": {
+      "sha256": "7dc7e38f18ccb0f68c928982b6333acda7ecd2913b73a0dfcfb60a4a60dda704",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.3,43.98,56.32,44.02);wr[\"natural\"=\"wood\"](56.3,43.98,56.32,44.02);wr[\"leisure\"=\"park\"](56.3,43.98,56.32,44.02););out geom;",
+      "asOf": "2026-12-12T15:11:20Z"
+    },
+    "land2210.json": {
+      "sha256": "94bd08d46d4ecbfbc373833c13496b3f6acd7c840d88066803530682f86b9dab",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.32,43.86,56.36,43.94);wr[\"natural\"=\"wood\"](56.32,43.86,56.36,43.94);wr[\"leisure\"=\"park\"](56.32,43.86,56.36,43.94););out geom;",
+      "asOf": "2026-12-12T15:11:20Z"
+    },
+    "land2211.json": {
+      "sha256": "64488cfc9bdc60f98d6f9afd44896aec1b21733888e155ac8482cd2e0576e5c5",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.32,43.94,56.36,44.02);wr[\"natural\"=\"wood\"](56.32,43.94,56.36,44.02);wr[\"leisure\"=\"park\"](56.32,43.94,56.36,44.02););out geom;",
+      "asOf": "2026-12-12T15:11:20Z"
+    },
+    "land23.json": {
+      "sha256": "80e3883697558fa228828cdfe4548fc7d8d1bd979c5bffed38f8aa3eb41bdb87",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.28,44.02,56.36,44.18);wr[\"natural\"=\"wood\"](56.28,44.02,56.36,44.18);wr[\"leisure\"=\"park\"](56.28,44.02,56.36,44.18););out geom;",
+      "asOf": "2026-12-12T15:08:17Z"
+    },
+    "land30.json": {
+      "sha256": "b1a74653a6aef83b4e6ac23dfe4e43f62a7abf19539ea115a4b450926577b158",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.36,43.54,56.44,43.7);wr[\"natural\"=\"wood\"](56.36,43.54,56.44,43.7);wr[\"leisure\"=\"park\"](56.36,43.54,56.44,43.7););out geom;",
+      "asOf": "2026-12-12T15:08:17Z"
+    },
+    "land31.json": {
+      "sha256": "f836bb6ab2d614a4d6922e1b9a1272ab972626239c33d89a0e23aacfdd0c7389",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.36,43.7,56.44,43.86);wr[\"natural\"=\"wood\"](56.36,43.7,56.44,43.86);wr[\"leisure\"=\"park\"](56.36,43.7,56.44,43.86););out geom;",
+      "asOf": "2026-12-12T15:08:17Z"
+    },
+    "land32.json": {
+      "sha256": "ef0b0b4f904facbd4469825b5c97f72d2e92634c742cd672f8e5ef960f1ccf46",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.36,43.86,56.44,44.02);wr[\"natural\"=\"wood\"](56.36,43.86,56.44,44.02);wr[\"leisure\"=\"park\"](56.36,43.86,56.44,44.02););out geom;",
+      "asOf": "2026-12-12T15:08:17Z"
+    },
+    "land33.json": {
+      "sha256": "fbb13538001c1f0995cb75a140fe9c0fd8a642ac883b48d00b5abf7bfb123f6f",
+      "query": "[out:json][timeout:120];(wr[\"landuse\"~\"^(industrial|railway|port|garages|forest|grass|cemetery|residential|commercial|retail)$\"](56.36,44.02,56.44,44.18);wr[\"natural\"=\"wood\"](56.36,44.02,56.44,44.18);wr[\"leisure\"=\"park\"](56.36,44.02,56.44,44.18););out geom;",
+      "asOf": "2026-12-12T15:08:17Z"
+    },
+    "q126692580": {
+      "sha256": "1d635c1a40c578cee9b3ad77091643166e04bd164877326f7559c2479fc62ca6",
+      "revision": 2332622671
+    },
+    "q126719912": {
+      "sha256": "e1e2647a46ce95e5963dae341332bec63384cb95027d7bf1eb94aa6af28e9fe8",
+      "revision": 2575337347
+    },
+    "q133797648": {
+      "sha256": "0349177b4bef9323438fd8d0845fbce5e74fde010b6bd531e269acc6fe00afda",
+      "revision": 2566036061
+    },
+    "q1977749": {
+      "sha256": "d408f44e3b4aa94dcbfa224199a19b488b3e2482da8d87f0f7c157e1f913df69",
+      "revision": 2483884342
+    },
+    "q4056250": {
+      "sha256": "82ce9432b67036257fc43e6d17c0e7712e039697314f2eb3704cd1ea7cb1f60f",
+      "revision": 2419352109
+    },
+    "q4212067": {
+      "sha256": "e604f07741e14332a3f1a7947710efc7d0445ba52dd5f978a0b094fd8b58ba9e",
+      "revision": 2284170721
+    },
+    "q4258376": {
+      "sha256": "1fc562b208451021f29b832e1107ca8c5f92f86d99ee3d0edb13a5e02506d1d6",
+      "revision": 2525238220
+    },
+    "q4304267": {
+      "sha256": "74b09e4945f17ca4869048eb88c59dbbce7ce475694fda4be0aa6ddd187bd7a5",
+      "revision": 2324649462
+    },
+    "q4318671": {
+      "sha256": "a6cd7bdafaa8ac6dc5f2b0950554c7b9a8be00152648ba4c19c8c711c38f8f40",
+      "revision": 2419640203
+    },
+    "q4378969": {
+      "sha256": "eef75c5916160d19db8298e0919f13ad2b56044f34a48f45ce5803d7ce144279",
+      "revision": 2387801232
+    },
+    "q4426465": {
+      "sha256": "164f378772e8fe9513e4bec1c4b1a9c86e8fc7a42aad8b7a13c9efd57fe7d406",
+      "revision": 2525238383
+    },
+    "q56023898": {
+      "sha256": "ccf09ddea1c6de6eb4fc4cb10852479baf19fd781dff86e7d218d8049e9ad59b",
+      "revision": 2332614434
+    },
+    "q891": {
+      "sha256": "38e143b553aed2bb781bff984a68464bc62bdc5bede4cc076390398eef91f266",
+      "revision": 2575426237
+    }
+  }
+}

@@ -5,6 +5,8 @@
 // смена с теми же командами — тот же итог байт в байт. Состояние меняется на месте, `rev` растёт с каждым событием и
 // каждой принятой командой — по нему экран знает, что перерисовать; ход часов без событий его не меняет: часы экран
 // берёт из `t` (0.10.1 — раньше `rev` рос на каждом кадре, и пульт пересобирался целиком 60–120 раз в секунду). Сохранение — зерно и команды с их временем (src/state/session.ts).
+import { location } from '../i18n/location';
+import { otherHouse, prepareReply, type Reply } from './location';
 import type { ContentDb } from '../content/med';
 import { DEFAULT_LEVEL, type City, type Db, type FormKind, type Level, type ShiftSetup } from '../content/types';
 import { type CallTruth, newCall } from './callers';
@@ -25,8 +27,9 @@ import { landmarkAt, landmarkNodes, type LandmarkKind } from '../map/landmarks';
 import { type MapData, UNIT_CM } from '../map/format';
 
 /** Правила адреса, с которыми записан журнал смены. */
-export type AddressRules = 'original' | 'lesson' | 'flow' | 'street' | 'landmarks' | 'review';
-export const CURRENT_ADDRESS_RULES: AddressRules = 'review';
+export type AddressRules = 'original' | 'lesson' | 'flow' | 'street' | 'landmarks' | 'review' | 'clarify';
+export const CURRENT_ADDRESS_RULES: AddressRules = 'clarify';
+const recordsAddress = (ctx: ShiftCtx) => ['review', 'clarify'].includes(ctx.addressRules ?? CURRENT_ADDRESS_RULES);
 
 /** Что не меняется за смену: база, карта, дороги, город. Строится один раз (`shiftCtx`). */
 export interface ShiftCtx {
@@ -144,6 +147,7 @@ export interface Asked {
   q: string;
   at: number;
   words: string;
+  uncertain?: true;
   /** какой по счёту раз задан этот вопрос: 0 — впервые */
   n: number;
   /** что узнал диспетчер из этого ответа — для разбора «по известному» */
@@ -163,6 +167,8 @@ export interface CallAddress extends Address {
   /** Узел для выезда по улице или ориентиру. */
   approxNode?: number;
   landmark?: LandmarkKind;
+  reportedNode?: number;
+  uncertain?: true;
 }
 
 export interface DispatchAddress {
@@ -188,6 +194,8 @@ export interface CallRec {
   /** адрес, известный диспетчеру; отсутствует до ответа на звонок */
   addr?: CallAddress | null;
   /** для учебного звонка: пока адрес не назвали, бригаду послать некуда */
+  reply?: Reply;
+  learnedAddressAt?: number;
   addressPending?: true;
   /** Обычный звонок с новыми правилами разговора об адресе. */
   addressFlow?: true;
@@ -364,7 +372,11 @@ export const callOf = (s: Shift, id: string) => s.calls.find(c => c.id === id);
 export const crewOf = (s: Shift, id: string) => s.crews.find(c => c.id === id);
 
 export function knownCallNode(call: CallRec): number | null {
-  return call.addressPending ? null : call.addr?.approxNode ?? call.node;
+  return call.addressPending ? null : call.addr?.approxNode ?? call.addr?.reportedNode ?? call.node;
+}
+
+function wrongHouse(call: CallRec) {
+  return call.addr?.reportedNode !== undefined && call.addr.reportedNode !== call.node;
 }
 
 function updateAddress(ctx: ShiftCtx, s: Shift, call: CallRec, precision: 'house' | 'street' | 'landmark' = 'house'): void {
@@ -377,6 +389,7 @@ function updateAddress(ctx: ShiftCtx, s: Shift, call: CallRec, precision: 'house
   const approxNode = house && precision !== 'house' ? middleOfStreet(ctx.map, house.street) : undefined;
   call.addr = house ? {
     ...house, outside: call.truth.where === 'street',
+    ...((ctx.addressRules ?? CURRENT_ADDRESS_RULES) === 'clarify' && approxNode === undefined ? { reportedNode: call.node } : {}),
     ...(approxNode === undefined ? {} : { house: '', approxNode }),
   } : null;
 }
@@ -414,7 +427,7 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
   // свой признак угрозы (иначе первый урок учит не тому)
   for (let k = 1; scripted && k < 16 && !typical(ctx, truth); k++) truth = newCall(ctx.db, ctx.med, r.fork(`seed:${k}`).u32(), opts);
   const addressRules = ctx.addressRules ?? CURRENT_ADDRESS_RULES;
-  const usesLandmarks = addressRules === 'landmarks' || addressRules === 'review';
+  const usesLandmarks = addressRules === 'landmarks' || recordsAddress(ctx);
   const nodes = scripted?.askLandmark && usesLandmarks ? landmarkNodes(ctx.city.map) : [];
   const node = nodes.length ? nodes[r.fork('node').int(nodes.length)] : r.fork('node').int(ctx.map.nodes.x.length);
   const pc = ctx.db.phone.conditions[truth.condition];
@@ -437,6 +450,7 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
     if (house && !house.far) {
       const roll = r.fork('addr').int(10_000);
       const opening = ADDRESS_OPENING[truth.where];
+      if (addressFlow && addressRules === 'clarify') prepareReply(ctx.db, call, roll);
       if (addressFlow) call.addressFlow = true;
       if (!addressFlow || roll >= opening) call.addressPending = true;
       if (addressFlow && truth.where === 'street' && roll >= opening && addressRules !== 'flow') {
@@ -453,7 +467,7 @@ function ring(ctx: ShiftCtx, s: Shift, scripted: ShiftSetup['script'][number] | 
   if (!scripted && !needsResus(ctx, call)) {
     const plan = planOf(r.fork('snag').int(10_000), rule.snags);
     // До 0.34.0 точный адрес мог измениться на месте. Старые журналы повторяют этот бросок.
-    if (plan !== 'address' || addressRules !== 'review') call.plan = plan;
+    if (plan !== 'address' || !recordsAddress(ctx)) call.plan = plan;
   }
   s.rings.push({ id: `ring.${s.n}`, call: id, at: s.t, repeat: false, again: false, refused: false, clinic: false, againAt: s.t + repeatIn(s, `line:${s.n}`) });
   s.notices.push({ t: s.t, kind: 'ring', call: id });
@@ -559,7 +573,7 @@ function crewEvent(ctx: ShiftCtx, s: Shift, crew: Crew): void {
     s.notices.push({ t: s.t, kind: worked.kit ? 'free' : 'restock', call: call.id, crew: crew.id });
   } else if (crew.state === 'drive' && call) {
     // у адреса: подъезд закрыт, а как пройти не спросили; адрес не тот — бригада ждёт ответа; иначе — к больному
-    if ((ctx.addressRules ?? CURRENT_ADDRESS_RULES) === 'review' && call.addr?.approxNode !== undefined) call.addressSearchAt = s.t;
+    if (recordsAddress(ctx) && (call.addr?.approxNode !== undefined || wrongHouse(call))) call.addressSearchAt = s.t;
     const snag = call.snag ? null : arrivalSnag(ctx, s, call, crew);
     if (snag) {
       if (snag.kind === 'door') call.arrivedAt = s.t;
@@ -639,13 +653,14 @@ function reach(ctx: ShiftCtx, s: Shift, call: CallRec, crew: Crew): void {
 function arrivalSnag(ctx: ShiftCtx, s: Shift, call: CallRec, crew: Crew): Snag | null {
   const r = rngOf(s, `snag:${call.id}`);
   const base = { at: s.t, by: crew.id, until: askUntil(s), busy: false, answer: null, answeredAt: null, next: null, done: null, free: false, bypassed: [], crew: null, scene: 0 };
+  if (wrongHouse(call)) return { kind: 'address', ...base, wait: r.fork('wait').range(...ADDRESS_SEARCH), node: call.node };
   const approxNode = call.addr?.approxNode;
   if (approxNode !== undefined) {
     const { x, y } = ctx.map.nodes;
     const d2 = (x[approxNode] - x[call.node]) ** 2 + (y[approxNode] - y[call.node]) ** 2;
     const radius = ADDRESS_SEARCH_RADIUS_M * 100 / UNIT_CM;
     if (d2 <= radius ** 2) return null;
-    return { kind: 'address', ...base, wait: r.fork('wait').range(...ADDRESS_SEARCH), node: call.node, streetSearch: true };
+    return { kind: 'address', ...base, wait: r.fork('wait').range(...ADDRESS_SEARCH), node: call.node, ...(call.addr?.house ? {} : { streetSearch: true }) };
   }
   if (call.plan === 'door' && call.truth.where === 'home' && !call.asked.some(a => a.q === ACCESS)) {
     return { kind: 'door', ...base, wait: r.fork('wait').range(DOOR_WAIT[0], DOOR_WAIT[1]), node: null };
@@ -994,7 +1009,12 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
         call.first = { reason: fw.reason, words, learned: fw.learned };
         for (const l of fw.learned) call.heard[l.f] = l.heard;
       } else {
-        // повторный звонок по вызову, который ждёт бригаду: тот же разговор, решение можно поменять
+        // Адрес становится известен, только когда диспетчер принял повторный звонок.
+        if (call.reply === 'unknown' && call.addressPending) {
+          updateAddress(ctx, s, call);
+          delete call.addressPending;
+          call.learnedAddressAt = s.t;
+        }
         call.state = 'talk';
       }
       runTo(ctx, s, s.t + answerCost);
@@ -1024,18 +1044,38 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       // переспросить дешевле; не знал — иногда вспомнит, переспросит у больного (§3, «Уточнить»)
       if (n > 0 && q.about !== 'location' && !open.truth.knows[cmd.q]) open.truth.knows[cmd.q] = rngOf(s, `again:${open.id}:${cmd.q}:${n}`).chance(q.tell[open.truth.caller] ?? 0);
       const at = s.t;
-      runTo(ctx, s, s.t + (n > 0 ? AGAIN : q.cost * 1000));
+      const place = q.about === 'location';
+      const follow = place && open.asked.some(a => ctx.db.phone.questions[a.q].about === 'location');
+      const knowsNow = open.reply === 'unknown' && open.addressPending && (follow || open.dialedAt === open.openedAt);
+      const extra = place && knowsNow && open.dialedAt !== open.openedAt ? 30_000 : 0;
+      runTo(ctx, s, s.t + (n > 0 ? AGAIN : q.cost * 1000) + extra);
+      if (place && open.addressPending && open.reply === 'unknown' && !knowsNow && !(cmd.q === 'q.landmark' && open.truth.where === 'street' && landmarkAt(ctx.city.map, open.node))) {
+        const words = open.truth.where === 'home' ? location.guest : location.stranger;
+        open.asked.push({ q: cmd.q, at, words, n, learned: [], uncertain: true });
+        return null;
+      }
+      if (place && open.addr?.uncertain) updateAddress(ctx, s, open);
       if (q.about === 'location' && (open.addressPending || (cmd.q === 'q.landmark' && open.addr?.approxNode !== undefined))) {
         const addressRules = ctx.addressRules ?? CURRENT_ADDRESS_RULES;
-        const landmarkRules = addressRules === 'landmarks' || addressRules === 'review';
+        const landmarkRules = addressRules === 'landmarks' || recordsAddress(ctx);
         const wantsLandmark = Boolean(open.landmarkFirst) || cmd.q === 'q.landmark';
         const precision = open.streetOnly && landmarkRules && wantsLandmark ? 'landmark'
           : open.streetOnly && cmd.q === 'q.address' ? 'street' : 'house';
         updateAddress(ctx, s, open, precision);
+        if (open.reply === 'unknown' && cmd.q === 'q.landmark' && open.truth.where === 'street' && landmarkAt(ctx.city.map, open.node)) {
+          updateAddress(ctx, s, open, 'landmark');
+        }
+        if (!follow && open.addr) {
+          if (open.reply === 'mistaken' || open.reply === 'confident') {
+            open.addr = otherHouse(ctx, s, open, timesAt(ctx, at), rngOf(s, 'other-house:' + open.id)) ?? open.addr;
+          }
+          if (open.reply === 'hesitates' || open.reply === 'mistaken') open.addr.uncertain = true;
+        }
         delete open.addressPending;
       }
       const a = askCaller(ctx.db, ctx.med, open.truth, cmd.q, new Map(Object.entries(open.heard)), n, open.addr);
-      open.asked.push({ q: cmd.q, at, words: a.words, n, learned: a.learned });
+      if (place && open.addr?.uncertain) a.words = location.check(open.addr.street, open.addr.house);
+      open.asked.push({ q: cmd.q, at, words: a.words, n, learned: a.learned, ...(place && open.addr?.uncertain ? { uncertain: true } : {}) });
       merge(open, a);
       return null;
     }
@@ -1090,7 +1130,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       call.state = 'sent';
       call.crew = crew.id;
       call.sentAt = s.t;
-      if ((ctx.addressRules ?? CURRENT_ADDRESS_RULES) === 'review') {
+      if (recordsAddress(ctx)) {
         (call.dispatchAddresses ??= []).push({ at: s.t, crew: crew.id, node, address: call.addr ? { ...call.addr } : null });
       }
       call.repeatAt = null;
@@ -1104,7 +1144,9 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       if (!call || open !== call) return 'notOpen';
       if (call.form !== 'emergency' && call.form !== 'urgent') return 'noForm';
       call.state = 'wait';
-      call.repeatAt = s.t + repeatIn(s, `wait:${call.id}:${call.repeats}`);
+      call.repeatAt = s.t + (call.reply === 'unknown' && call.addressPending
+        ? rngOf(s, 'address-back:' + call.id).range(180_000, 480_000)
+        : repeatIn(s, `wait:${call.id}:${call.repeats}`));
       close(s);
       s.rev += 1;
       return null;
@@ -1175,7 +1217,7 @@ function command(ctx: ShiftCtx, s: Shift, cmd: Command): Refusal | null {
       if (call.form !== 'urgent') return 'noForm';
       if (call.addressPending) return 'noAddress';
       if (!clinicOpen(ctx, s)) return 'clinicClosed';
-      if (call.addr?.approxNode !== undefined) return 'approxAddress';
+      if (call.addr?.approxNode !== undefined || call.addr?.uncertain) return 'approxAddress';
       // поликлиника уже была и вернула вызов — второй раз не передают
       if (call.clinic) return 'clinicBack';
       call.state = 'clinic';

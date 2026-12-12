@@ -6,7 +6,7 @@ import { advance, apply, newShift, nextEvent, replay } from '../../src/engine/sh
 import { callView } from '../../src/state/callView';
 import { pultView } from '../../src/state/pultView';
 import { shiftContext } from '../../src/state/session';
-import { type Campaign, campaign, fixture } from './campaign';
+import { type Campaign, campaign, currentFixture, fixture } from './campaign';
 import { compare } from '../sim/next-choice';
 import { hasChoice, pauses, percentile } from '../sim/pace';
 
@@ -14,6 +14,12 @@ const recorded: Campaign = JSON.parse(readFileSync(fixture, 'utf8'));
 
 test('записанные семь смен каждой недели, журнал, станция, разбор и итог', () => {
   expect(campaign(recorded)).toEqual(recorded);
+}, 60000);
+
+test('поток 2 — обе недели с уточнением адреса, без перезаписи старого эталона', () => {
+  const current: Campaign = JSON.parse(readFileSync(currentFixture, 'utf8'));
+  expect(current.flow).toBe(2);
+  expect(campaign(current)).toEqual(current);
 }, 60000);
 
 for (const week of recorded.weeks) {

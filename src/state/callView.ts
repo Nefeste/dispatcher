@@ -1,10 +1,12 @@
 // Вид вызова (ADR 0005; docs/02-architecture.md, §2): то, что экран разговора знает о вызове, — только сказанное
 // звонящим и решения диспетчера. Правды о больном здесь нет: ни болезни, ни признаков, которых не назвали. Так же
 // устроен src/state/caseView.ts «Анамнеза».
+import { districtAt } from '../map/districts';
 import { QUESTION_GROUPS, type FormKind, type QuestionGroup } from '../content/types';
 import { fnv1a } from '../engine/core/hash';
+import { location } from '../i18n/location';
 import { AGAIN, CLINIC_ARRIVE, CLINIC_HOURS } from '../engine/rules';
-import { type CallAddress, type CallRec, crewOf, crewOptions, type Shift, type ShiftCtx, clinicOpen } from '../engine/shift';
+import { knownCallNode, type CallAddress, type CallRec, crewOf, crewOptions, type Shift, type ShiftCtx, clinicOpen } from '../engine/shift';
 import { showsHints } from '../content/types';
 import { mayDecide } from '../engine/form';
 import { type Heard, render } from '../engine/talk';
@@ -57,6 +59,7 @@ export interface CallView {
   said: string;
   /** улица и дом; у карты без адресов — нет */
   address: CallAddress | null;
+  district?: string;
   addressPending: boolean;
   rows: CardRow[];
   /** Дословно по порядку, без замены прежних ответов при уточнении. */
@@ -96,6 +99,7 @@ export const crewNo = (id: string) => Number(id.split('.')[1]);
 
 /** Слова повторного звонка — вариант по зерну звонка и номеру повтора. */
 function againWords(ctx: ShiftCtx, call: CallRec): string {
+  if (call.learnedAddressAt === call.openedAt && call.addr) return location.back(call.addr.street, call.addr.house);
   // звонят после отказа в выезде (срез, С3) — свои слова: «вы не поехали, ему хуже»
   const refused = call.decisions[call.decisions.length - 1]?.form === 'none';
   const xs = refused ? ctx.db.phone.callers[call.truth.caller].refused : ctx.db.phone.callers[call.truth.caller].again;
@@ -132,7 +136,9 @@ export function callView(ctx: ShiftCtx, s: Shift, id: string): CallView | null {
       .sort((a, b) => a.rank - b.rank)
       .map(q => {
         const asked = call.asked.some(a => a.q === q.id);
-        return { id: q.id, text: render(call.truth, q.text), cost: asked ? AGAIN / 1000 : q.cost, asked, hint: hints?.has(q.id) ?? false };
+        const waiting = q.about === 'location' && call.addressPending && call.dialedAt !== call.openedAt
+          && call.asked.some(a => db.phone.questions[a.q].about === 'location');
+        return { id: q.id, text: render(call.truth, q.text), cost: (asked ? AGAIN / 1000 : q.cost) + (waiting ? 30 : 0), asked, hint: hints?.has(q.id) ?? false };
       }),
   }));
   const options =
@@ -146,16 +152,17 @@ export function callView(ctx: ShiftCtx, s: Shift, id: string): CallView | null {
         }))
       : [];
   return {
+    district: call.addr ? districtAt(ctx.map.id, knownCallNode(call) ?? undefined)?.name : undefined,
     id: call.id, no: callNo(call.id), who: call.truth.relation.caller, picture: pictureOf(call), self: kind.self, repeat, said, address: addressOf(ctx, s, call), addressPending: !!call.addressPending, rows,
     answers: call.asked.map(a => ({
       question: render(call.truth, db.phone.questions[a.q].text),
       words: a.words, clarification: a.n > 0,
-      unsure: a.learned.some(l => l.heard === 'unsure') ||
+      unsure: !!a.uncertain || a.learned.some(l => l.heard === 'unsure') ||
         (db.phone.questions[a.q].about === 'age' && call.age?.exact === false) ||
         (!a.learned.length && kind.unsure.some(line => render(call.truth, line) === a.words)),
     })),
     seconds: Math.floor((s.t - (call.openedAt ?? s.t)) / 1000), groups, form: call.form, options,
-    pass: !call.addressPending && call.addr?.approxNode === undefined && call.form === 'urgent' && clinicOpen(ctx, s) && !call.clinic,
+    pass: !call.addressPending && !call.addr?.uncertain && call.addr?.approxNode === undefined && call.form === 'urgent' && clinicOpen(ctx, s) && !call.clinic,
     passClosed: !call.addressPending && call.form === 'urgent' && ctx.setup.clinic && !clinicOpen(ctx, s) && !call.clinic,
     me: sinceOpen.length ? { kind: 'asked', text: db.phone.questions[sinceOpen[sinceOpen.length - 1].q].text } : dialed ? { kind: 'dial' } : { kind: 'answer' },
     dialed: dialed && !sinceOpen.length,
