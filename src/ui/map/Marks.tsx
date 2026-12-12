@@ -4,7 +4,7 @@
 import { Circle, DashPathEffect, Group, Path, Rect, RoundedRect, type SkFont, type SkPath, Skia, Text } from '@shopify/react-native-skia';
 import React from 'react';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
-import { MARK, VAN } from './palette';
+import { CLINIC, MARK, VAN } from './palette';
 
 export interface CrewMarkProps {
   i: number;
@@ -170,6 +170,35 @@ export function DistrictMark({ x, y, name, minZoom, zoom, font }: {
     <Group transform={transform} opacity={opacity}>
       <RoundedRect x={-w / 2 - 6} y={-10} width={w + 12} height={20} r={6} color="rgba(22,36,44,0.78)" />
       <Text x={-w / 2} y={4} text={name} font={font} color="#f0efe7" />
+    </Group>
+  );
+}
+
+export function ClinicMark({ x, y, zoom, font, label, open }: {
+  x: number; y: number; zoom: SharedValue<number>; font: SkFont | null; label: string; open: boolean;
+}) {
+  const transform = useDerivedValue(() => [{ translateX: x }, { translateY: y }, { scale: 1 / zoom.get() }]);
+  return (
+    <Group transform={transform} opacity={open ? 1 : 0.55}>
+      <Circle cx={0} cy={0} r={12} color={MARK.halo} />
+      <Circle cx={0} cy={0} r={10} color={CLINIC} />
+      {font ? <Text x={-font.getTextWidth(label) / 2} y={4} text={label} font={font} color={MARK.label} /> : null}
+    </Group>
+  );
+}
+
+const BAG = 'M-7 -4 H-3 V-6 Q-3 -8 -1 -8 H1 Q3 -8 3 -6 V-4 H7 Q9 -4 9 -2 V4 Q9 6 7 6 H-7 Q-9 6 -9 4 V-2 Q-9 -4 -7 -4 Z M-1 -4 H1 V-6 H-1 Z';
+
+export function DoctorMark({ i, pos, zoom }: Pick<CrewMarkProps, 'i' | 'pos' | 'zoom'>) {
+  const transform = useDerivedValue(() => {
+    const p = pos.get();
+    return [{ translateX: p[2 * i] ?? -100000 }, { translateY: p[2 * i + 1] ?? -100000 }, { scale: 1 / zoom.get() }];
+  });
+  return (
+    <Group transform={transform}>
+      <Path path={BAG} style="stroke" strokeWidth={3} color={MARK.halo} />
+      <Path path={BAG} color={CLINIC} />
+      <Path path="M-7 0 H-1 V2 H1 V0 H7" style="stroke" strokeWidth={1.4} color={MARK.label} />
     </Group>
   );
 }

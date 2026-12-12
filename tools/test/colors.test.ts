@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import { T } from '../../src/i18n';
 import { FORM, UI } from '../../src/scenes/palette';
-import { FORM_MARK, MAP, UNDECIDED } from '../../src/ui/map/palette';
+import { CLINIC, CREW, FORM_MARK, MAP, UNDECIDED } from '../../src/ui/map/palette';
 
 const CVD: Record<string, number[][]> = {
   protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
@@ -64,4 +64,13 @@ describe('цвета форм вызова', () => {
     expect(T.pult.forms.emergency[0] as string).toBe(letters[0]);
     expect(T.pult.forms.urgent[0] as string).toBe(letters[1]);
   });
+});
+
+test('саквояж и «П» отличимы от бригад и колец вызовов при каждом виде зрения', () => {
+  for (const mark of [...Object.values(CREW), ...Object.values(FORM_MARK), UNDECIDED, MAP.land]) {
+    for (const palette of Object.values(CVD)) {
+      const a = labOf(CLINIC, palette), b = labOf(mark, palette);
+      expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeGreaterThanOrEqual(15);
+    }
+  }
 });

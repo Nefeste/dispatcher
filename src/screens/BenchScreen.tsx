@@ -11,6 +11,7 @@ import type { Shift, ShiftCtx } from '../engine/shift';
 import { T } from '../i18n';
 import { textScale } from '../ui/textScale';
 import { SCENE, UI } from '../scenes/palette';
+import { appendVisits, useVisits } from '../scenes/pult/useVisits';
 import { CrewLayer } from '../scenes/pult/CrewLayer';
 import { pultLayout } from '../scenes/pult/layout';
 import { PultScene } from '../scenes/pult/PultScene';
@@ -90,6 +91,7 @@ function report(r: Result, district: District): string {
 /** Сцена «Пульт»: смена идёт сама со скоростью ×4, бригады едут — всё как у игрока, без касаний. */
 function BenchPult({ ctx, s, width, height }: { ctx: ShiftCtx; s: Shift; width: number; height: number }) {
   const [, setV] = useState(0);
+  const { visits, frame: visitFrame } = useVisits(ctx, s);
   const pos = useSharedValue<number[]>(positions(ctx, s));
   useEffect(() => {
     let raf = 0;
@@ -100,7 +102,7 @@ function BenchPult({ ctx, s, width, height }: { ctx: ShiftCtx; s: Shift; width: 
       const now = performance.now();
       benchStep(ctx, s, Math.min(250, now - last) * PULT_RATE);
       last = now;
-      pos.set(positions(ctx, s));
+      pos.set(appendVisits(positions(ctx, s), ctx, s, visitFrame.current));
       // экран пересобирается, как у пульта: что-то случилось или сменилась игровая минута
       if (s.rev !== rev || Math.floor(s.t / 60_000) !== minute) {
         rev = s.rev;
@@ -111,7 +113,7 @@ function BenchPult({ ctx, s, width, height }: { ctx: ShiftCtx; s: Shift; width: 
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [ctx, s, pos]);
+  }, [ctx, s, pos, visitFrame]);
   const view = pultView(ctx, s);
   const noop = () => {};
   return (
@@ -126,7 +128,7 @@ function BenchPult({ ctx, s, width, height }: { ctx: ShiftCtx; s: Shift; width: 
       radio={view.radio}
       closing={view.closing}
       dusk={duskOf(view.clock)}
-      overlay={zoom => <CrewLayer ctx={ctx} shift={s} pos={pos} zoom={zoom} />}
+      overlay={zoom => <CrewLayer visits={visits} ctx={ctx} shift={s} pos={pos} zoom={zoom} />}
       onPhone={noop}
       onRadio={noop}
       onClock={noop}
@@ -138,7 +140,10 @@ function BenchPult({ ctx, s, width, height }: { ctx: ShiftCtx; s: Shift; width: 
 export function BenchScreen({ onBack, quick = false }: { onBack: () => void; quick?: boolean }) {
   const plan = quick ? PLAN.quick : PLAN.full;
   const [district, setDistrict] = useState<District>('center');
-  const ctx = useMemo(() => shiftContext(BENCH_DISTRICTS[district]), [district]);
+  const ctx = useMemo(() => {
+    const base = shiftContext(BENCH_DISTRICTS[district]);
+    return { ...base, setup: { ...base.setup, clinic: true } };
+  }, [district]);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [scene, setScene] = useState<Scene | null>(null);
   const [step, setStep] = useState(0);

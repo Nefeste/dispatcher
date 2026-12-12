@@ -4,14 +4,17 @@
 import React, { useEffect, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
-import { crewOptions, type Shift, type ShiftCtx } from '../engine/shift';
+import { CLINIC_HOURS } from '../engine/rules';
+import { status, visitAt } from '../state/clinicLife';
+import { clinicOpen, crewOptions, type Shift, type ShiftCtx } from '../engine/shift';
 import { districtHit, town } from '../map/districts';
 import { T } from '../i18n';
 import { textScale } from '../ui/textScale';
+import { appendVisits, useVisits } from '../scenes/pult/useVisits';
 import { CrewLayer } from '../scenes/pult/CrewLayer';
 import { PultScene } from '../scenes/pult/PultScene';
 import { ProgramPanel } from '../scenes/panel';
-import { addressOf, crewNo } from '../state/callView';
+import { callNo, addressOf, crewNo } from '../state/callView';
 import { crewAt, crewCard, crewPoint } from '../state/crewView';
 import { mark } from '../state/marks';
 import { pultView } from '../state/pultView';
@@ -42,11 +45,13 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
+  const [visitId, showVisit] = useState<string>();
   const [districtIndex, showDistrict] = useState<number>();
   const [crewPick, setCrewPick] = useState<string | null>(null);
   // вставка на месте вызова (срез, С4): касание бригады на месте — короткий ролик, потом её карточка
   // сколько звонков было на линии, когда вставку открыли: новый звонок её закрывает, прежние ждут 3 секунды
   const [scene, setScene] = useState<{ place: OnScene; line: number } | null>(null);
+  const { visits, frame: visitFrame, less } = useVisits(x?.ctx, x?.s);
   const pos = useSharedValue<number[]>(x ? positions(x.ctx, x.s) : []);
   // «Замер»: первый кадр пульта — конец загрузки смены (после вставки «начало смены»)
   useEffect(() => {
@@ -62,12 +67,12 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       tick(Math.min(250, now - last));
       last = now;
       const y = session();
-      if (y) pos.set(positions(y.ctx, y.s));
+      if (y) pos.set(appendVisits(positions(y.ctx, y.s), y.ctx, y.s, visitFrame.current));
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [pos]);
+  }, [pos, visitFrame]);
   // разговор открыт (продолжили смену посреди звонка) — на экран разговора; смена кончилась — к итогу
   useEffect(() => {
     if (x?.s.open) onCall();
@@ -83,9 +88,12 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   // новый звонок, просьба бригады или доклад — вставка уступает им сразу и не возвращается
   if (scene && (view.ask || view.report || view.line > scene.line)) setScene(null);
   const picked = pick ? view.waiting.find(w => w.id === pick) : undefined;
+  const own = visits.filter(v => v.call);
+  const selected = visits.find(v => v.id === visitId);
   const area = districtIndex === undefined ? undefined : town.districts[districtIndex];
   const openWaiting = (id: string) => {
     showDistrict(undefined);
+    showVisit(undefined);
     setPick(id);
     setCrewPick(null);
   };
@@ -93,6 +101,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   // (срез, С4), но не во время выбора: просьба бригады, доклад, ввод смены
   const openCrew = (id: string | null) => {
     showDistrict(undefined);
+    showVisit(undefined);
     setCrewPick(id);
     setPick(null);
     setQueueOpen(false);
@@ -100,6 +109,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     const place = id && !view.ask && !view.report && !x.intro ? crewCard(ctx, s, id)?.place : null;
     if (place) setScene({ place, line: view.line });
   };
+  if (visitId && (view.line || view.ask || view.report || (visitId !== 'clinic' && !selected))) showVisit(undefined);
   if (area && (view.line || view.ask || view.report)) showDistrict(undefined);
   const hint = pultHint(ctx, s);
   const district = T.map.districts[ctx.city.map];
@@ -117,7 +127,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       <ProgramPanel
         testID="intro"
         title={T.intro.lines[0]}
-        lead={[...(district ? [T.intro.district(district)] : []), ...conditions, T.intro.lines[1], T.intro.lines[2], ...(x.note ? [T.intro.consequence(x.note.n, x.note.inquiries, x.note.refusals)] : [])].join('\n\n')}
+        lead={[...(district ? [T.intro.district(district)] : []), ...conditions, T.intro.lines[1], T.intro.lines[2], ...(ctx.setup.id === 'shift.week-3' ? [T.visits.intro] : []), ...(x.note ? [T.intro.consequence(x.note.n, x.note.inquiries, x.note.refusals)] : [])].join('\n\n')}
         rows={[]}
         actions={[{ label: T.intro.go, onPress: dismissIntro, testID: 'intro-go' }]}
       />
@@ -188,6 +198,15 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
         }))}
       />
     );
+  } else if (visitId && !view.line && (selected || visitId === 'clinic')) {
+    const v = T.visits;
+    const shown = selected ? [selected] : own;
+    const hours = v.hours(CLINIC_HOURS[0] / 3600, CLINIC_HOURS[1] / 3600);
+    const lines = shown.map(d => d.call ? v.action(callNo(d.call), v.phase[status(d, s.t)]) : v.background);
+    panel = <ProgramPanel testID="clinic-panel" title={selected ? v.heading : ctx.city.clinics[0].name}
+      lead={selected ? undefined : (clinicOpen(ctx, s) ? hours : [v.closed, hours].join(' '))}
+      rows={[]} empty={lines.join('\n')}
+      actions={[{ label: T.crews.close, onPress: () => showVisit(undefined), testID: 'clinic-close' }]} />;
   } else if (area && !view.line) {
     panel = <ProgramPanel testID="district-panel" title={area.name} conditions={weather}
       lead={[T.town.type(area.kind), T.town.area(area.area), T.town.population(area)].join(' · ')}
@@ -286,20 +305,25 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           line={view.line}
           waiting={view.waiting.map(w => ({ id: w.id, kind: w.form, minutes: w.minutes, repeats: w.repeats, addressPending: !!w.addressPending }))}
           radio={view.radio && view.radio.what === 'died' && softOutcome() ? { ...view.radio, what: 'grave' } : view.radio}
+          clinic={!panel && !scene && !view.line && own.length ? { count: own.length, open: () => showVisit('clinic') } : undefined}
           onSkip={!panel && !scene && canSkip(ctx, s) ? skipWaiting : undefined}
           closing={view.closing}
           remaining={view.remaining}
           dusk={duskOf(view.clock)}
           night={nightOf(view.clock)}
-          overlay={zoom => <CrewLayer ctx={ctx} shift={s} pos={pos} zoom={zoom} />}
+          overlay={zoom => <CrewLayer visits={visits} ctx={ctx} shift={s} pos={pos} zoom={zoom} />}
           panel={panel}
           onPhone={() => { if (!command({ c: 'answer' })) { cue('pickup'); onCall(); } }}
           onWaiting={id => { setQueueOpen(false); setReturnTo(null); openWaiting(id); }}
-          onQueue={() => { showDistrict(undefined); setPick(null); setCrewPick(null); setReturnTo(null); setQueueOpen(open => !open); }}
+          onQueue={() => { showVisit(undefined); showDistrict(undefined); setPick(null); setCrewPick(null); setReturnTo(null); setQueueOpen(open => !open); }}
           onMapTap={(mx, my, zoom) => {
             const crew = crewAt(ctx, s, mx, my, TAP_DP / zoom);
             openCrew(crew);
-            if (!crew && !view.line && !view.ask && !view.report) showDistrict(districtHit(ctx.map, mx, my, zoom));
+            if (!crew && !view.line && !view.ask && !view.report && !x.intro) {
+              const hit = ctx.setup.clinic && visitAt(ctx, s, visits, mx, my, zoom, less);
+              if (hit) showVisit(hit);
+              else showDistrict(districtHit(ctx.map, mx, my, zoom));
+            }
           }}
           onRadio={() => openCrew(view.radio?.id ?? null)}
           onClock={togglePause}

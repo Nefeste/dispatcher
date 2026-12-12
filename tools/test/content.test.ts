@@ -32,6 +32,7 @@ describe('содержание', () => {
     try {
       cpSync(join(root, 'content'), dir, { recursive: true });
       const city = readFileSync(join(dir, 'cities/proto.yaml'), 'utf8')
+        .replace('Поликлиника № 64', '1-е Поликлиническое отделение больницы №10')
         .replace('Городская больница № 63', 'Городская больница №4')
         .replace('at: [2600, 9200]', 'at: [-4000, -4000]');
       writeFileSync(join(dir, 'cities/proto.yaml'), city);
@@ -58,6 +59,7 @@ describe('содержание', () => {
       expect(errors.some(e => e.includes('opens sym.nope'))).toBe(true);
       expect(errors.some(e => e.includes('cond.influenza: in content/med/select.yaml but has no phone record'))).toBe(true);
       expect(errors.some(e => e.includes('brand name'))).toBe(true);
+      expect(errors.some(e => e.includes('clinic.64 carries the name of a real institution'))).toBe(true);
       expect(errors.some(e => e.includes('real institution'))).toBe(true);
       expect(errors.some(e => e.includes('from the nearest road'))).toBe(true);
       expect(errors.some(e => e.includes('unknown kind'))).toBe(true);

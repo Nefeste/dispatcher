@@ -64,6 +64,7 @@ export interface PultProps {
   /** последняя строка рации или пусто */
   radio: { crew: number; what: RadioWhat; transport: boolean } | null;
   /** приём новых вызовов окончен, возможен повторный звонок */
+  clinic?: { count: number; open: () => void };
   onSkip?: () => void;
   closing?: boolean;
   remaining?: keyof typeof T.pult.remaining;
@@ -104,7 +105,7 @@ function width(font: SkFont | null, s: string) {
 /** Высота строки OpenStreetMap внизу карты (src/ui/map/MapView.tsx) с запасом. */
 const OSM_LINE = 22;
 
-export function PultScene({ width: W, height: H, map, clock, speed, line, waiting, radio, onSkip, closing, remaining, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
+export function PultScene({ width: W, height: H, map, clock, speed, line, waiting, radio, clinic, onSkip, closing, remaining, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
   // размер текста (§12 геймдизайна; срез, С8б): шрифты строки программы, вызовов и рации — по ступени, полосы — выше
   const s = useTextScale();
   // При длинной очереди отдаём место двух миниатюр докладу или списку на мониторе.
@@ -289,6 +290,12 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, waitin
       })}
       <View accessible pointerEvents="none" accessibilityLabel={waiting.length ? status : [status, emptyText].join('. ')}
         style={[styles.abs, { left: 0, top: L.waiting.y, width: W, height: 20 * s }]} testID="pult-status" />
+      {clinic ? (
+        <Pressable testID="clinic-list" accessibilityRole="button" accessibilityLabel={T.visits.label(clinic.count)}
+          style={[styles.abs, styles.clinic, { top: L.map.y + L.map.h - 48 }]} onPress={clinic.open}>
+          <Txt style={styles.visitText}>{T.visits.own(clinic.count)}</Txt>
+        </Pressable>
+      ) : null}
       {onSkip ? (
         <Pressable testID="next-choice" accessibilityRole="button" accessibilityLabel={T.pult.nextChoice}
           style={[styles.abs, styles.skip, { top: L.waiting.y + 20 * s, height: L.waiting.h - 20 * s }]} onPress={onSkip}>
@@ -321,6 +328,8 @@ function box(r: Box) {
 }
 
 const styles = StyleSheet.create({
+  clinic: { left: 8, height: 44, justifyContent: 'center' },
+  visitText: { color: UI.text, fontSize: 13, backgroundColor: UI.panel, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8 },
   skip: { left: 12, right: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: UI.panel },
   skipText: { color: UI.green, fontSize: 14 },
   abs: { position: 'absolute' },

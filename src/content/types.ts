@@ -35,6 +35,7 @@ export interface Base extends Place {
 }
 
 export interface City {
+  clinics: Place[];
   id: string;
   map: string;
   bases: Base[];
