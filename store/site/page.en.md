@@ -36,13 +36,13 @@ shots:
 card:
   text: An ambulance dispatcher's shift in Nizhny Novgorod. Question the caller, decide how urgent the call is and send a crew along real streets while others wait.
   points:
-    - "Done: «The first week» — seven shifts, the station and the review"
+    - "The first week is free, with seven shifts, station management and reviews"
     - The second week covers the Avtozavodsky and Leninsky districts
     - Four difficulty levels and Free Shift mode
 facts:
   platform: Android
   players: one
-  internet: for purchases and restoration
+  internet: for pricing, purchase and restoration
   languages: Russian
 ---
 
@@ -54,7 +54,7 @@ This is a game, not training. If you need help in Russia, call 103 or 112.
 
 ## The call
 
-The caller is rarely the patient: a daughter, a neighbour, a passer-by. Each knows something different; some get
+The patient, a family member, a neighbour or a passer-by may call. Each knows something different; some get
 confused, some say «I don't know». Each question uses up shift time while other callers wait. The clock pauses while you decide what to ask.
 
 ## The city
@@ -71,13 +71,14 @@ After the shift every call is reviewed. A decision is judged by what you knew at
 bad luck is not a mistake. Signs and time limits come from the Russian Ministry of Health's orders and clinical
 guidelines. There is no first-aid advice and no doses in the game, and no blood or death scenes.
 
-## Done and in progress
+Ambulances on the map show their crew numbers. Their lights flash on the way to a call or to hospital.
+With Reduce Motion enabled, the lights stay on steadily.
 
-«The first week» is done: seven shifts in order, a station between shifts and a free shift after the week. In progress:
-finding out the address during the call, a second district, a second week and the option to choose a district in Free Shift.
+## How to unlock the rest of the game
 
-Ambulances on the map show their crew numbers. Their lights flash on the way to a call or while taking a patient to hospital.
-With Reduce Motion enabled, the lights stay on steadily. The title screen now shows the dispatch room at night, and the game
-has new sounds and redesigned shift and week summaries.
+The first week is free. Between shifts you manage the station, spend its budget and restock supplies.
+Complete the first week on one difficulty level. A single purchase then gives you access to the winter week
+and Free Shift mode.
 
-The game will come out in RuStore for Android, offline and without sign-up.
+The game is coming to RuStore on Android. No in-game account is required. Shifts and maps work offline.
+You need an internet connection to check the price, buy the additional content or restore your purchase through RuStore.
