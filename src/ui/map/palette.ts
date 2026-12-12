@@ -93,3 +93,5 @@ export const UNDECIDED = '#5d6468';
 /** Форма вызова — цвет кольца. */
 export const FORM_MARK = { emergency: C.kumach, urgent: '#8a5d00' } as const;
 
+/** Чернильный цвет для врача и поликлиники. */
+export const CLINIC = '#10202b';

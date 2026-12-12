@@ -95,6 +95,9 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
     try { map = loadMap(mapId); } catch { err(`${id}: no map ${mapId}`); continue; }
     const passport = JSON.parse(readFileSync(join(ROOT, 'assets/map', `${mapId}.json`), 'utf8'));
     const real = new Set<string>((passport.institutionsInArea as string[]).map(norm));
+    const clinicsInArea = JSON.parse(readFileSync(join(ROOT, 'assets/map', `${mapId}.clinics.json`), 'utf8'));
+    if (!clinicsInArea.names?.length) err(`${id}: no OSM clinic names`);
+    for (const name of clinicsInArea.names) real.add(norm(name));
     const place = (p: Raw): Place => {
       const at = p.at as [number, number];
       const s = nearest(map, at[0], at[1]);
@@ -111,9 +114,11 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
       for (const p of profiles) if (!PROFILES.includes(p)) err(`${id}: ${String(h.id)} has unknown profile ${p}`);
       return { ...place(h), profiles };
     });
+    const clinics = ((c.clinics as Raw[]) ?? []).map(place);
+    if (clinics.length !== 1 || !clinics[0].name || !clinics[0].id) err(`${id}: one named clinic required`);
     if (!bases.length) err(`${id}: no bases`);
     if (!hospitals.length) err(`${id}: no hospitals`);
-    const ids = [...bases, ...hospitals].map(p => p.id);
+    const ids = [...bases, ...hospitals, ...clinics].map(p => p.id);
     if (new Set(ids).size !== ids.length) err(`${id}: duplicate place ids`);
     // от каждой подстанции — до каждой больницы и обратно
     const road = roadOf(map);
@@ -121,12 +126,12 @@ export function buildDb(dir = CONTENT): { db: Db; med: ContentDb; errors: string
     for (const b of bases) {
       const there = search(road, unit, b.node);
       const back = search(road, unit, b.node, true);
-      for (const h of hospitals) {
+      for (const h of [...hospitals, ...clinics]) {
         if (there.dist[h.node] === FAR) err(`${id}: ${h.id} not reachable from ${b.id}`);
         if (back.dist[h.node] === FAR) err(`${id}: ${b.id} not reachable from ${h.id}`);
       }
     }
-    cities[id] = { id, map: mapId, bases, hospitals };
+    cities[id] = { id, map: mapId, bases, hospitals, clinics };
   }
 
   const shifts: Record<string, ShiftSetup> = {};

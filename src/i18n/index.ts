@@ -36,6 +36,18 @@ const landTypes = ['Промышленный', 'Парки и зелень', 'Ж
 const landNames = ['Промзоны', 'Зелень', 'Жильё', 'Деловая застройка'];
 const decimal = (n: number) => n.toFixed(1).replace('.', ',');
 export const T = {
+  visits: {
+    letter: 'П',
+    intro: '«П» на карте — поликлиника. Саквояж показывает врача на пути к дому. Врачи выезжают и по своим вызовам. Управлять ими не нужно.',
+    hours: (from: number, to: number) => `Вызовы на дом принимают с ${from}:00 до ${to}:00.`,
+    closed: 'Приём завершён.',
+    own: (count: number) => `Передано · ${count}`,
+    label: (count: number) => `Поликлиника. Передано вызовов на дом — ${count}. Узнать, где врач`,
+    background: 'Врач поликлиники на вызове. Его вызвали на дом напрямую.',
+    heading: 'Врач поликлиники',
+    action: (n: number, stage: string) => `Вызов № ${n} · ${stage}`,
+    phase: { waiting: 'передан врачу', going: 'врач едет', there: 'врач у больного', returning: 'врач возвращается' },
+  },
   town: {
     open: 'О городе  ›',
     name: 'Нижний Новгород',

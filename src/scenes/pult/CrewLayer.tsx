@@ -12,9 +12,10 @@ import type { Shift, ShiftCtx } from '../../engine/shift';
 import type { MapData } from '../../map/format';
 import { crewNo } from '../../state/callView';
 import { T } from '../../i18n';
-import { knownCallNode } from '../../engine/shift';
+import { clinicOpen, knownCallNode } from '../../engine/shift';
 import { useLessMotion } from '../../ui/motion';
-import { DistrictMark, CallMark, CrewMark, PlaceMark, RouteLine } from '../../ui/map/Marks';
+import type { Visit } from '../../state/clinicLife';
+import { ClinicMark, DoctorMark, DistrictMark, CallMark, CrewMark, PlaceMark, RouteLine } from '../../ui/map/Marks';
 import { CREW, FORM_MARK, UNDECIDED } from '../../ui/map/palette';
 import { slots } from './slots';
 
@@ -47,7 +48,7 @@ const siren = (c: Crew) => c.state === 'drive' || c.state === 'transport';
 /** такт маячков, мс: синий и красный по очереди, около полутора раз в секунду — мягко, без вспышек */
 export const BLINK_MS = 350;
 
-export function CrewLayer({ ctx, shift, pos, zoom }: { ctx: ShiftCtx; shift: Shift; pos: SharedValue<number[]>; zoom: SharedValue<number> }) {
+export function CrewLayer({ ctx, shift, pos, zoom, visits }: { visits: Visit[]; ctx: ShiftCtx; shift: Shift; pos: SharedValue<number[]>; zoom: SharedValue<number> }) {
   const font = useSkiaFont(Onest_600SemiBold, 12);
   const less = useLessMotion();
   // такт маячков — один на все машины; «Меньше движения» — горят ровно (−1)
@@ -64,6 +65,8 @@ export function CrewLayer({ ctx, shift, pos, zoom }: { ctx: ShiftCtx; shift: Shi
   const at = (node: number) => [map.nodes.x[node], map.nodes.y[node]] as const;
   return (
     <>
+      {ctx.setup.clinic ? city.clinics.map(c => <ClinicMark key={c.id} x={at(c.node)[0]} y={at(c.node)[1]} zoom={zoom} open={clinicOpen(ctx, shift)} font={font} label={T.visits.letter} />) : null}
+      {visits.map((v, i) => <DoctorMark key={v.id} i={shift.crews.length + i} pos={pos} zoom={zoom} />)}
       {labelsFor(map).map(d => <DistrictMark key={d.index} {...d} zoom={zoom} font={font} />)}
       {shift.crews.map(c => (c.route ? <RouteOf key={`r${c.id}`} map={map} route={c.route} zoom={zoom} color={colorOf(c)} /> : null))}
       {city.hospitals.map(h => <PlaceMark key={h.id} x={at(h.node)[0]} y={at(h.node)[1]} zoom={zoom} kind="hospital" font={font} />)}

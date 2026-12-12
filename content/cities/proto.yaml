@@ -10,3 +10,5 @@ hospitals:
   - { id: hosp.61, name: "Городская больница № 61", at: [9600, 14400], profiles: [stroke, cardio, neuro, uro, general] }
   - { id: hosp.62, name: "Больница скорой помощи № 62", at: [2600, 9200], profiles: [trauma, general] }
   - { id: hosp.63, name: "Городская больница № 63", at: [6200, 16000], profiles: [infect, general] }
+clinics:
+  - { id: clinic.64, name: "Поликлиника № 64", at: [7120, 10068] }

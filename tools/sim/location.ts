@@ -15,6 +15,7 @@ for (const week of weeksOf()) {
     const bot = { ...BOTS.rules, firstAddress, preciseAddress: !firstAddress };
     let accepted = 0, searched = 0, asked = 0, onTime = 0, emergency = 0;
     const conversations: number[] = [];
+    let localMs = 0, radioMs = 0, local = 0, radio = 0;
     for (const id of week.shifts) {
       const ctx = shiftCtx(DB, MED, id, loadMap(DB.cities[DB.shifts[id].city].map));
       for (let seed = 1; seed <= count; seed++) {
@@ -24,7 +25,15 @@ for (const week of weeksOf()) {
         emergency += result.emergency;
         onTime += result.inNorm;
         for (const call of s.calls) {
-          if (call.addressSearchAt !== undefined) searched++;
+          if (call.addressSearchAt !== undefined) {
+            searched++;
+            // До встречи с больным, включая доезд от первоначально указанной точки.
+            if (call.arrivedAt !== null) {
+              const loss = call.arrivedAt - call.addressSearchAt;
+              if (call.snag?.kind === 'address') { radioMs += loss; radio++; }
+              else { localMs += loss; local++; }
+            }
+          }
           if (call.snag?.kind === 'address') asked++;
           const choice = call.decisions[0];
           if (choice && call.answeredAt !== null) conversations.push(choice.t - call.answeredAt);
@@ -32,6 +41,6 @@ for (const week of weeksOf()) {
       }
     }
     console.log(JSON.stringify({ week: week.id, firstAddress, count, accepted, searched, asked, onTime, emergency,
-      medianToFormMs: percentile(conversations, 0.5) }));
+      local, localMs, radio, radioMs, medianToFormMs: percentile(conversations, 0.5) }));
   }
 }

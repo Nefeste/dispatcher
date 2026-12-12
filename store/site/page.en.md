@@ -77,6 +77,7 @@ The queue shows how long each caller has been waiting for a crew. You can choose
 A question mark next to a house number means the caller is unsure. Ask again or send a crew right away.
 After the shift you can see the address the crew received and how long the search took.
 Tap a district name on the map to learn more about it.
+After you refer a call to a clinic, follow the doctor’s bag on the map as the doctor heads to the house.
 
 Ambulances on the map show their crew numbers. Their lights flash on the way to a call or to hospital.
 With Reduce Motion enabled, the lights stay on steadily.

@@ -7,3 +7,5 @@ hospitals:
   - { id: hosp.71, name: "Городская больница № 71", at: [13208, 3871], profiles: [stroke, cardio, neuro, uro, general] }
   - { id: hosp.72, name: "Больница скорой помощи № 72", at: [5410, 7279], profiles: [trauma, infect, general] }
   - { id: hosp.73, name: "Городская больница № 73", at: [5808, 14235], profiles: [infect, general] }
+clinics:
+  - { id: clinic.74, name: "Поликлиника № 74", at: [8427, 8780] }
