@@ -4,35 +4,36 @@ title: Dispatcher 03 — an ambulance dispatcher's shift
 description: "A game about an ambulance dispatcher's shift in Nizhny Novgorod: question the caller, decide how urgent it is, send a crew along real streets. In development; Russian only."
 kind: Simulation
 status: dev
-lead: A call, questions, a decision — and a crew drives along real streets. After the shift, a fair review of every call.
+lead: The nearest ambulance is nine minutes from Vesennyaya Street. Send the crew now or ask one more question?
 icon: graphics/icon-512.png
 feature: graphics/feature-1024x500.png
 og: graphics/og-1200x630.png
+loop: site/loop.mp4
 shots:
   - file: screenshots/ru/01-call.png
-    caption: The call
-    alt: "A call: a son says his mother does not answer; below are questions by topic and the urgency buttons"
-  - file: screenshots/ru/02-crews.png
-    caption: Who to send
-    alt: "An emergency call: free crews listed by travel time, the nearest first"
+    caption: The first call
+    alt: "A son says his mother is unresponsive. The address, questions and three priority options appear below his portrait."
   - file: screenshots/ru/03-map.png
-    caption: Desk and map
-    alt: "The dispatcher's desk: a map of Nizhny Novgorod, a «who to send to call 3» window with the street address; a waiting emergency call below"
-  - file: screenshots/ru/04-report.png
-    caption: Shift review
-    alt: "End of shift: emergencies reached in time, the main mistake — which question was worth asking and what it cost"
-  - file: screenshots/ru/05-call-review.png
-    caption: Call review
-    alt: "A call review: the whole conversation by the minute, the decision and its grade by what was known at that moment"
-  - file: screenshots/ru/06-station.png
-    caption: The station
-    alt: "The station between shifts: a desk with the fund ledger and a kit, buttons «Закупки» and «Смена 2»"
-  - file: screenshots/ru/07-week.png
-    caption: First week
-    alt: "«Первая неделя»: seven shifts in order, each with its hours, what is new and the best result"
+    caption: Nine minutes away
+    alt: "A green line on the map traces the route for crew 01 to 19 Vesennyaya Street."
+  - file: screenshots/ru/02-crews.png
+    caption: Which crew?
+    alt: "Below the son’s reply about his mother’s age, a list shows how long each available crew would take to arrive."
   - file: screenshots/ru/08-desk.png
-    caption: The workplace
-    alt: "The dispatcher's workplace in the dark: a monitor with the map and crew load, a headset, a phone"
+    caption: Icy roads
+    alt: "An ice warning appears above a map of the Avtozavodsky and Leninsky districts. A phone and lamp sit on the desk."
+  - file: screenshots/ru/06-station.png
+    caption: Back at the station
+    alt: "Ambulances stand outside the window. A ledger, a medical kit and glasses lie on the desk above the Supplies button."
+  - file: screenshots/ru/04-report.png
+    caption: Shift results
+    alt: "Crews reached three of seven emergencies on time. The review highlights a question the dispatcher missed."
+  - file: screenshots/ru/05-call-review.png
+    caption: What did you know?
+    alt: "The review of the 08:00 call shows the conversation with the son, the address sent to the crew and the dispatch decision."
+  - file: screenshots/ru/09-winter.png
+    caption: A winter route
+    alt: "The map shows the route for crew 02 to 32 Molodyozhny Avenue and a button to send the crew."
 card:
   text: An ambulance dispatcher's shift in Nizhny Novgorod. Question the caller, decide how urgent the call is and send a crew along real streets while others wait.
   points:
@@ -46,54 +47,42 @@ facts:
   languages: Russian
 ---
 
-«Диспетчер 03» (Dispatcher 03) is an ambulance dispatcher's shift in a big Russian city. Someone calls and says what
-happened — you ask questions, decide how urgent the call is and send a crew. Crews drive along real streets, calls pile
-up, and there are always fewer free cars than you would like. The game is in Russian only.
+“Mum opens her eyes but won’t answer. It’s like she can’t hear me.” Her son is on the line.
+How old is she? How is she breathing? Each answer takes time, and another caller is waiting.
 
-This is a game, not training. If you need help in Russia, call 103 or 112.
+This is a game. If you need help in Russia, call 103 or 112.
 
-## The call
+## On the line
 
-The patient, a family member, a neighbour or a passer-by may call. Each knows something different; some get
-confused, some say «I don't know». Each question uses up shift time while other callers wait. The clock pauses while you decide what to ask.
+The clock stops while you choose a question or read back the answers. A question mark beside a house number
+means the caller is unsure. Ask them to check or send a crew straight away. If another witness calls,
+compare the addresses and descriptions to see whether to link the calls.
 
-## The city
+## Across Nizhny Novgorod
 
-Nizhny Novgorod: streets, rivers and bridges come from OpenStreetMap (© OpenStreetMap contributors). Substations and
-hospitals are fictional: the game says nothing about the real ambulance service.
+Open any call in the queue to compare routes for available crews. A bridge can close or a hospital can stop
+taking patients. The console shows when each restriction ends. If you refer a call to a clinic, follow the
+doctor’s bag on the map to see how far the doctor has travelled.
 
-Two weeks, fourteen shifts. The winter week takes place in the Avtozavodsky and Leninsky districts.
-In Free Shift mode you choose the district, weather, start time and crews.
+Tap the clock to pause. With Reduce Motion on, ambulance lights stay steady.
 
-## The review
+## After the shift
 
-After the shift every call is reviewed. A decision is judged by what you knew at that minute, the outcome by the truth:
-bad luck is not a mistake. Signs and time limits come from the Russian Ministry of Health's orders and clinical
-guidelines. There is no first-aid advice and no doses in the game, and no blood or death scenes.
+Look back at what you knew when you made the decision, which address you sent to the crew and how long they
+spent looking for the house. Back at the station, decide how to spend the budget and whose kits to restock.
 
-During a call, tap the notes to reread answers and address details without using up time.
-The queue shows how long each caller has been waiting for a crew. You can choose any call and return to it.
+Streets, rivers and bridges come from OpenStreetMap (© OpenStreetMap contributors). Hospitals, ambulance stations
+and callers are fictional. Symptoms and response times draw on orders and clinical guidelines from the Russian
+Ministry of Health. The game contains no first aid advice, medication doses or scenes of death.
 
-A question mark next to a house number means the caller is unsure. Ask again or send a crew right away.
-After the shift you can see the address the crew received and how long the search took.
-Tap a district name on the map to learn more about it.
-After you refer a call to a clinic, follow the doctor’s bag on the map as the doctor heads to the house.
+## Two weeks and Free Shift
 
-From the third shift, handle reports from the 112 service and the police, answer crews on the radio and arrange hospital transfers.
-When several people call about the same incident, compare their accounts and addresses to link the calls.
+The first seven shifts are free. Pick one of four difficulty levels and finish the week on that level.
+A single purchase then unlocks seven winter shifts in the Avtozavodsky and Leninsky districts and Free Shift mode.
+Icy roads slow crews down in winter. In Free Shift you choose the district, weather, time and crews.
 
-A bridge may close or a hospital may stop taking patients during a shift. The console shows when each restriction ends.
+The game is in Russian only and is coming to RuStore on Android. No in-game account is required. Shifts and maps
+work offline. You need a connection to check the price, buy the additional content or restore your purchase.
 
-Ambulances on the map show their crew numbers. Their lights flash on the way to a call or to hospital.
-With Reduce Motion enabled, the lights stay on steadily.
-
-## How to unlock the rest of the game
-
-The first week is free. Between shifts you manage the station, spend its budget and restock supplies.
-Complete the first week on one difficulty level. A single purchase then gives you access to the winter week
-and Free Shift mode.
-
-The game is coming to RuStore on Android. No in-game account is required. Shifts and maps work offline.
-You need an internet connection to check the price, buy the additional content or restore your purchase through RuStore.
-
-The first week and the additional content have separate saves. After changing phones or reinstalling the game, you can restore your purchase with the same RuStore account even before completing the first week again.
+The first week and the additional content have separate saves. After changing phones or reinstalling, sign in
+to the same RuStore account and select “О продолжении”. You can restore your purchase before replaying the first week.

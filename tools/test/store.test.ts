@@ -3,6 +3,7 @@
 // не больше десяти, 1080 × 1920, первые — те же, что на странице сайта; графика — нужных размеров.
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
+import { SHOTS } from '../store/gallery';
 
 /** Разделы файла: «## Заголовок» → текст под ним. */
 function sections(file: string, mark = '## '): Map<string, string> {
@@ -57,11 +58,15 @@ describe('карточка RuStore', () => {
   test('снимки для карточки: не больше десяти, первые — те же, что на странице сайта, 1080 × 1920 и меньше 5 МБ', () => {
     const readme = readFileSync('store/README.md', 'utf8').split(/^## Снимки для карточки$/m)[1].split(/^## /m)[0];
     const card = [...readme.matchAll(/^\d+\. `([^`]+\.png)`/gm)].map(m => m[1]);
-    expect(card.length).toBeGreaterThan(0);
+    expect(card).toEqual(SHOTS.map(name => name + '.png'));
     expect(card.length).toBeLessThanOrEqual(10);
     expect(new Set(card).size).toBe(card.length);
-    const site = [...readFileSync('store/site/page.ru.md', 'utf8').matchAll(/^ {2}- file: screenshots\/ru\/(\S+)$/gm)].map(m => m[1]);
-    expect(card.slice(0, site.length)).toEqual(site);
+    for (const lang of ['ru', 'en']) {
+      const page = readFileSync(`store/site/page.${lang}.md`, 'utf8');
+      const site = [...page.matchAll(/^ {2}- file: screenshots\/ru\/(\S+)$/gm)].map(m => m[1]);
+      expect(site, lang).toEqual(card.slice(0, 8));
+      expect(page, lang).toMatch(/^loop: site\/loop\.mp4$/m);
+    }
     for (const f of card) {
       const path = `store/screenshots/ru/${f}`;
       expect(existsSync(path), f).toBe(true);
@@ -69,6 +74,20 @@ describe('карточка RuStore', () => {
       expect(size(png), f).toEqual([1080, 1920]);
       expect(png.length, f).toBeLessThan(5 * 1024 * 1024);
     }
+  });
+
+  test('заставка сайта — MP4 с видео H.264 без звуковой дорожки, до 1,5 МБ', () => {
+    const loop = readFileSync('store/site/loop.mp4');
+    expect(loop.length).toBeLessThanOrEqual(1_500_000);
+    expect(loop.toString('ascii', 4, 8)).toBe('ftyp');
+    // FFmpeg +faststart пишет заголовок с описаниями дорожек перед видеоданными.
+    const start = loop.indexOf('moov');
+    const end = loop.indexOf('mdat');
+    expect(start).toBeGreaterThan(8);
+    expect(end).toBeGreaterThan(start);
+    const header = loop.subarray(start, end);
+    expect(header.includes('avc1')).toBe(true);
+    expect(header.includes('soun')).toBe(false);
   });
 
   test('графика: значок 512, баннер 1024 × 500, картинка для ссылок 1200 × 630', () => {

@@ -13,3 +13,6 @@ map-src/
 
 # Python: кэш модулей Blender-скриптов (blender/station.py берёт машину из blender/insert.py)
 __pycache__/
+
+# Полный ролик для VK Видео. Короткая заставка сайта остаётся в git.
+/store/video/
