@@ -12,7 +12,7 @@ import { readStation } from '../state/station';
 import { weeksOf } from '../state/week';
 import { stationView } from '../state/stationView';
 import { Appear } from '../ui/anim';
-import { Button, Txt } from '../ui/kit';
+import { Button, TitleRule, Txt } from '../ui/kit';
 import { C, G, R } from '../ui/theme';
 import { GLASS, UI } from '../scenes/palette';
 import { TitleScene } from '../scenes/title/TitleScene';
@@ -57,7 +57,7 @@ export function TitleScreen({ allowWeek, onStart, onResume, onStation, onDesk, o
       <Appear delay={120} rise={8} duration={520} style={styles.head}>
         <Txt style={styles.over}>{T.title.over}</Txt>
         <Logo size={size && size.w < 380 ? 40 : 46} />
-        <View style={styles.thread} />
+        <TitleRule />
         <Txt style={styles.lead}>{T.title.lead}</Txt>
       </Appear>
       <View style={styles.gap} />
@@ -92,7 +92,6 @@ const styles = StyleSheet.create({
   over: { color: UI.amber, fontSize: 13, lineHeight: 18, letterSpacing: 0.8, fontWeight: '600' },
   logo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   badge: { backgroundColor: C.kumach, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
-  thread: { width: 56, height: 2, borderRadius: 1, backgroundColor: C.kumach, marginTop: 2 },
   lead: { fontSize: 16, lineHeight: 23, color: UI.text, maxWidth: 300 },
   gap: { flexGrow: 1, flexShrink: 1, minHeight: G.m },
   row: { flexDirection: 'row', gap: G.m },

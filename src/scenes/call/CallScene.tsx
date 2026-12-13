@@ -21,7 +21,7 @@ import type { CallView, CardRow } from '../../state/callView';
 import { Notes } from './Notes';
 import { ProgramPanel } from '../panel';
 import { FORM, SCENE, UI } from '../palette';
-import { pictureRect, callLayout, fit, fitLabel, wrap } from './layout';
+import { callPortrait, callLayout, fit, fitLabel, wrap } from './layout';
 
 /** Картинки звонящих (assets/scenes/callers.json) — по имени из записи звонящего. */
 const PICTURES: Record<string, number> = {
@@ -58,7 +58,6 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
   // размер текста (§12 геймдизайна; срез, С8б): шрифты — по ступени, касания и строки карточки — выше
   const s = useTextScale();
   const L = useMemo(() => callLayout(W, H, s), [W, H, s]);
-  const pic = pictureRect(L.picture);
   const [group, setGroup] = useState<QuestionGroup>('vital');
   const picture = useSkiaImage(view.picture ? (PICTURES[view.picture] ?? null) : null);
   const big = useSkiaFont(Onest_500Medium, 16 * s);
@@ -67,6 +66,8 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
   const bold = useSkiaFont(Onest_600SemiBold, 14 * s);
   const title = useSkiaFont(Onest_500Medium, 30 * s);
   const hasPicture = Boolean(view.picture && PICTURES[view.picture]);
+  const { clip, pic, whoX, compact } = callPortrait(L.picture, hasPicture ? s : 1);
+  const meWidth = compact ? W - whoX - 12 : W * 0.72;
   const bubbleMax = W - 24 - 28;
   // вызов вернулся из поликлиники: говорит её врач (срез, С5)
   const said = view.clinic ? T.call.clinic[view.clinic] : view.dialed ? T.call.dialAnswer : view.said;
@@ -98,7 +99,10 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
   const grid = L.questions[0];
   const choiceTop = Math.max(L.fields.y + L.fieldStep, L.choice.y - 48 * s);
   const hintBottom = crewsOpen ? choiceTop : L.tabs.y;
-  const hintTop = hintBottom - L.fields.y >= 92 * s + 2 * L.fieldStep ? hintBottom - 92 * s : 6;
+  // На коротком экране подсказка движется вместе со списком. Реплики остаются видны.
+  const hintTop = hintBottom - 92 * s;
+  const inline = hintTop < L.fields.y + 2 * L.fieldStep;
+  const help = advice ? <HintBar text={T.tutorial[advice]} top={inline ? undefined : hintTop} /> : null;
   // что сейчас под пальцем — вопрос, вкладка или форма: рисуется нажатым (премиум-отделка); касание — с откликом
   const [down, setDown] = useState<string | null>(null);
   const hold = (id: string) => ({ onPressIn: () => setDown(id), onPressOut: () => setDown(x => (x === id ? null : x)) });
@@ -128,7 +132,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
           {/* звонящий: картинка по ширине, лицо — в верхней трети; кого ещё не нарисовали — тёмная сцена */}
           {/* картинка — от верха кадра, лишнее срезается снизу: голова звонящего видна и в низком окне */}
           {hasPicture && picture ? (
-            <Group clip={rect(L.picture.x, L.picture.y, L.picture.w, L.picture.h)}>
+            <Group clip={rect(clip.x, clip.y, clip.w, clip.h)}>
               <Image image={picture} x={pic.x} y={pic.y} width={pic.w} height={pic.h} fit="fill" />
             </Group>
           ) : null}
@@ -141,15 +145,15 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
             </Group>
           ) : null}
           <Rect x={0} y={L.picture.y + L.picture.h * 0.45} width={W} height={L.picture.h * 0.55 + 2}>
-            <LinearGradient start={vec(0, L.picture.y + L.picture.h * 0.45)} end={vec(0, L.picture.y + L.picture.h)} colors={['rgba(14,18,21,0)', 'rgba(14,18,21,0.92)']} />
+            <LinearGradient start={vec(0, L.picture.y + L.picture.h * 0.45)} end={vec(0, L.picture.y + L.picture.h)} colors={['rgba(8,31,33,0)', 'rgba(8,31,33,0.92)']} />
           </Rect>
           {/* что сказал диспетчер — справа, тёмной строкой; что сказал звонящий — ниже, светлой */}
           {small ? (() => {
             // длинный вопрос — в две строки, не обрезая (игра владельца 22.11.2026: текст не помещается)
-            const meLines = wrap(meText, W * 0.72 - 24, x => tw(small, x), 2);
-            const w = Math.min(W * 0.72, Math.max(...meLines.map(l => tw(small, l))) + 24);
+            const meLines = wrap(meText, meWidth - 24, x => tw(small, x), 2);
+            const w = Math.min(meWidth, Math.max(...meLines.map(l => tw(small, l))) + 24);
             const h = meLines.length * 17 * s + 8;
-            const y = bubbleY - 8 - 14 * s - h - 6;
+            const y = 6;
             return (
               <Group>
                 <RoundedRect x={W - 12 - w} y={y} width={w} height={h} r={12} color={UI.panel} opacity={0.94} />
@@ -160,7 +164,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
             );
           })() : null}
           {/* что сказал звонящий */}
-          {small ? <SkText x={16} y={bubbleY - 8} text={who} font={small} color={view.repeat ? UI.amber : UI.dim} /> : null}
+          {small ? <SkText x={whoX} y={bubbleY - 8} text={fit(who, W - whoX - 12, x => tw(small, x))} font={small} color={view.repeat ? UI.amber : UI.dim} /> : null}
           <RoundedRect x={12} y={bubbleY} width={bubbleW} height={bubbleH} r={16} color={UI.text} opacity={0.96} />
           {big ? lines.map((l, i) => <SkText key={i} x={26} y={bubbleY + 8 + 14 * s + i * 20 * s} text={l} font={big} color={UI.bg} />) : null}
 
@@ -186,10 +190,10 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
                 const r = tabRects[i];
                 return (
                   <Group key={g.id}>
-                    <RoundedRect x={r.x} y={L.tabs.y + 8} width={r.w} height={L.tabs.h - 16} r={14} color={on ? UI.line : UI.panel} />
-                    {small ? <Label font={small} variants={[tabNames[i]]} cx={r.x + r.w / 2} y={L.tabs.y + L.tabs.h / 2 + 4 * s} max={r.w - 8} color={on ? UI.text : UI.dim} /> : null}
+                    <RoundedRect x={r.x} y={L.tabs.y + 8} width={r.w} height={L.tabs.h - 16} r={14} color={on ? UI.green : UI.panel} />
+                    {small ? <Label font={small} variants={[tabNames[i]]} cx={r.x + r.w / 2} y={L.tabs.y + L.tabs.h / 2 + 4 * s} max={r.w - 8} color={on ? UI.bg : UI.text} /> : null}
                     {/* в группе есть вопрос, который может решить форму (docs/specs/2026-11-call-flow.md, §5) */}
-                    {(g.questions.some(q => q.hint) || (g.id === 'place' && placeHint)) ? <Circle cx={r.x + r.w - 7} cy={L.tabs.y + 13} r={3.5 * s} color={UI.amber} /> : null}
+                    {(g.questions.some(q => q.hint) || (g.id === 'place' && placeHint)) ? <Circle cx={r.x + r.w - 7} cy={L.tabs.y + 8} r={3.5 * s} color={UI.amber} /> : null}
                   </Group>
                 );
               })}
@@ -203,7 +207,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
             return (
               <Group key={kind}>
                 <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={10} color={color} opacity={kind === 'none' ? 0.35 : decided && !chosen ? 0.5 : 1} />
-                {down === `form-${kind}` ? <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={10} color="rgba(14,18,21,0.28)" /> : null}
+                {down === `form-${kind}` ? <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={10} color="rgba(8,31,33,0.28)" /> : null}
                 {chosen ? <RoundedRect x={r.x - 2} y={r.y - 2} width={r.w + 4} height={r.h + 4} r={12} color={UI.text} style="stroke" strokeWidth={2} /> : null}
                 {bold ? <Label font={bold} variants={[`${letter}  ${name}`, name]} cx={r.x + r.w / 2} y={r.y + r.h / 2 + 5 * s} max={r.w - 8} color={kind === 'none' ? UI.text : UI.bg} /> : null}
               </Group>
@@ -229,6 +233,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
       {!crewsOpen ? (
         <ScrollView key={group} testID="questions" style={[styles.abs, { left: grid.x, top: grid.y, width: L.tabs.w, height: L.forms[0].y - grid.y - 6 }]}
           contentContainerStyle={styles.questions} persistentScrollbar>
+          {inline ? help : null}
           {qs.map(q => (
             <Pressable key={q.id} onPress={() => { tick(); onAsk(q.id); }}
               accessibilityRole="button" accessibilityLabel={T.call.questionLabel(q.text, q.cost) + (q.hint ? `. ${T.call.hint}` : '')}
@@ -244,11 +249,12 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
           ))}
         </ScrollView>
       ) : null}
-      {advice ? <HintBar text={T.tutorial[advice]} top={hintTop} /> : null}
+      {inline ? null : help}
       {crewsOpen ? (
         <View style={[styles.abs, { left: L.choice.x, top: choiceTop, width: L.choice.w, height: L.choice.h + L.choice.y - choiceTop }]}>
           <ProgramPanel
             testID="call-crews"
+            hint={inline ? help : null}
             title={T.crews.head(view.no, view.options.length)}
             compact
             empty={view.addressPending ? T.refusal.noAddress : T.crews.none}

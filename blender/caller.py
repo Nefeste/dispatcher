@@ -36,10 +36,8 @@ if not SRC:
 
 # предпросмотр — малый кадр; CALLER_PREVIEW_SCALE=2 — вдвое крупнее, чтобы разглядеть кисть
 _K = float(os.environ.get('CALLER_PREVIEW_SCALE', '1'))
-W, H = (1080, 960) if not PREVIEW else (int(360 * _K), int(320 * _K))
-# сгиб пальцев вокруг телефона: градусы в трёх суставах от ладони к кончику — подобраны по кадру
-CURL = tuple(float(x) for x in os.environ.get('CALLER_CURL', '30,50,30').split(','))
-SAMPLES = 192 if not PREVIEW else 16
+W, H = (810, 720) if not PREVIEW else (int(360 * _K), int(320 * _K))
+SAMPLES = 16 if not PREVIEW else 8
 SEED = 11
 
 # Звонящие: кто, какой человек Rocketbox, где стоит (комната), насколько повёрнут правым ухом — с телефоном — к камере
@@ -48,20 +46,20 @@ CALLERS = {
     'daughter': {
         'avatar': 'Adults/Female_Adult_02/Export/Female_Adult_02.fbx',
         'room': 'kitchen',
-        'yaw': 32,
+        'yaw': 46,
     },
     # мужчина дома: сын, муж, сосед, сам больной (часть П8)
     'man': {
         'avatar': 'Adults/Male_Adult_01/Export/Male_Adult_01.fbx',
         'room': 'kitchen',
-        'yaw': 34,
+        'yaw': 48,
     },
     # срез, С7: ещё четыре человека — пожилая женщина и пожилой мужчина (их пожилыми ведёт и «Больница», cast.ts),
     # молодая женщина и подросток, который звонит за родителя
     'grandma': {
         'avatar': 'Professions/Business_Female_02/Export/Business_Female_02.fbx',
         'room': 'kitchen',
-        'yaw': 30,
+        'yaw': 44,
         'grey': 1.7,
         'grey_head': True,
     },
@@ -69,17 +67,19 @@ CALLERS = {
         'avatar': 'Adults/Male_Adult_03/Export/Male_Adult_03.fbx',
         'grey': 1.7,
         'room': 'kitchen',
-        'yaw': 32,
+        'yaw': 46,
     },
     'young': {
         'avatar': 'Adults/Female_Adult_05/Export/Female_Adult_05.fbx',
+        # Объёмные волосы закрывают ухо. Опираем телефон на пряди у виска.
+        'press': -0.003,
         'room': 'kitchen',
-        'yaw': 34,
+        'yaw': 48,
     },
     'teen': {
         'avatar': 'Children/Male_Child_01/Export/Male_Child_01.fbx',
         'room': 'kitchen',
-        'yaw': 32,
+        'yaw': 46,
     },
 }
 # те же люди на вечерней улице — звонки не из дома (родственник, сам больной, прохожий; игра владельца 20.11.2026:
@@ -497,7 +497,7 @@ def unit_rot(m):
     return m.to_3x3().normalized()
 
 
-def phone_frame(arm):
+def phone_frame(arm, press):
     """Где телефон у правого уха, в позе покоя: оси (наружу от головы, поперёк, вдоль — от рта к уху) и середина.
     Экран лежит на ухе и на щеке: обе точки — по сетке головы, а не по её рамке, иначе низ телефона висит в воздухе
     в двух сантиметрах от щеки."""
@@ -512,9 +512,9 @@ def phone_frame(arm):
         """Самая правая точка головы рядом с (вперёд f, вверх u)."""
         near = [p[0] for p in HEAD_BOX['pts'] if (p[1] - f) ** 2 + (p[2] - u) ** 2 < rad * rad]
         return max(near) if near else hi[0]
-    # ухо — на 10 см позади глаза, на его высоте; ушная раковина мягкая — телефон прижимает её (`EAR_PRESS`)
+    # ухо — на 10 см позади глаза, на его высоте; ушная раковина мягкая — телефон прижимает её (`press`)
     f, u = ef - 0.1 * k, eye.z - 0.005
-    ear = at(axes, side(f, u, 0.022 * k) - EAR_PRESS, f, u)
+    ear = at(axes, side(f, u, 0.022 * k) - press, f, u)
     # щека — позади угла рта, чуть ниже
     f, u = mf - 0.045 * k, mouth.z - 0.012 * k
     cheek = at(axes, side(f, u, 0.016 * k) + 0.001, f, u)
@@ -530,21 +530,56 @@ def phone_frame(arm):
     return m
 
 
-# телефон: толщина, ширина, длина — метры; насколько он прижимает ухо
-EAR_PRESS = float(os.environ.get('CALLER_EAR', '0.012'))
+# телефон: толщина, ширина, длина в метрах
 PHONE = (0.008, 0.072, 0.152)
+
+
+def grip_phone(arm, phone):
+    """Кости трёх фаланг направляем от костяшек вдоль корпуса, сохраняя длину каждой."""
+    fingers = arm.pose.bones
+    local = phone.inverted() @ arm.matrix_world
+    # Координаты в системе телефона, в миллиметрах. x — от экрана наружу,
+    # y — от заднего канта к щеке, z — вдоль корпуса к динамику.
+    tips = ((-43, 0), (41, 40), (48, 18), (47, -6), (44, -32))
+    for joint, suffix in enumerate(('', '1', '2')):
+        for digit, (y, z) in enumerate(tips):
+            bone = fingers['Bip01 R Finger' + str(digit) + suffix]
+            head = local @ bone.head * 1000
+            if digit == 0:
+                # Большой палец огибает заднюю кромку и идёт вдоль неё к динамику.
+                direction = Vector(((13, 5, 0)[joint] - head.x, (-48, -43, y)[joint] - head.y, (22, 30, 31)[joint]))
+            elif joint == 2:
+                # У длинных пальцев последний сустав уже за кантом. Продолжаем
+                # сгиб вперёд от сустава, иначе кончик развернётся назад.
+                bend = min(0.50, max(0.05, (head.x - 8) / 16))
+                direction = Vector((-bend, 0.85, (0, 0.51, 0.36, 0.28, 0.20)[digit]))
+            else:
+                direction = Vector(((18, 11)[joint], y, z)) - head
+            old = bone.matrix.copy()
+            axis = local.to_3x3().inverted() @ direction
+            turn = (bone.tail - bone.head).rotation_difference(axis)
+            bone.matrix = Matrix.Translation(bone.head) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-bone.head) @ old
+        bpy.context.view_layer.update()
+
+    # Проверяем оси костей после вычисления всей цепочки. Вдоль прямого
+    # отрезка достаточно проверить концы в одной полуплоскости.
+    for digit in range(5):
+        for suffix in ('', '1', '2'):
+            bone = fingers['Bip01 R Finger' + str(digit) + suffix]
+            a, b = (local @ v for v in (bone.head, bone.tail))
+            if digit == 0:
+                ok = b.z > a.z and max(a.y, b.y) < -PHONE[1] / 2
+            else:
+                ok = b.y > a.y and (min(a.x, b.x) > PHONE[0] / 2 or min(a.y, b.y) > PHONE[1] / 2)
+            if not ok:
+                raise ValueError(f'{bone.name}: проверьте направление пальца и зазор у корпуса')
 
 
 def pose_call(arm, spec):
     """Правая рука держит телефон у правого уха, левая опущена, голова чуть к телефону. Возвращает место телефона.
 
-    Хват (22.11.2026; игра владельца: «рука вывернута назад»). До этого кисть ставили двумя слежениями по осям кости
-    (`TRACK_Y` к «пальцам», `LOCK_Y`/`TRACK_Z` «ладонью к голове»): какая ось кости — ладонь, подбирали по кадру, и
-    ладонь смотрела вперёд, а не к голове; пальцы уходили назад к затылку, и при прямом локте вниз запястье ломалось
-    назад почти под прямым углом. Теперь оси кисти меряются по самой руке в позе покоя — пальцы (от запястья к
-    костяшке среднего), сторона большого пальца (от мизинца к указательному), ладонь (их произведение) — и кисть
-    ставится поворотом целиком: ладонь — на тыльную сторону телефона, к голове; пальцы — наискось вверх по телефону,
-    вдоль предплечья (запястье прямое), кончиками — за его передний край; большой палец — у заднего края."""
+    Оси кисти берём из позы покоя. Цель запястья задаёт положение ладони на крышке,
+    grip_phone направляет четыре пальца к переднему краю, большой вдоль заднего."""
     head_box(arm)
     pb = arm.pose.bones
     mw = arm.matrix_world
@@ -568,7 +603,7 @@ def pose_call(arm, spec):
     N0 = T0.cross(F0)   # из ладони наружу (правая рука)
     hand_rest = rest_rot('Bip01 R Hand')
     shoulder = bone_head(arm, 'Bip01 R UpperArm')
-    phone = phone_frame(arm)
+    phone = phone_frame(arm, float(os.environ.get('CALLER_EAR', spec.get('press', 0.012))))
     # голова — чуть к телефону; телефон едет вместе с головой
     hb = pb['Bip01 Head']
     hb.rotation_mode = 'XYZ'
@@ -577,7 +612,7 @@ def pose_call(arm, spec):
     phone = (mw @ hb.matrix) @ (mw @ arm.data.bones['Bip01 Head'].matrix_local).inverted() @ phone
     x, y, z = (phone.col[i].xyz.normalized() for i in range(3))
     # локоть — внизу, впереди и чуть сбоку от плеча: предплечье поднимается к уху почти вертикально
-    er, eu, ef = (float(v) for v in os.environ.get('CALLER_ELBOW', spec.get('elbow', '0.12,-0.6,0.3')).split(','))
+    er, eu, ef = (float(v) for v in os.environ.get('CALLER_ELBOW', spec.get('elbow', '0.12,-0.6,0.22')).split(','))
     wrist = target('ik_wrist')
     ik = pb['Bip01 R Hand'].constraints.new('IK')
     ik.target = wrist
@@ -592,11 +627,11 @@ def pose_call(arm, spec):
     cp.target_space = cp.owner_space = 'WORLD'
     # где на тыльной стороне телефона лежит костяшка среднего пальца (поперёк — к переднему краю, вдоль — от середины
     # к верху) и насколько кость запястья над телефоном: пятка ладони — у нижнего конца, пальцы уходят за передний край
-    ky, kz, lift = (float(v) for v in os.environ.get('CALLER_GRIP', spec.get('grip', '0.02,-0.005,0.017')).split(','))
+    ky, kz, lift = (float(v) for v in os.environ.get('CALLER_GRIP', spec.get('grip', '-0.016,-0.018,0.021')).split(','))
     N = -x
     # кисть отведена к мизинцу от линии предплечья — так телефон и держат: пальцы идут наискось к переднему краю
     ulnar = math.radians(float(os.environ.get('CALLER_ULNAR', '20')))
-    ang = math.radians(25)
+    ang = math.radians(46)
     fore = pb['Bip01 R Forearm']
     for _ in range(5):
         # пальцы — в плоскости телефона, наискось от его оси к переднему краю; угол — по предплечью
@@ -607,26 +642,8 @@ def pose_call(arm, spec):
         wrist.location = phone.translation + x * (PHONE[0] / 2 + lift) + y * ky + z * kz - F * palm
         bpy.context.view_layer.update()
         arm_dir = ((mw @ pb['Bip01 R Hand'].matrix).translation - (mw @ fore.matrix).translation).normalized()
-        ang = min(math.radians(50), max(math.radians(10), math.atan2(arm_dir.dot(y), arm_dir.dot(z)) + ulnar))
-    # пальцы согнуты вокруг телефона: ось сгиба — сторона большого пальца, от пальцев к ладони
-    for f in range(1, 5):
-        for k, sub in enumerate(('', '1', '2')):
-            name = f'Bip01 R Finger{f}{sub}'
-            if name in pb:
-                b = pb[name]
-                b.rotation_mode = 'AXIS_ANGLE'
-                ax = rest_rot(name).inverted() @ T0
-                # мизинец и безымянный согнуты сильнее — они у нижнего края
-                b.rotation_axis_angle = (math.radians(CURL[k] * (1 + 0.12 * (f - 2))), *ax)
-    # большой палец — к ладони, на задний край телефона
-    tb = float(os.environ.get('CALLER_THUMB', '18'))
-    for sub in ('', '1', '2'):
-        name = f'Bip01 R Finger0{sub}'
-        if name in pb:
-            b = pb[name]
-            b.rotation_mode = 'AXIS_ANGLE'
-            ax = rest_rot(name).inverted() @ F0
-            b.rotation_axis_angle = (math.radians(-tb if sub == '' else 0), *ax)
+        ang = min(math.radians(52), max(math.radians(46), math.atan2(arm_dir.dot(y), arm_dir.dot(z)) + ulnar))
+    grip_phone(arm, phone)
     # левая рука опущена
     hip = bone_head(arm, 'Bip01 Pelvis')
     left = -right
@@ -774,11 +791,15 @@ def render(path, sky=SKY['kitchen']):
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
     scene.cycles.samples = SAMPLES
+    scene.cycles.max_bounces = 4
+    scene.cycles.diffuse_bounces = 2
+    scene.cycles.adaptive_threshold = 0.065
+    scene.cycles.adaptive_min_samples = 5
     scene.cycles.seed = SEED
     scene.cycles.use_denoising = True
     scene.cycles.denoiser = 'OPENIMAGEDENOISE'
     scene.render.threads_mode = 'FIXED'
-    scene.render.threads = 4
+    scene.render.threads = 6
     scene.render.resolution_x, scene.render.resolution_y = W, H
     scene.render.resolution_percentage = 100
     scene.view_settings.view_transform = 'AgX'
@@ -825,7 +846,7 @@ def main():
         render(out, SKY[spec['room']])
         done[cid] = {'avatar': spec['avatar'], 'room': spec['room'], 'file': f'assets/scenes/caller-{cid}.jpg',
                      'sha256': sha(out), 'bytes': os.path.getsize(out)}
-    if PREVIEW:
+    if PREVIEW or os.environ.get('CALLER_DRY'):
         return
     with open(os.path.join(ROOT, 'tools', 'people', 'sources.json'), encoding='utf-8') as fh:
         sources = json.load(fh)

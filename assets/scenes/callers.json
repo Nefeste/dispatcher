@@ -6,12 +6,12 @@
     "script": "blender/caller.py",
     "blender": "4.5.15",
     "engine": "CYCLES",
-    "samples": 192,
+    "samples": 16,
     "denoiser": "OPENIMAGEDENOISE",
     "seed": 11,
     "size": [
-      1080,
-      960
+      810,
+      720
     ]
   },
   "rocketbox": {
@@ -23,85 +23,85 @@
       "avatar": "Adults/Female_Adult_02/Export/Female_Adult_02.fbx",
       "room": "kitchen",
       "file": "assets/scenes/caller-daughter.jpg",
-      "sha256": "629c7941f4d248d6ebb9fbb0744d3c39c8e1143efb66b021da9b4fd9711b1c7a",
-      "bytes": 80039
+      "sha256": "bef36b1300c02a17f153f9503406678d382f5d2fa7517c311ec2739230bac15c",
+      "bytes": 51751
     },
     "man": {
       "avatar": "Adults/Male_Adult_01/Export/Male_Adult_01.fbx",
       "room": "kitchen",
       "file": "assets/scenes/caller-man.jpg",
-      "sha256": "5865926c6c1768e7d7a67bce774482be4e22c17c27d447c3b8e7bc944b7efeb3",
-      "bytes": 91559
+      "sha256": "81a74a2de7afa52ae4146a40e8a2e122899b6c1dff21d95651d9a01fc38f482f",
+      "bytes": 60046
     },
     "grandma": {
       "avatar": "Professions/Business_Female_02/Export/Business_Female_02.fbx",
       "room": "kitchen",
       "file": "assets/scenes/caller-grandma.jpg",
-      "sha256": "1c4f4bec837b594a49ebbbc6858b81ba11aa8e3b0883514bbf4d167f9dd4c599",
-      "bytes": 109610
+      "sha256": "081c1153946f4aeb1f275ea87fbc62d69c0166923a5c13213d168b06f70e6288",
+      "bytes": 70867
     },
     "grandpa": {
       "avatar": "Adults/Male_Adult_03/Export/Male_Adult_03.fbx",
       "room": "kitchen",
       "file": "assets/scenes/caller-grandpa.jpg",
-      "sha256": "dd4415ca2b354207246de4aa562486305cb6a0d1ebd8e619f168e00db8859565",
-      "bytes": 112116
-    },
-    "young": {
-      "avatar": "Adults/Female_Adult_05/Export/Female_Adult_05.fbx",
-      "room": "kitchen",
-      "file": "assets/scenes/caller-young.jpg",
-      "sha256": "27fddad783c2be780d199804b42218d2ee26d01aa59e9da05232a79beef58263",
-      "bytes": 93009
+      "sha256": "563e878f21d23b17c507f6ea97e1b7231edb71caefaa84a4132ea39fca658993",
+      "bytes": 71045
     },
     "teen": {
       "avatar": "Children/Male_Child_01/Export/Male_Child_01.fbx",
       "room": "kitchen",
       "file": "assets/scenes/caller-teen.jpg",
-      "sha256": "dfae13f75f433546f5626657e9ae68582d8208e5896c8052c723f13af17d4586",
-      "bytes": 76622
+      "sha256": "8aa21bfb0393d929ed2f670fe3944dff91020045c2b2af078fea2edc1981e086",
+      "bytes": 49810
     },
     "daughter-street": {
       "avatar": "Adults/Female_Adult_02/Export/Female_Adult_02.fbx",
       "room": "street",
       "file": "assets/scenes/caller-daughter-street.jpg",
-      "sha256": "72a97fadd183675dfb63e2cc1f98b50a7e035eb34fefe603016a1139526d59d4",
-      "bytes": 81973
+      "sha256": "41352603a51126bfb5a6b5333e0993b11fdf2c68208707020a84ac03b3402169",
+      "bytes": 52219
     },
     "man-street": {
       "avatar": "Adults/Male_Adult_01/Export/Male_Adult_01.fbx",
       "room": "street",
       "file": "assets/scenes/caller-man-street.jpg",
-      "sha256": "26491c8c6dac6f24b3098fb0c3e41f7505a443262c70bbb22005a8707fef9cd8",
-      "bytes": 90673
+      "sha256": "75a72f2a7a5fd4e76c897165b1b007f40a249fe50c2d43d87dd148bf065b0f9a",
+      "bytes": 59231
     },
     "grandma-street": {
       "avatar": "Professions/Business_Female_02/Export/Business_Female_02.fbx",
       "room": "street",
       "file": "assets/scenes/caller-grandma-street.jpg",
-      "sha256": "95c2e2645e67d3f2d8b57a1da3de2af63cd3f06ac95b86745a4015b4fdff19a5",
-      "bytes": 100113
+      "sha256": "ac8b6aa8a91f3b110ebd48aff6d8c1cc35cc984a0be21ee15dffcea7a0ec16b6",
+      "bytes": 64489
     },
     "grandpa-street": {
       "avatar": "Adults/Male_Adult_03/Export/Male_Adult_03.fbx",
       "room": "street",
       "file": "assets/scenes/caller-grandpa-street.jpg",
-      "sha256": "d089e96357ea6d952c9a41cb2aa3b1c9bfc9f4f899e3e2ed71dd18d8737c0e8c",
-      "bytes": 101659
-    },
-    "young-street": {
-      "avatar": "Adults/Female_Adult_05/Export/Female_Adult_05.fbx",
-      "room": "street",
-      "file": "assets/scenes/caller-young-street.jpg",
-      "sha256": "c0fab941fb51e0b8d91f23a6ba5855178627aa957ccfe90af25317f191578cf7",
-      "bytes": 95244
+      "sha256": "ac1b3b4f519e55e6c7e13326bdab4288d3c99e1d4796663b05c8ba47cc114368",
+      "bytes": 65165
     },
     "teen-street": {
       "avatar": "Children/Male_Child_01/Export/Male_Child_01.fbx",
       "room": "street",
       "file": "assets/scenes/caller-teen-street.jpg",
-      "sha256": "8a67abe188ddbf7f8fcc2ae520d700eeb3fd6058000c7143bfffd4e7e131eae1",
-      "bytes": 71005
+      "sha256": "0e3e04688d05b61a535f3d1c2f55e9dcbb4507b4b237b7afa8f8a152cd06d2fc",
+      "bytes": 46063
+    },
+    "young": {
+      "avatar": "Adults/Female_Adult_05/Export/Female_Adult_05.fbx",
+      "room": "kitchen",
+      "file": "assets/scenes/caller-young.jpg",
+      "sha256": "0988be7e770e4def8d40e759d407c16d681700200d0197a0124290f686bd34d7",
+      "bytes": 58228
+    },
+    "young-street": {
+      "avatar": "Adults/Female_Adult_05/Export/Female_Adult_05.fbx",
+      "room": "street",
+      "file": "assets/scenes/caller-young-street.jpg",
+      "sha256": "6e849aaa4a406ca5fc87eeae71edc13e83b4f44293b07fe88ef4c7adff52735b",
+      "bytes": 60190
     }
   }
 }

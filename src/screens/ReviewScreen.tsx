@@ -20,10 +20,11 @@ import { DEFAULT_LEVEL } from '../content/types';
 import type { Best } from '../state/progress';
 import { softOutcome, useSession } from '../state/session';
 import { saveImage } from '../ui/saveImage';
-import { FORM, GLASS, UI } from '../scenes/palette';
+import { FORM, UI } from '../scenes/palette';
+import { ArrivalScore } from '../ui/ArrivalScore';
 import { useCountUp } from '../ui/anim';
-import { Button, Card, Meter, Overline, Row, Screen, Stat, Txt } from '../ui/kit';
-import { G, R, S } from '../ui/theme';
+import { Button, Card, Overline, Row, Screen, Stat, Txt } from '../ui/kit';
+import { G, S } from '../ui/theme';
 
 /** Какой смене уже сыграли «смена окончена». */
 let chimed: string | null = null;
@@ -129,7 +130,7 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
           {snap ? <Txt dim style={styles.center} testID="end-snapshot-done">{snap}</Txt> : null}
         </>
       }>
-      <Hero inNorm={t.inNorm} all={t.emergency} label={lines[0]} />
+      <ArrivalScore inNorm={t.inNorm} all={t.emergency} label={lines[0]} />
       <View style={styles.tiles}>
         <Tile value={t.urgentMedian === null ? null : Math.round(t.urgentMedian / 60_000)} label={t.urgentMedian === null ? T.end.tile.noUrgent : T.end.tile.urgent} delay={150} />
         <Tile value={t.accepted} label={T.end.tile.accepted(t.accepted)} delay={300} />
@@ -177,34 +178,12 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
   );
 }
 
-/** Главное число итога: «7 из 9», подпись и полоса доли. Число считает от нуля; с «Меньше движения» стоит сразу. */
-function Hero({ inNorm, all, label }: { inNorm: number; all: number; label: string }) {
-  const n = useCountUp(inNorm);
-  return (
-    <View style={styles.hero} accessible accessibilityLabel={label} testID="end-emergency">
-      {all ? (
-        <View style={styles.heroLine}>
-          <Txt style={styles.heroNumber}>{String(n)}</Txt>
-          <Txt style={styles.heroOf}>{T.end.of(all)}</Txt>
-        </View>
-      ) : null}
-      <Txt style={styles.heroLabel}>{all ? T.end.heroLabel : `${T.end.heroLabel}: ${T.end.noEmergency.toLowerCase()}`}</Txt>
-      {all ? <Meter share={inNorm / all} color={inNorm === all ? UI.green : UI.amber} height={8} /> : null}
-    </View>
-  );
-}
-
 function Tile({ value, label, delay }: { value: number | null; label: string; delay: number }) {
   const n = useCountUp(value ?? 0, delay);
   return <Stat value={value === null ? '—' : String(n)} label={label} />;
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: GLASS.window, borderRadius: R.card + 4, borderWidth: 1, borderColor: UI.line, borderTopColor: GLASS.edge, padding: G.l + 2, gap: G.s },
-  heroLine: { flexDirection: 'row', alignItems: 'baseline', gap: G.s + 2 },
-  heroNumber: { fontSize: 64, lineHeight: 68, fontWeight: '600' },
-  heroOf: { fontSize: S.title, lineHeight: 34, color: UI.dim, fontWeight: '500' },
-  heroLabel: { fontSize: S.body, lineHeight: 24 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: G.s },
   main: { gap: G.s },
   mainText: { fontSize: S.body, lineHeight: 24, fontWeight: '500' },

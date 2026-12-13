@@ -62,10 +62,10 @@ export function TitleScene({ width: W, height: H }: { width: number; height: num
         ) : null}
         {/* сверху — затемнение под логотип, снизу — под окно меню */}
         <Rect x={0} y={0} width={W} height={H * 0.3}>
-          <LinearGradient start={vec(0, 0)} end={vec(0, H * 0.3)} colors={['rgba(14,18,21,0.82)', 'rgba(14,18,21,0)']} />
+          <LinearGradient start={vec(0, 0)} end={vec(0, H * 0.3)} colors={['rgba(7,31,33,0.82)', 'rgba(7,31,33,0)']} />
         </Rect>
         <Rect x={0} y={H * 0.45} width={W} height={H * 0.55}>
-          <LinearGradient start={vec(0, H * 0.45)} end={vec(0, H)} colors={['rgba(14,18,21,0)', 'rgba(14,18,21,0.88)']} />
+          <LinearGradient start={vec(0, H * 0.45)} end={vec(0, H)} colors={['rgba(7,31,33,0)', 'rgba(7,31,33,0.88)']} />
         </Rect>
       </Canvas>
     </View>

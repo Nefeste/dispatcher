@@ -294,6 +294,7 @@ try {
   await see(page, 'week-second-locked', 'Первая неделя');
   // «Свободная смена» (срез, С8в) — закрыта, пока не пройдена неделя
   await see(page, 'week-free', 'Откроется, когда пройдена вся неделя');
+  await see(page, 'week-progress', '0 из 7');
   await snap(page, 'week');
   await page.getByTestId('week-1').click();
   await see(page, 'insert');
@@ -572,6 +573,7 @@ try {
   await see(page, 'week-2', 'Понедельник, вечер');
   // неделя начата — с выбора смены есть путь на станцию
   await see(page, 'week-station', 'Станция');
+  await see(page, 'week-progress', '1 из 7');
   await snap(page, 'week-after');
   await page.getByTestId('week-station').click();
   await see(page, 'station-next', 'Смена 2');
@@ -684,6 +686,7 @@ try {
   if (await visible('title-week')) throw new Error('неделя пройдена, а на заглавном экране «Продолжить неделю»');
   await page.getByTestId('title-start').click();
   await see(page, 'week-end-open', 'Итог недели');
+  await see(page, 'week-progress', '7 из 7');
   await snap(page, 'week-done');
   await page.getByTestId('week-end-open').click();
   await see(page, 'week-end', 'Неделя пройдена');
@@ -701,6 +704,7 @@ try {
   await see(page, 'week-1', 'Лучший итог');
   await see(page, 'week-7', 'Лучший итог');
   if (await visible('week-end-open')) throw new Error('после «Неделя заново» над сменами всё ещё «Итог недели»');
+  await see(page, 'week-progress', '0 из 7');
   await snap(page, 'week-again');
   // «Свободная смена» (срез, С8в): у всех смен недели есть итог — открыта; час на выбор — пульт с этого часа
   await page.getByTestId('week-free').scrollIntoViewIfNeeded();

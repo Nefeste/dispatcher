@@ -40,12 +40,17 @@ export function Txt({ children, style, dim, title, testID, numberOfLines, fixed 
   const k = fixed ? 1 : scale;
   const own = StyleSheet.flatten(style) as TextStyle | undefined;
   const flat = StyleSheet.flatten([styles.text, dim && styles.dim, title && styles.title, own]) as TextStyle;
-  return <Text testID={testID} numberOfLines={numberOfLines} style={[flat, scaled(flat, k), face(own, !!title)]}>{children}</Text>;
+  return <Text accessibilityRole={title ? 'header' : undefined} testID={testID} numberOfLines={numberOfLines} style={[flat, scaled(flat, k), face(own, !!title)]}>{children}</Text>;
 }
 
 /** Мелкая подпись раздела с разрядкой: «Главная ошибка», «Вызовы смены». */
 export function Overline({ children, color, testID }: { children: string; color?: string; testID?: string }) {
   return <Txt testID={testID} style={[styles.overline, color ? { color } : null]}>{children}</Txt>;
+}
+
+/** Кумачовая черта под заголовком, как на заглавном экране. */
+export function TitleRule() {
+  return <View style={styles.rule}><View style={styles.thread} /></View>;
 }
 
 export type ButtonKind = 'primary' | 'ghost' | 'onDark' | 'quiet';
@@ -111,8 +116,9 @@ export function Toggle({ on, word }: { on: boolean; word: string }) {
 
 /** Плитка числа на итоге: число крупно, подпись под ним. */
 export function Stat({ value, label, tone, testID }: { value: string; label: string; tone?: string; testID?: string }) {
+  const scale = useTextScale();
   return (
-    <View style={styles.stat} testID={testID}>
+    <View style={[styles.stat, { minWidth: 96 * scale }]} testID={testID}>
       <Txt style={[styles.statValue, tone ? { color: tone } : null]}>{value}</Txt>
       <Txt dim style={styles.statLabel}>{label}</Txt>
     </View>
@@ -142,6 +148,7 @@ export function Screen({ title, lead, overline, children, footer, testID, scroll
         <Appear style={styles.head}>
           {overline ? <Overline color={UI.amber}>{overline}</Overline> : null}
           <Txt title style={styles.screenTitle}>{title}</Txt>
+          <TitleRule />
           {lead ? <Txt dim>{lead}</Txt> : null}
         </Appear>
         <Appear delay={90} style={styles.body}>{children}</Appear>
@@ -170,22 +177,24 @@ const styles = StyleSheet.create({
   smallText: { fontSize: S.small, lineHeight: 20 },
   card: { backgroundColor: GLASS.panel, borderRadius: R.card, borderWidth: 1, borderColor: UI.line, padding: 14, gap: 6 },
   row: { minHeight: 56 },
-  locked: { opacity: 0.62 },
+  locked: { opacity: 0.79 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: G.s },
   toggleOn: { fontSize: S.small, fontWeight: '600', color: UI.green },
   toggleOff: { fontSize: S.small, color: UI.dim },
   track: { width: 44, height: 26, borderRadius: 13, borderWidth: 1, borderColor: UI.line, backgroundColor: UI.bg, padding: 3 },
-  trackOn: { backgroundColor: 'rgba(127,179,163,0.28)', borderColor: UI.green },
+  trackOn: { backgroundColor: 'rgba(145,226,201,0.24)', borderColor: UI.green },
   knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: UI.dim },
   knobOn: { backgroundColor: UI.text },
-  stat: { flex: 1, minWidth: 96, backgroundColor: GLASS.panel, borderRadius: R.card, borderWidth: 1, borderColor: UI.line, paddingVertical: 12, paddingHorizontal: 12, gap: 2 },
+  stat: { flex: 1, backgroundColor: GLASS.panel, borderRadius: R.card, borderWidth: 1, borderColor: UI.line, paddingVertical: 12, paddingHorizontal: 12, gap: 2 },
   statValue: { fontSize: S.title, lineHeight: 34, fontWeight: '600' },
   statLabel: { fontSize: 13, lineHeight: 17 },
   meter: { backgroundColor: UI.bg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: UI.line },
   screen: { flex: 1 },
-  screenIn: { padding: G.xl - 4, paddingTop: 36, paddingBottom: G.xl, gap: G.l, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  screenIn: { padding: G.xl - 4, paddingTop: 24, paddingBottom: G.xl, gap: G.l, width: '100%', maxWidth: 560, alignSelf: 'center' },
   head: { gap: G.s },
   body: { gap: G.m },
+  rule: { height: 2, justifyContent: 'center', backgroundColor: UI.line },
+  thread: { width: 52, height: 2, backgroundColor: C.kumach },
   screenTitle: { fontSize: S.hero - 2, lineHeight: 42 },
   footer: { paddingHorizontal: G.xl - 4, paddingTop: G.m, paddingBottom: G.l, gap: G.s, borderTopWidth: 1, borderTopColor: UI.line, backgroundColor: GLASS.window, width: '100%', maxWidth: 560, alignSelf: 'center' },
 });

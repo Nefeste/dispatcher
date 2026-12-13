@@ -18,11 +18,11 @@ import { firstWeek } from '../state/week';
 import { type WeekEndView, weekEnd } from '../state/weekEnd';
 import { edgesOf, type WeekLog } from '../state/weekLog';
 import { Dialog, type DialogSpec } from '../ui/dialog';
-import { GLASS, UI } from '../scenes/palette';
-import { useCountUp } from '../ui/anim';
+import { UI } from '../scenes/palette';
+import { ArrivalScore } from '../ui/ArrivalScore';
 import { Button, Card, Meter, Overline, Screen, Txt } from '../ui/kit';
 import { saveImage } from '../ui/saveImage';
-import { G, R, S } from '../ui/theme';
+import { G, S } from '../ui/theme';
 
 export function WeekEndScreen({ week, onWeek }: { week: string; onWeek: () => void }) {
   const [data, setData] = useState<{ view: WeekEndView; log: WeekLog } | null>(null);
@@ -94,7 +94,7 @@ export function WeekEndScreen({ week, onWeek }: { week: string; onWeek: () => vo
           {snap ? <Txt dim style={styles.center} testID="week-end-snapshot-done">{snap}</Txt> : null}
         </>
       }>
-      <Total inNorm={view.total.inNorm} all={view.total.emergency} label={W.total(view.total.inNorm, view.total.emergency)} />
+      <ArrivalScore week inNorm={view.total.inNorm} all={view.total.emergency} label={W.total(view.total.inNorm, view.total.emergency)} />
       {view.total.deaths ? (
         <Card accent={UI.red}>
           <Txt style={styles.dead}>{W.totalDeaths(view.total.deaths, soft)}</Txt>
@@ -104,7 +104,10 @@ export function WeekEndScreen({ week, onWeek }: { week: string; onWeek: () => vo
         {view.rows.map((r, i) => (
           <View key={r.id} style={[styles.row, i > 0 && styles.rowLine]} testID={`week-end-${r.n}`}>
             <View style={styles.rowHead}>
-              <Txt style={styles.head}>{W.row(r.n, r.day, T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
+              <View style={styles.rowName}>
+                <Txt style={styles.head}>{W.row(r.n, r.day)}</Txt>
+                <Txt dim>{T.week.hours(T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
+              </View>
               {r.played ? <Txt style={styles.score}>{W.rowScore(r.played.inNorm, r.played.emergency)}</Txt> : null}
             </View>
             {r.played && r.played.emergency ? <Meter share={r.played.inNorm / r.played.emergency} color={r.played.inNorm === r.played.emergency ? UI.green : UI.amber} height={4} /> : null}
@@ -129,33 +132,14 @@ export function WeekEndScreen({ week, onWeek }: { week: string; onWeek: () => vo
   );
 }
 
-/** Главное число недели: «41 из 46», подпись и полоса доли. Число считает от нуля; с «Меньше движения» стоит сразу. */
-function Total({ inNorm, all, label }: { inNorm: number; all: number; label: string }) {
-  const n = useCountUp(inNorm);
-  return (
-    <View style={styles.hero} accessible accessibilityLabel={label}>
-      <View style={styles.heroLine}>
-        <Txt style={styles.heroNumber}>{String(n)}</Txt>
-        <Txt style={styles.heroOf}>{T.end.of(all)}</Txt>
-      </View>
-      <Txt style={styles.heroLabel} testID="week-end-total">{label}</Txt>
-      {all ? <Meter share={inNorm / all} color={inNorm === all ? UI.green : UI.amber} height={8} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   wait: { flex: 1 },
-  hero: { backgroundColor: GLASS.window, borderRadius: R.card + 4, borderWidth: 1, borderColor: UI.line, borderTopColor: GLASS.edge, padding: G.l + 2, gap: G.s },
-  heroLine: { flexDirection: 'row', alignItems: 'baseline', gap: G.s + 2 },
-  heroNumber: { fontSize: 64, lineHeight: 68, fontWeight: '600' },
-  heroOf: { fontSize: S.title, lineHeight: 34, color: UI.dim, fontWeight: '500' },
-  heroLabel: { fontSize: S.body, lineHeight: 24 },
   list: { gap: 0, paddingVertical: 4 },
   row: { paddingVertical: 10, gap: 6 },
   rowLine: { borderTopWidth: 1, borderTopColor: UI.line },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: G.s },
-  head: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '500' },
+  rowName: { flex: 1 },
+  head: { fontSize: 15, lineHeight: 21, fontWeight: '500' },
   score: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
   line: { fontSize: S.small, lineHeight: 20 },
   dead: { fontSize: S.body, lineHeight: 24, color: UI.red, fontWeight: '600' },
