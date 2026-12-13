@@ -6,7 +6,8 @@ import { finishShift, recoverResults } from '../../src/state/finish';
 import { freeId } from '../../src/state/free';
 import { closeShift, command, dismissIntro, enterRun, setSpeed, tick, leaveShift, prepareSaves, resumeShift, savedRuns, shiftContext, startShift, type Run, SAVE_V } from '../../src/state/session';
 import { KEYS, readGame, retryStorage, storageBlocked, writeGame } from '../../src/state/storage';
-import { weekShifts, weeksOf } from '../../src/state/week';
+import { keysOf } from '../../src/state/station';
+import { weekOfShift, weekShifts, weeksOf } from '../../src/state/week';
 
 const first: Run = { setup: weekShifts()[0].id, level: 'normal' };
 const paid: Run = { setup: weeksOf()[1].shifts[0], level: 'expert' };
@@ -50,7 +51,7 @@ test('неизвестная версия и конфликт при перен�
 });
 
 test('сбой до и после каждой записи итога, повторная загрузка, фонд и журнал', async () => {
-  for (const r of [first, free]) {
+  for (const r of [first, { ...paid, level: 'normal' as const }, free]) {
     const slot = r === first ? KEYS.current : KEYS.continuation;
     const rows = memoryPhone({ [slot]: save(r) });
     const ctx = shiftContext(r.setup);
@@ -64,10 +65,11 @@ test('сбой до и после каждой записи итога, повт
     };
     await finishShift(ctx, s);
     const expected = Object.fromEntries(rows);
-    expect(snapshots.length).toBe(r === first ? 5 : 3);
+    const week = weekOfShift(r.setup);
+    expect(snapshots.length).toBe(week ? 5 : 3);
     expect(rows.has(slot)).toBe(false);
     expect(rows.has(KEYS.station)).toBe(r === first);
-    if (r === first) expect(JSON.parse(rows.get(KEYS.week)!).shifts).toHaveLength(1);
+    if (week) expect(JSON.parse(rows.get(keysOf(week).log)!).shifts).toHaveLength(1);
     for (const [i, snapshot] of snapshots.entries()) {
       const reboot = memoryPhone(snapshot);
       await recoverResults();
@@ -79,6 +81,32 @@ test('сбой до и после каждой записи итога, повт
       expect(Object.fromEntries(reboot)).toEqual(expected);
     }
   }
+});
+
+test('прерванный зимний итог не откатывает рекорды первой недели и не меняет её начатую смену', async () => {
+  const other = { emergency: 4, inNorm: 4, urgentMedian: null, accepted: 5 };
+  const result = { emergency: 3, inNorm: 1, urgentMedian: 40, accepted: 6 };
+  const progress = { best: { [first.setup]: other, [paid.setup]: other } };
+  const input = { [KEYS.current]: save(first), [KEYS.progress]: JSON.stringify(progress) };
+  const pending = (best: unknown, rows: unknown = null) => JSON.stringify({
+    finish: 1, setup: paid.setup, seed: 42, progress: { best }, rows,
+  });
+  for (const raw of [pending({}), pending({ [paid.setup]: {} }),
+    pending({ [paid.setup]: result }, { station: { done: [paid.setup] }, log: { shifts: [{ shift: paid.setup }] } })]) {
+    const original = { ...input, [KEYS.continuation]: raw };
+    const phone = memoryPhone(original);
+    await prepareSaves();
+    expect(Object.fromEntries(phone)).toEqual(original);
+    expect((await savedRuns()).unreadable).toContain(KEYS.continuation);
+  }
+  const raw = pending({ [first.setup]: result, [paid.setup]: result });
+  const phone = memoryPhone({ ...input, [KEYS.continuation]: raw });
+  await prepareSaves();
+  expect(Object.fromEntries(phone)).toEqual(input);
+  const older = memoryPhone({ ...input, [KEYS.progress]: JSON.stringify({ best: { [first.setup]: other } }), [KEYS.continuation]: raw });
+  await prepareSaves();
+  expect(JSON.parse(older.get(KEYS.progress)!)).toEqual({ best: { [first.setup]: other, [paid.setup]: result } });
+  expect(older.get(KEYS.current)).toBe(save(first));
 });
 
 test('ошибки параллельного чтения и записи требуют повтора', async () => {

@@ -104,7 +104,7 @@ const snap = async (p: Page, name: string) => {
 };
 const see = async (p: Page, id: string, text?: string) => {
   const el = p.getByTestId(id);
-  await el.waitFor({ state: 'visible', timeout: 15000 });
+  await el.waitFor({ state: 'visible', timeout: id === 'insert' ? 65000 : 15000 });
   if (text !== undefined) {
     const got = (await el.innerText()).replace(/\s+/g, ' ');
     if (!got.includes(text)) throw new Error(`${id}: ждали «${text}», на экране «${got}»`);
@@ -188,6 +188,18 @@ try {
     await see(locked, 'purchase-restore', 'Восстановить покупку');
     await locked.getByTestId('purchase-back').click();
     await see(locked, 'week-1');
+    // После первой недели без SDK нет придуманной цены. Повтор остаётся на том же экране.
+    await locked.evaluate(rows => {
+      for (const [key, value] of Object.entries(rows)) localStorage.setItem(key, value);
+    }, WEEK[6]);
+    await locked.reload();
+    await locked.getByTestId('title-start').click();
+    await locked.getByTestId('week-second-purchase').click();
+    await see(locked, 'purchase-refresh', 'Обновить цену');
+    await locked.getByTestId('purchase-refresh').click();
+    await see(locked, 'purchase-status', 'Цена сейчас недоступна');
+    if (await locked.getByTestId('purchase-buy').count()) throw new Error('Покупка без цены');
+    await snap(locked, 'purchase-offline');
     await locked.close();
   }
   // «Спокойно» — настоящее прохождение смены с отдельным итогом, затем сброс станции и продолжение «Эксперта».

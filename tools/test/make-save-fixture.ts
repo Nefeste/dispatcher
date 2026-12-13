@@ -60,7 +60,7 @@ await decideAndSave({ d: 'kits', crews: Object.keys((await readStation()).kits) 
 
 // журнал сбоев — одна запись
 if (crash) {
-  crash.logError('error', new Error('образец сохранений: запись журнала'), 'make-save-fixture');
+  crash.logError('error', { message: 'образец сохранений: запись журнала' }, 'make-save-fixture');
   await crash.crashlogWritten();
 }
 
