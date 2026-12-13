@@ -34,7 +34,7 @@ import look  # noqa: E402 — общие материалы: зерно, пол�
 PREVIEW = '--preview' in sys.argv
 
 W, H = (1080, 640) if not PREVIEW else (540, 320)
-SAMPLES = 256 if not PREVIEW else 24
+SAMPLES = 128 if not PREVIEW else 24
 TOP = 0.74  # верх стола
 
 
@@ -127,8 +127,8 @@ def shade(c, k):
 
 def materials():
     return {
-        # столешница — светлый ламинат: едва заметные волокна, блеск неровный — в нём живёт отсвет монитора
-        'desk': look.grain('desk', shade(COL['desk'], 0.9), COL['desk'], scale=5.0, rough=(0.2, 0.42), bump=0.03, coat=0.4, stretch=(1, 14, 14)),
+        # столешница — шпон: волокна вдоль кромки, блеск неровный — в нём живёт отсвет монитора
+        'desk': look.grain('desk', COL['oak'], COL['veneer'], scale=7, rough=(0.27, 0.52), bump=0.085, coat=0.22, stretch=(1, 24, 22)),
         'edge': mat('edge', COL['edge'], rough=0.5),
         # пластик корпусов — мелкая фактура: блик мягкий, не зеркальный
         'plastic': look.grain('plastic', shade(COL['plastic'], 0.85), COL['plastic'], scale=900.0, rough=(0.3, 0.45), bump=0.04, coat=0.15),
@@ -138,46 +138,68 @@ def materials():
         'glass': mat('glass', (0.004, 0.007, 0.009, 1), rough=0.06, coat=0.6),
         'lamp': mat('lamp', COL['kumach'], rough=0.25, coat=0.4),
         'paper': mat('paper', COL['paper'], rough=0.8),
-        'mug': mat('mug', COL['spruce'], rough=0.3, coat=0.5),
-        'cushion': look.grain('cushion', shade(COL['chair'], 0.8), COL['chair'], scale=300.0, rough=(0.65, 0.85), bump=0.3),
-        'pad': look.grain('pad', shade(COL['pad'], 0.85), COL['pad'], scale=500.0, rough=(0.8, 0.95), bump=0.2),
-        # блокнот в линейку
-        'ruled': look.stripes('ruled', COL['paper'], look.lin('#b9c6d6'), width=0.0085, rough=0.85, axis=1, soft=0.42),
-        'note': mat('note', look.lin('#e6cf6a'), rough=0.8),
-        'tea': mat('tea', look.lin('#2b160b'), rough=0.08, coat=0.5),
-        'led': look.glow('led', look.lin('#55d98a'), 6.0),
+        'cushion': look.grain('cushion', shade(COL['dark'], 0.6), COL['chair'], scale=340, rough=(0.44, 0.72), bump=0.25),
+        'felt': look.grain('felt', shade(COL['felt'], 0.66), COL['partition'], scale=620, bump=0.15),
+        'rim': mat('rim', COL['graphite'], rough=0.32, metal=0.52),
+        'brass': mat('brass', COL['brass'], rough=0.33, metal=0.76),
+        'enamel': mat('enamel', COL['enamel'], rough=0.29, metal=0.24, coat=0.27),
+        'note': mat('note', COL['memo'], rough=0.82),
+        'light': look.glow('light', COL['amberLight'], 11),
+        'led': look.glow('led', COL['diode'], 3),
     }
+
+
+def wire(name, material, radius, points):
+    curve = bpy.data.curves.new(name, 'CURVE')
+    curve.dimensions = '3D'
+    curve.bevel_depth = radius
+    curve.bevel_resolution = 3
+    spline = curve.splines.new('POLY')
+    spline.points.add(len(points) - 1)
+    for p, coord in zip(spline.points, points):
+        p.co = (*coord, 1)
+    ob = bpy.data.objects.new(name, curve)
+    bpy.context.collection.objects.link(ob)
+    ob.data.materials.append(material)
+    return ob
+
+
+def coil(name, M, path, turns):
+    # Провод навит вокруг касательной к кривой. На концах пружина сходит к штекерам.
+    points = []
+    n = turns * 16
+    for i in range(n + 1):
+        t = i / n
+        axis = (Vector(path(t + 0.001)) - Vector(path(t - 0.001))).normalized()
+        side = axis.cross(Vector((0, 0, 1))).normalized()
+        angle = t * turns * math.tau
+        radius = 0.006 * min(1, t * 25, (1 - t) * 25)
+        points.append(Vector(path(t)) + radius * (side * math.cos(angle) + side.cross(axis) * math.sin(angle)))
+    return wire(name, M['dark'], 0.0026, points)
 
 
 def scene_objects(M):
     parts = {}
-    # стол: столешница со скруглённым передним краем
-    box('desk_top', M['desk'], (1.9, 0.75, 0.03), (0, 0.36, TOP - 0.03), bevel=0.008, segments=4)
-    # подставка монитора — уходит под нижнюю рамку, которую рисует Skia
-    box('mon_base', M['dark'], (0.26, 0.19, 0.012), (0, 0.6, TOP), bevel=0.004)
-    cyl('mon_neck', M['metal'], 0.022, 0.5, (0, 0.63, TOP + 0.01), sides=20)
-    # клавиатура: корпус и клавиши
-    kb = [box('kbd', M['dark'], (0.44, 0.15, 0.016), (0, 0, 0), rot=(3, 0, 0), bevel=0.004)]
+    box('desk_top', M['desk'], (1.9, 0.82, 0.035), (0, 0.26, TOP - 0.035), bevel=0.007)
+    box('divider', M['felt'], (1.65, 0.022, 0.255), (0, 0.635, TOP - 0.01), bevel=0.004)
+    box('divider_edge', M['rim'], (1.65, 0.025, 0.009), (0, 0.635, TOP + 0.24), bevel=0.002)
+    # В фокусе пульт, ближний ряд клавиш чуть размыт.
+    kb = [box('kbd', M['dark'], (0.46, 0.155, 0.018), (0, 0, 0), bevel=0.006)]
     for r in range(5):
-        for c in range(15):
-            kb.append(box(f'key{r}_{c}', M['key'], (0.022, 0.022, 0.008),
-                          (-0.196 + c * 0.028, -0.056 + r * 0.028, 0.012 + r * 0.0014), bevel=0.002))
-    parent(kb, 'keyboard', (-0.02, 0.31, TOP), 0)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.03, segments=24, ring_count=12)
-    mouse = bpy.context.object
-    mouse.name = 'mouse'
-    mouse.scale = (0.95, 1.7, 0.6)
-    mouse.location = (0.28, 0.27, TOP + 0.012)
-    finish(mouse, M['dark'], 0)
-    for p in mouse.data.polygons:
-        p.use_smooth = True
-
-    # телефон слева: наклонный корпус, экранчик, клавиши, трубка, огонёк линии
+        for c in range(18):
+            x = -0.212 + c * 0.024 + (0.008 if c >= 14 else 0)
+            kb.append(box(f'key{r}_{c}', M['key'], (0.022, 0.022, 0.012),
+                          (x, -0.052 + r * 0.026, 0.016), bevel=0.003))
+            if r >= 3:
+                kb.append(box('legend', M['edge'], (0.005 + c % 3 * 0.001, 0.0016, 0.0002),
+                              (x - 0.004, -0.047 + r * 0.026, 0.028)))
+    parent(kb, 'keyboard', (0.049, 0.018, TOP), 4)
+    # Телефон. Экран и индикатор поверх кадра рисует Skia.
     ph = []
     bm = bmesh.new()
-    w, d = 0.21, 0.19
+    w, d = 0.206, 0.158
     for x in (-w / 2, w / 2):
-        for y, z in ((-d / 2, 0.035), (d / 2, 0.075)):
+        for y, z in ((-d / 2, 0.014), (d / 2, 0.139)):
             bm.verts.new((x, y, 0))
             bm.verts.new((x, y, z))
     bm.verts.ensure_lookup_table()
@@ -191,56 +213,65 @@ def scene_objects(M):
     bpy.context.collection.objects.link(body)
     finish(body, M['plastic'], bevel=0.006)
     ph.append(body)
-    tilt = math.degrees(math.atan2(0.04, d))  # наклон верха
+    tilt = math.degrees(math.atan2(0.125, d))  # наклон верха
     def on_top(x, y, h=0.0):
         """Точка на наклонном верху корпуса: (x, y) — в плоскости стола, h — над верхом."""
-        z = 0.035 + (y + d / 2) / d * 0.04
+        z = 0.014 + (y + d / 2) / d * 0.125
         return (x, y, z + h)
-    disp = box('phone_display', M['glass'], (0.1, 0.045, 0.003), on_top(0.025, 0.045, -0.001), rot=(tilt, 0, 0), bevel=0.001)
-    ph.append(disp)
+    ph.append(box('phone_display', M['glass'], (0.087, 0.037, 0.003), on_top(0.016, 0.047), rot=(tilt, 0, 0), bevel=0.001))
     for r in range(4):
         for c in range(3):
-            y = -0.012 - r * 0.02
-            ph.append(box(f'phone_key{r}_{c}', M['key'], (0.017, 0.013, 0.006), on_top(0.003 + c * 0.023, y, -0.001),
-                          rot=(tilt, 0, 0), bevel=0.0015))
-    ph.append(box('phone_handset', M['plastic'], (0.05, 0.21, 0.034), (-0.082, 0.0, 0.03), rot=(tilt, 0, 0),
-                  bevel=0.012, segments=5))
-    lamp = cyl('phone_lamp', M['lamp'], 0.007, 0.006, on_top(0.085, 0.07, -0.001), rot=(tilt, 0, 0), sides=16, r2=0.005)
-    ph.append(lamp)
-    parent(ph, 'phone', (-0.35, 0.24, TOP), 14)
+            x, y = -0.008 + c * 0.028, 0.012 - r * 0.021
+            ph.append(box(f'phone_key{r}_{c}', M['dark'], (0.023, 0.019, 0.006),
+                          on_top(x, y), rot=(tilt, 0, 0), bevel=0.003))
+            # Литые обозначения клавиш остаются частью модели.
+            face = bpy.data.curves.new('digit', 'FONT')
+            face.body = '123456789*0#'[r * 3 + c]
+            face.align_x = face.align_y = 'CENTER'
+            face.size = 0.014
+            face.materials.append(M['paper'])
+            key = bpy.data.objects.new('digit', face)
+            bpy.context.collection.objects.link(key)
+            key.rotation_euler.x = math.radians(tilt)
+            key.location = Vector(on_top(x, y)) + key.rotation_euler.to_matrix() @ Vector((0, 0, 0.0062))
+            ph.append(key)
+        ph.append(box('function', M['key'], (0.016, 0.011, 0.005), on_top(0.079, 0.023 - r * 0.022),
+                      rot=(tilt, 0, 0), bevel=0.002))
+    ph.append(box('phone_handset', M['enamel'], (0.051, 0.221, 0.036), on_top(-0.06, 0, 0.019),
+                  rot=(tilt, 0, 0), bevel=0.015, segments=6))
+    for y in (-0.06, 0.06):
+        ph.append(box('ear', M['dark'], (0.056, 0.056, 0.026), on_top(-0.06, y, 0.002),
+                      rot=(tilt, 0, 0), bevel=0.009))
+    ph.append(cyl('phone_lamp', M['led'], 0.006, 0.004, on_top(0.079, 0.053),
+                  rot=(tilt, 0, 0), sides=18, r2=0.005))
+    def loop(t):
+        return (-0.06 + 0.146 * t, -0.096 - 0.066 * math.sin(t * math.pi),
+                0.010 + 0.023 * (1 - t)**9)
+    ph.append(coil('handset_cord', M, loop, 34))
+    ph.append(wire('plug', M['dark'], 0.003, [loop(1), (0.087, -0.072, 0.009)]))
+    parent(ph, 'phone', (-0.242, 0.338, TOP), 7)
     parts['phone'] = {'body': ['phone_body', 'phone_handset'], 'lcd': 'phone_display', 'lamp': 'phone_lamp'}
 
-    # рация справа: базовая станция, экранчик, ручки, решётка, антенна; тангента на витом шнуре
-    rd = [box('radio_body', M['dark'], (0.25, 0.19, 0.075), (0, 0, 0), bevel=0.006)]
-    rd.append(box('radio_display', M['glass'], (0.1, 0.003, 0.03), (0.04, -0.0955, 0.03), bevel=0.0008))
-    for k, x in enumerate((0.065, 0.1)):
-        rd.append(cyl(f'radio_knob{k}', M['metal'], 0.011, 0.018, (x, -0.095, 0.016), rot=(90, 0, 0), sides=20, bevel=0.002))
-    for i in range(6):
-        for j in range(4):
-            rd.append(cyl(f'radio_grille{i}_{j}', M['key'], 0.003, 0.002, (-0.1 + i * 0.012, -0.0955, 0.018 + j * 0.012),
-                          rot=(90, 0, 0), sides=10))
-    rd.append(cyl('radio_antenna', M['dark'], 0.006, 0.26, (0.1, 0.07, 0.075), sides=12, r2=0.004))
-    parent(rd, 'radio', (0.4, 0.45, TOP), -12)
-    mic = box('radio_mic', M['plastic'], (0.055, 0.035, 0.095), (0.48, 0.26, TOP), rot=(-12, 0, -10), bevel=0.012, segments=5)
-    cyl('radio_mic_key', M['key'], 0.006, 0.006, (0.455, 0.245, TOP + 0.06), rot=(78, 0, -10), sides=12)
-    # витой шнур тангенты
-    curve = bpy.data.curves.new('cord', 'CURVE')
-    curve.dimensions = '3D'
-    curve.bevel_depth = 0.0025
-    sp = curve.splines.new('POLY')
-    a, b = Vector((0.5, 0.29, TOP + 0.01)), Vector((0.47, 0.37, TOP + 0.02))
-    n = 220
-    sp.points.add(n - 1)
-    for i in range(n):
-        t = i / (n - 1)
-        p = a.lerp(b, t)
-        ang = t * math.pi * 2 * 22
-        sag = math.sin(t * math.pi) * 0.012
-        sp.points[i].co = (p.x + 0.007 * math.cos(ang), p.y, p.z - sag + 0.007 * math.sin(ang), 1)
-    cord = bpy.data.objects.new('cord', curve)
-    bpy.context.collection.objects.link(cord)
-    cord.data.materials.append(M['dark'])
-    parts['radio'] = {'body': ['radio_body'], 'lcd': 'radio_display', 'extra': [mic.name]}
+    # Тангента лежит на базовой станции. Экран рации оставлен под доклад.
+    rd = [box('radio_body', M['dark'], (0.185, 0.14, 0.079), (0, 0, 0), bevel=0.007),
+          box('faceplate', M['plastic'], (0.178, 0.012, 0.07), (0, -0.07, 0.004), bevel=0.004),
+          box('radio_display', M['glass'], (0.081, 0.003, 0.026), (0.021, -0.077, 0.041), bevel=0.001)]
+    for j in range(6):
+        rd.append(box('vent', M['glass'], (0.048, 0.003, 0.004), (-0.053, -0.076, 0.021 + j * 0.008), bevel=0.001))
+    for row in range(2):
+        for col in range(4):
+            rd.append(box('switch', M['key'], (0.014, 0.005, 0.009),
+                          (-0.014 + col * 0.018, -0.077, 0.011 + row * 0.014), bevel=0.002))
+    for r, y, matname in [(0.017, -0.076, 'rim'), (0.014, -0.082, 'enamel')]:
+        rd.append(cyl('dial', M[matname], r, 0.011, (0.065, y, 0.026), rot=(90, 0, 0), sides=32, bevel=0.002))
+    rd.append(cyl('radio_led', M['led'], 0.0028, 0.002, (0.073, -0.076, 0.058), rot=(90, 0, 0)))
+    rd.append(box('radio_mic', M['plastic'], (0.071, 0.055, 0.042), (-0.029, -0.012, 0.079), bevel=0.011, segments=5))
+    for j in range(4):
+        rd.append(box('speaker', M['glass'], (0.044, 0.003, 0.003), (-0.029, -0.039, 0.09 + j * 0.007), bevel=0.001))
+    rd.append(coil('cord', M, lambda t: (-0.06 - 0.051 * math.sin(2.31 * t), -0.022 - 0.047 * t,
+                                          0.1 - 0.079 * t**2), 17))
+    parent(rd, 'radio', (-0.033, 0.38, TOP), 4)
+    parts['radio'] = {'body': ['radio_body'], 'lcd': 'radio_display', 'extra': ['radio_mic']}
 
     # гарнитура висит на подставке: оголовье лежит в седле на верху стойки, чашки — на концах оголовья. До 22.11.2026
     # дуга висела в воздухе на 7 см выше стойки, а чашки стояли несимметрично: цилиндр растёт от своего низа, и левая
@@ -275,120 +306,68 @@ def scene_objects(M):
         hs.append(across(f'hs_cup{s}', M['dark'], 0.036, *shell, bevel=0.005))
         hs.append(across(f'hs_pad{s}', M['cushion'], 0.034, *pad, bevel=0.006))
         hs.append(across(f'hs_hinge{s}', M['dark'], 0.009, *hinge, bevel=0.002, sides=16))
-    # микрофон — от левой чашки вперёд и вниз
-    boom = bpy.data.curves.new('hs_boom', 'CURVE')
-    boom.dimensions = '3D'
-    boom.bevel_depth = 0.003
-    boom.bevel_resolution = 3
-    bs = boom.splines.new('POLY')
-    bp = [(-0.066, -0.02, CUP_Z - 0.02), (-0.064, -0.06, CUP_Z - 0.034), (-0.052, -0.105, CUP_Z - 0.04)]
-    bs.points.add(len(bp) - 1)
-    for k, pt in enumerate(bp):
-        bs.points[k].co = (*pt, 1)
-    boom_ob = bpy.data.objects.new('hs_boom', boom)
-    bpy.context.collection.objects.link(boom_ob)
-    boom_ob.data.materials.append(M['dark'])
-    hs.append(boom_ob)
-    hs.append(box('hs_mic', M['dark'], (0.012, 0.022, 0.012), (-0.05, -0.112, CUP_Z - 0.046), rot=(0, 0, 14), bevel=0.004))
-    parent(hs, 'headset', (0.04, 0.09, TOP), -8)
+        hs.append(across(f'trim{s}', M['rim'], 0.037, *sorted((s * 0.055, s * 0.058)), bevel=0.001))
+        hs.append(box('slider', M['rim'], (0.014, 0.017, 0.027), (s * R, 0, 0.13), bevel=0.003))
+    hs.append(wire('hs_boom', M['metal'], 0.0026, [(0.074, -0.019, 0.084), (0.07, -0.061, 0.064),
+                                                   (0.048, -0.094, 0.058), (0.006, -0.111, 0.054)]))
+    hs.append(box('hs_mic', M['cushion'], (0.031, 0.024, 0.022), (0.001, -0.112, 0.043), bevel=0.01, segments=6))
+    parent(hs, 'headset', (0.162, 0.381, TOP), -27)
 
-    # блокнот с ручкой, кружка
-    box('notepad', M['ruled'], (0.13, 0.18, 0.008), (-0.17, 0.1, TOP), rot=(0, 0, 9), bevel=0.001)
-    # пружина блокнота — по верхнему краю
-    c9, s9 = math.cos(math.radians(9)), math.sin(math.radians(9))
-    for i in range(12):
-        dx = -0.055 + i * 0.01
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.005, minor_radius=0.0008, major_segments=12, minor_segments=5,
-                                         location=(-0.17 + dx * c9 - 0.088 * s9, 0.1 + dx * s9 + 0.088 * c9, TOP + 0.006),
-                                         rotation=(0, math.radians(90), math.radians(9 + 90)))
-        ring = bpy.context.object
-        ring.name = f'notepad_ring{i}'
-        ring.data.materials.append(M['metal'])
-    # листок-напоминание у телефона — пустой: слова на кадре пишет только Skia
-    box('sticky', M['note'], (0.07, 0.07, 0.0015), (-0.37, 0.05, TOP), rot=(0, 0, -7), bevel=0.0004)
-    cyl('pen', M['lamp'], 0.0045, 0.14, (-0.15, 0.09, TOP + 0.009), rot=(0, 90, 18), sides=12)
-    cyl('mug', M['mug'], 0.04, 0.1, (0.3, 0.1, TOP), sides=40, bevel=0.003)
-    cyl('mug_rim', M['mug'], 0.036, 0.0012, (0.3, 0.1, TOP + 0.1), sides=40)
-    cyl('mug_tea', M['tea'], 0.0345, 0.0012, (0.3, 0.1, TOP + 0.1003), sides=40)
-    for i, (dz, dx, w) in enumerate(((0.072, 0.048, 0.03), (0.05, 0.063, 0.012), (0.03, 0.048, 0.03))):
-        box(f'mug_handle{i}', M['mug'], (w, 0.012, 0.014 if i != 1 else 0.036), (0.3 + dx, 0.1, TOP + dz - (0.007 if i != 1 else 0.018)), bevel=0.005)
-    # коврик под мышью, колесо и шов кнопок мыши
-    box('mouse_pad', M['pad'], (0.17, 0.17, 0.003), (0.305, 0.27, TOP - 0.0005), rot=(0, 0, -3), bevel=0.001)
-    cyl('mouse_wheel', M['key'], 0.0055, 0.006, (0.277, 0.293, TOP + 0.026), rot=(0, 90, 0), sides=14)
-    box('mouse_seam', M['key'], (0.0012, 0.04, 0.002), (0.28, 0.296, TOP + 0.0275), rot=(-16, 0, 0))
-    # огоньки питания: рация и клавиатура — зелёные точки
-    led = cyl('radio_led', M['led'], 0.0028, 0.002, (-0.085, -0.0955, 0.058), rot=(90, 0, 0), sides=10)
-    led.parent = bpy.data.objects['radio']
-    led2 = box('kbd_led', M['led'], (0.004, 0.002, 0.001), (0.2, 0.066, 0.02))
-    led2.parent = bpy.data.objects['keyboard']
-    # витой шнур трубки телефона — от трубки за корпус
-    hc = bpy.data.curves.new('handset_cord', 'CURVE')
-    hc.dimensions = '3D'
-    hc.bevel_depth = 0.002
-    hsp = hc.splines.new('POLY')
-    a2, b2 = Vector((-0.46, 0.13, TOP + 0.012)), Vector((-0.33, 0.36, TOP + 0.012))
-    n2 = 260
-    hsp.points.add(n2 - 1)
-    for i in range(n2):
-        t = i / (n2 - 1)
-        pnt = a2.lerp(b2, t)
-        ang = t * math.pi * 2 * 30
-        bow = math.sin(t * math.pi) * 0.05
-        hsp.points[i].co = (pnt.x - bow + 0.006 * math.cos(ang), pnt.y, pnt.z + 0.006 * math.sin(ang) - 0.005, 1)
-    hcord = bpy.data.objects.new('handset_cord', hc)
-    bpy.context.collection.objects.link(hcord)
-    hcord.data.materials.append(M['dark'])
+    # Стопка бумаги, карандашница с сеткой и настольный светильник.
+    for i in range(3):
+        box('memo', M['paper' if i == 1 else 'note'], (0.075, 0.075, 0.01),
+            (0.27, 0.45, TOP + i * 0.0102), rot=(0, 0, 4 - 5 * i), bevel=0.001)
+    for z in (0, 0.087):
+        cyl('cup_rim', M['rim'], 0.032, 0.004, (0.34, 0.5, TOP + z), sides=36, bevel=0.001)
+    for d in (-1, 1):
+        for i in range(22):
+            a = i * math.tau / 22
+            wire('mesh', M['rim'], 0.0007, [(0.34 + 0.031 * math.cos(a + d * t / 5),
+                  0.5 + 0.031 * math.sin(a + d * t / 5), TOP + t * 0.0088) for t in range(11)])
+    for i, color in enumerate(('metal', 'brass', 'plastic', 'metal')):
+        cyl('pen', M[color], 0.004, 0.14 - (i % 2) * 0.015, (0.338, 0.49 + i * 0.006, TOP),
+            rot=(0, -12 + i * 8, 0), bevel=0.001)
+    cyl('lamp_base', M['enamel'], 0.063, 0.02, (0.352, 0.336, TOP), sides=64, bevel=0.004, r2=0.058)
+    wire('lamp_arm', M['brass'], 0.006, [(0.36, 0.336, TOP + 0.018), (0.36, 0.336, TOP + 0.218),
+                                       (0.353, 0.336, TOP + 0.244), (0.323, 0.336, TOP + 0.279)])
+    shade_parts = [cyl('reflector', M['light'], 0.056, 0.002, (0, 0, 0), sides=64)]
+    for i, (r, r2, z, h) in enumerate([(0.059, 0.055, 0.001, 0.017), (0.055, 0.037, 0.018, 0.028),
+                                       (0.037, 0.018, 0.046, 0.012), (0.015, 0.015, 0.058, 0.012)]):
+        shade_parts.append(cyl('shade', M['enamel'], r, h, (0, 0, z), sides=64, bevel=0.001, r2=r2))
+    parent(shade_parts, 'desk_lamp', (0.299, 0.335, TOP + 0.222), -5).rotation_euler = (math.radians(-26), math.radians(16), 0)
     return parts
 
 
 def lights():
-    # вечерний зал (премиум-отделка 22.11.2026): потолок приглушён — стол освещают монитор сзади и лампа справа,
-    # как на заглавном экране и в остальных сценах; тени мягкие, в лаке стола — отсвет монитора
-    bpy.ops.object.light_add(type='AREA', location=(0.3, 0.1, 3.0))
-    top = bpy.context.object
-    top.data.size = 3.0
-    top.data.energy = 5
-    top.data.color = (0.78, 0.88, 1.0)
-    # настольная лампа справа — тёплый свет
-    # (площадкой, не точкой: точка отражалась в лаке стола белым кругом у правого края)
-    bpy.ops.object.light_add(type='AREA', location=(0.95, 0.5, 1.2))
-    warm = bpy.context.object
-    warm.data.size = 0.4
-    warm.data.energy = 34
-    warm.data.color = (1.0, 0.74, 0.46)
-    warm.rotation_euler = (Vector((0.3, 0.22, TOP)) - warm.location).to_track_quat('-Z', 'Y').to_euler()
-    warm.visible_glossy = False
-    # монитор с картой светит на стол сзади; в кадре его нет — его рисует Skia. Светлая карта — главный свет стола:
-    # холодноватый, от дальнего края к ближнему слабеет, в лаке столешницы — его отсвет
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.66, 1.2), rotation=(math.radians(96), 0, 0))
-    glow = bpy.context.object
-    glow.scale = (1.1, 0.62, 1)
-    glow.data.materials.append(mat('glow', (0, 0, 0, 1), emit=(0.80, 0.90, 1.0, 1.0), strength=1.45))
-    glow.visible_camera = False
-    # слабый холодный свет слева сзади — кромка на телефоне и гарнитуре, отделяет тёмные корпуса от стола
-    bpy.ops.object.light_add(type='AREA', location=(-1.0, 0.9, 1.25))
-    edge = bpy.context.object
-    edge.data.size = 0.8
-    edge.data.energy = 12
-    edge.data.color = (0.7, 0.84, 1.0)
-    edge.rotation_euler = (Vector((-0.2, 0.25, TOP)) - edge.location).to_track_quat('-Z', 'Y').to_euler()
+    def panel(name, pos, target, energy, size, color):
+        bpy.ops.object.light_add(type='AREA', location=pos)
+        lamp = bpy.context.object
+        lamp.name = name
+        lamp.data.size = size
+        lamp.data.energy = energy
+        lamp.data.color = color
+        lamp.rotation_euler = (Vector(target) - lamp.location).to_track_quat('-Z', 'Y').to_euler()
+        lamp.visible_glossy = False
+    panel('monitor', (-0.22, -0.025, 1.33), (-0.11, 0.29, TOP), 6.8, 0.7, (0.8, 0.9, 1))
+    panel('lamp', (0.291, 0.326, TOP + 0.201), (0.233, 0.26, TOP), 5.8, 0.096, (1, 0.58, 0.27))
+    panel('rim', (-0.47, 0.583, 1.14), (-0.15, 0.23, TOP), 8, 0.36, (0.56, 0.72, 1))
     world = bpy.data.worlds.new('hall')
     world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.012, 0.016, 0.02, 1)
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.055, 0.062, 0.073, 1)
     bpy.context.scene.world = world
 
 
 def camera():
     """Взгляд сидящего диспетчера на край стола под монитором."""
-    bpy.ops.object.camera_add(location=(0, -0.3, 1.13))
+    bpy.ops.object.camera_add(location=(0, -0.78, 1.084))
     cam = bpy.context.object
-    target = Vector((0, 0.27, TOP))
+    target = Vector((0, 0.347, TOP + 0.103))
     cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
-    cam.data.lens = 22
+    cam.data.lens = 51
     cam.data.sensor_width = 36
     cam.data.dof.use_dof = True
     cam.data.dof.focus_distance = (target - cam.location).length
-    cam.data.dof.aperture_fstop = 5.6
+    cam.data.dof.aperture_fstop = 7.1
     bpy.context.scene.camera = cam
     return cam
 
@@ -438,6 +417,9 @@ def main():
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
     scene.cycles.samples = SAMPLES
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = 0.035
+    scene.cycles.adaptive_min_samples = 12
     scene.cycles.seed = 7
     scene.cycles.use_denoising = True
     scene.cycles.denoiser = 'OPENIMAGEDENOISE'
@@ -498,7 +480,7 @@ def main():
         'id': 'pult',
         'name': 'Край стола диспетчера для сцены «Пульт»: телефон, рация, клавиатура, гарнитура',
         'licence': 'своя работа студии «Горница»',
-        'made': {'script': 'blender/pult.py', 'blender': VERSION, 'engine': 'CYCLES', 'samples': SAMPLES,
+        'made': {'script': 'blender/pult.py', 'blender': VERSION, 'engine': 'CYCLES', 'samples': SAMPLES, 'adaptiveThreshold': 0.035, 'minSamples': 12,
                  'denoiser': 'OPENIMAGEDENOISE', 'seed': 7, 'size': [W, H]},
         'files': {
             'assets/scenes/pult-desk.png': {'sha256': sha(png), 'bytes': os.path.getsize(png)},

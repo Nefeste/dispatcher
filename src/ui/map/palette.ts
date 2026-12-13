@@ -5,6 +5,11 @@ import { C } from '../theme';
 
 export const MAP = {
   land: '#e3dfd6',
+  lawn: '#c3d4a3',
+  grove: '#a5c586',
+  eaves: '#aea89e',
+  roof: '#c6bdb2',
+  slate: '#b5b4b0',
   water: '#96b4c2',
   green: '#b4cc99',
   rail: '#a3a69c',

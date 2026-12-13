@@ -10,6 +10,7 @@
 // Пока камера движется (палец, приближение, автопилот «Замера»), нижний холст рисует одну картинку района вместо сотен
 // путей (0.10.2, по второму замеру: долгие кадры сдвига и приближения); камера встала на `IDLE_MS` — снова пути, чёткие
 // на любом приближении. Так делают карты в телефонах: в движении при сильном приближении чуть мягче, на месте — чётко.
+import { useSkiaImage } from '../skiaAssets';
 import { useLessMotion } from '../motion';
 import { Canvas, Group, Image, Path, Rect, type SkImage, Skia, type Transforms3d } from '@shopify/react-native-skia';
 import { frameCamera, type Frame } from '../../state/dispatchView';
@@ -57,6 +58,11 @@ const NONE = Skia.XYWHRect(0, 0, 0, 0);
 /** Слой знаков поверх улиц: рисуется в единицах карты, `zoom` — чтобы знаки держали свой размер на экране. */
 export type MapOverlay = (zoom: SharedValue<number>) => React.ReactNode;
 
+const BLOCKS: Record<string, number> = {
+  'nn-center': require('../../../assets/map/nn-center.blocks.png'),
+  'nn-avtozavod': require('../../../assets/map/nn-avtozavod.blocks.png'),
+};
+
 /** Улицы, вода, зелень и железная дорога: пропсы — готовые пути и общие значения камеры, поэтому холст не
  *  перерисовывается, когда перерисовывается то, что над ним. */
 // стиль холста — плоским объектом: Canvas Skia в вебе кладёт его прямо в стиль элемента, массив там не годится
@@ -64,6 +70,7 @@ const MapLayers = memo(function MapLayers({ map, paths, image, width, height, tr
   map: MapData; paths: MapPaths; image: SkImage | null; width: number; height: number; transform: SharedValue<Transforms3d>;
   zoom: SharedValue<number>; fit: number; motion: SharedValue<number>;
 }) {
+  const blocks = useSkiaImage(BLOCKS[map.id]);
   const w0 = useWidth(zoom, fit, ROAD_PX[0]);
   const w1 = useWidth(zoom, fit, ROAD_PX[1]);
   const w2 = useWidth(zoom, fit, ROAD_PX[2]);
@@ -83,6 +90,7 @@ const MapLayers = memo(function MapLayers({ map, paths, image, width, height, tr
   return (
     <Canvas style={{ position: 'absolute', left: 0, top: 0, width, height }}>
       <Group transform={transform}>
+        {blocks ? <Image image={blocks} x={0} y={0} width={map.width} height={map.height} fit="fill" /> : null}
         {image ? <Image image={image} x={0} y={0} width={map.width} height={map.height} fit="fill" opacity={shown} /> : null}
         <Group clip={clip}>
           <Path path={paths.green} color={MAP.green} />

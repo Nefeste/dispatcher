@@ -41,7 +41,7 @@ export function pultLayout(width: number, height: number, s = 1, queue = false, 
   const k = width / PULT.w;
   const dh = PULT.h * k;
   // В режиме выбора на низком экране обрезаем передний край стола.
-  const extra = preview ? Math.min(dh * 0.32, Math.max(0, 704 - height + 22 * (s - 1))) : 0;
+  const extra = preview ? Math.min(dh * 0.22, Math.max(0, 704 - height + 22 * (s - 1))) : 0;
   const desk = { x: 0, y: height - dh + extra, w: width, h: dh };
   // стороны монитора — за краями экрана: смотрим близко, видна середина экрана монитора
   const top = HALL;

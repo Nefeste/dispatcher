@@ -38,3 +38,16 @@ export function linear(hex: string): [number, number, number] {
   }
   return out;
 }
+
+/** Предметы пульта под лампой. Blender читает цвета отсюда при сборке кадра. */
+export const WORKTOP = {
+  oak: '#895639',
+  veneer: '#d8a775',
+  graphite: '#373738',
+  enamel: '#292a2c',
+  felt: '#425747',
+  brass: '#b98b50',
+  amberLight: '#ffd69b',
+  memo: '#e8c580',
+  diode: '#69df8a',
+} as const;

@@ -6,7 +6,9 @@
     "script": "blender/pult.py",
     "blender": "4.5.15",
     "engine": "CYCLES",
-    "samples": 256,
+    "samples": 128,
+    "adaptiveThreshold": 0.035,
+    "minSamples": 12,
     "denoiser": "OPENIMAGEDENOISE",
     "seed": 7,
     "size": [
@@ -16,12 +18,12 @@
   },
   "files": {
     "assets/scenes/pult-desk.png": {
-      "sha256": "bff3dec390a6d98923335640f85111315c8172af10db3a440f45c706a569d11c",
-      "bytes": 514259
+      "sha256": "408fa3c9a65f1ff521e9afd50844021fb071c0522595cfa54f78597cc9e71853",
+      "bytes": 718074
     },
     "src/art/pult.gen.ts": {
-      "sha256": "e8018cd0b20b5fe694d166840c3192a3da7d3979599e3f013baabb424904050f",
-      "bytes": 800
+      "sha256": "171e04a7de1bf0ff205f880b25bda105435a9eb5cb38373fb05839b274c3d0a6",
+      "bytes": 799
     }
   }
 }
