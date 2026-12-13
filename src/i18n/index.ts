@@ -157,7 +157,20 @@ ${name}`,
     },
   },
   /** Сцена «Пульт» (ADR 0009): строки на мониторе, экранчики телефона и рации */
+  assignment: {
+    close: 'К очереди',
+    call: (n: number) => `Вызов №${n}`,
+    crew: (n: string) => `Бригада ${n}`,
+    form: { emergency: 'Экстренный', urgent: 'Неотложный' },
+    wait: (sec: number) => `Ждёт ${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`,
+    eta: (min: number) => `Доезд ${min} мин`,
+    send: (n: string) => `Отправить бригаду ${n}`,
+    all: (n: number) => `Все · ${n}`,
+    busy: 'Линия занята',
+  },
   pult: {
+    shift: (n: number) => `Смена ${n}`,
+    freeLine: 'Линия свободна',
     /** часы смены: часы и минуты от полуночи */
     clock: (secOfDay: number) => {
       const m = Math.floor(secOfDay / 60) % 1440;

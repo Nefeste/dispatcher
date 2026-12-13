@@ -4,11 +4,11 @@
 import { C } from '../theme';
 
 export const MAP = {
-  land: C.linen,
-  water: '#b9cdd5',
-  green: '#d4dcc6',
+  land: '#e3dfd6',
+  water: '#96b4c2',
+  green: '#b4cc99',
   rail: '#a3a69c',
-  casing: '#c8cabd',
+  casing: '#b8b6aa',
   road: ['#ffffff', '#ffffff', '#fcfcf8', '#f6f6f1'] as const,
   /** вечер: синяя дымка поверх карты, самое тёмное — ночью; знаки — над ней */
   night: '#0d1b30',
@@ -53,11 +53,12 @@ export const CASING_PX = 1.5;
 /** Во сколько раз приблизить от «район на экране», чтобы дороги рисовались полной шириной `ROAD_PX`; ближе к району —
  *  тоньше в той же доле, но не тоньше `FAR_WIDTH` полной. */
 export const DETAIL = 4;
-export const FAR_WIDTH = 0.35;
+export const FAR_WIDTH = 0.46;
 
 /** Знаки на карте (src/ui/map/Marks.tsx). */
 export const MARK = {
   halo: '#ffffff',
+  preview: '#007637',
   label: '#ffffff',
   base: '#22343f',
   hospital: '#2a5d8f',

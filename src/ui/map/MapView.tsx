@@ -12,7 +12,8 @@
 // на любом приближении. Так делают карты в телефонах: в движении при сильном приближении чуть мягче, на месте — чётко.
 import { useLessMotion } from '../motion';
 import { Canvas, Group, Image, Path, Rect, type SkImage, Skia, type Transforms3d } from '@shopify/react-native-skia';
-import React, { memo, useMemo } from 'react';
+import { frameCamera, type Frame } from '../../state/dispatchView';
+import React, { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { type SharedValue, useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
@@ -108,7 +109,7 @@ const FLING_STOP = 14;
 /** Касание карты: точка в единицах карты и приближение (точек экрана на единицу карты) — чтобы найти знак под пальцем. */
 export type MapTap = (x: number, y: number, zoom: number) => void;
 
-export function MapView({ map, width, height, testID, overlay, dusk = 0, night = 0, autopilot, onTap }: { map: MapData; width: number; height: number; testID?: string; overlay?: MapOverlay; dusk?: number; night?: number; autopilot?: Autopilot; onTap?: MapTap }) {
+export function MapView({ map, width, height, focus, testID, overlay, dusk = 0, night = 0, autopilot, onTap }: { map: MapData; width: number; height: number; focus?: Frame; testID?: string; overlay?: MapOverlay; dusk?: number; night?: number; autopilot?: Autopilot; onTap?: MapTap }) {
   const lamps = night > 0 ? cachedLampPaths(map) : null;
   const paths = useMemo(() => cachedMapPaths(map), [map]);
   // при открытии и при наибольшем отдалении карта заполняет экран целиком, без пустых полос
@@ -127,6 +128,28 @@ export function MapView({ map, width, height, testID, overlay, dusk = 0, night =
   // карту отпустили на ходу — она докатывается и плавно встаёт (премиум-отделка); с «Меньше движения» встаёт сразу
   const less = useLessMotion();
   const vel = useSharedValue([0, 0]);
+
+  // Открывая назначение, покажем весь путь. После ручного сдвига не тянем карту обратно
+  // при каждом тике. При закрытии возвращаем масштаб и точку обзора игрока.
+  const saved = useRef<{ key: string; x: number; y: number; z: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!focus && !saved.current) return;
+    if (focus && saved.current?.key === focus.key) return;
+    vel.set([0, 0]);
+    if (focus) {
+      const camera = frameCamera(focus, width, height, fit, map);
+      saved.current ??= { key: focus.key, x: tx.get(), y: ty.get(), z: zoom.get() };
+      saved.current.key = focus.key;
+      tx.set(camera.x);
+      ty.set(camera.y);
+      zoom.set(camera.z);
+    } else if (saved.current) {
+      tx.set(saved.current.x);
+      ty.set(saved.current.y);
+      zoom.set(saved.current.z);
+      saved.current = null;
+    }
+  }, [focus, width, height, fit, map, tx, ty, zoom, vel]);
 
   const pan = Gesture.Pan()
     .maxPointers(1)

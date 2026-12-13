@@ -1,0 +1,58 @@
+// Один путь для предварительного просмотра. Время и точка отправки те же, что у команды send.
+import { free, nodeNow } from '../engine/crews';
+import { routeOf, type Route } from '../engine/road/pos';
+import { callOf, crewOf, knownCallNode, timesAt, type Shift, type ShiftCtx } from '../engine/shift';
+import type { MapData } from '../map/format';
+
+export interface Frame { key: string; x: number; y: number; width: number; height: number }
+export interface Preview { call: string; crew: string; route: Route; frame: Frame }
+
+/** В повороте путь может выходить далеко за пределы прямоугольника между концами. */
+function frameOf(m: MapData, r: Route, key: string): Frame {
+  const { starts, pts } = m.edges.shape;
+  let left = m.nodes.x[r.nodes[0]], right = left, top = m.nodes.y[r.nodes[0]], bottom = top;
+  for (const e of r.edges) for (let i = starts[e]; i < starts[e + 1]; i++) {
+    const x = pts[2 * i], y = pts[2 * i + 1];
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  return { key, x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
+}
+
+// Один кэш на открытый пульт. Повторное построение при смене узла, дорожного режима или назначения.
+export function previewForDesk() {
+  let last: { times: Uint32Array; from: number; to: number; view: Preview } | undefined;
+  return (ctx: ShiftCtx, s: Shift, call: string, crew: string): Preview | undefined => {
+    const c = callOf(s, call), car = crewOf(s, crew);
+    if (!c || c.state !== 'wait' || !car || !free(car)) return;
+    const to = knownCallNode(c);
+    if (to === null) return;
+    const times = timesAt(ctx, s.t);
+    const from = nodeNow(car, s.t);
+    if (last && last.times === times && last.from === from && last.to === to &&
+      last.view.crew === crew && last.view.call === call) return last.view;
+    const route = routeOf(ctx.road, times, from, to, s.t);
+    if (!route) return;
+    const view = { call, crew, route, frame: frameOf(ctx.map, route, call + '/' + crew) };
+    last = { times, from, to, view };
+    return view;
+  };
+}
+
+/** Поля под номер вызова сверху и подпись OpenStreetMap снизу. */
+export function frameCamera(frame: Frame, width: number, height: number, fit: number, map: Pick<MapData, 'width' | 'height'>) {
+  const z = Math.min(fit * 5, Math.max(1, width - 124) / Math.max(1, frame.width),
+    Math.max(1, height - 106) / Math.max(1, frame.height));
+  // Прижать к краю района, только если путь и обе метки остаются видны.
+  function axis(view: number, size: number, middle: number, span: number, pad: number, bias: number) {
+    const room = view - size * z;
+    const ideal = view / 2 + bias - middle * z;
+    const bounded = room < 0 ? Math.min(0, Math.max(room, ideal)) : room / 2;
+    const slack = Math.max(0, (view - span * z) / 2 - pad);
+    return Math.max(ideal - slack, Math.min(ideal + slack, bounded));
+  }
+  return { x: axis(width, map.width, frame.x, frame.width, 62, 0),
+    y: axis(height, map.height, frame.y, frame.height, 53, 6), z };
+}

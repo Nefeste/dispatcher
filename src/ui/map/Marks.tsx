@@ -19,6 +19,7 @@ export interface CrewMarkProps {
   /** такт маячков: 0 — горит синий, 1 — красный, −1 — оба ровно («Меньше движения») */
   blink: SharedValue<number>;
   font: SkFont | null;
+  selected?: boolean;
   /** сдвиг на экране, точки: бригады в одном месте встают рядом, а не друг на друга */
   dx?: number;
   dy?: number;
@@ -27,7 +28,7 @@ export interface CrewMarkProps {
 /** Бригада — машина скорой сбоку, цвета своего состояния, с номером на кузове. У занятой на крыше — маячки; едет на
  *  вызов или в больницу — маячки мигают синим и красным по очереди. Мигание — отклик на то, что игрок послал бригаду
  *  (устав, ADR 0023, правило 6); «Меньше движения» — горят ровно. */
-export function CrewMark({ i, pos, zoom, label, color, busy, siren, blink, font, dx = 0, dy = 0 }: CrewMarkProps) {
+export function CrewMark({ i, pos, zoom, label, color, busy, siren, blink, font, selected, dx = 0, dy = 0 }: CrewMarkProps) {
   const transform = useDerivedValue(() => {
     const p = pos.get();
     return [{ translateX: p[i * 2] }, { translateY: p[i * 2 + 1] }, { scale: 1 / zoom.get() }, { translateX: dx }, { translateY: dy }];
@@ -40,6 +41,12 @@ export function CrewMark({ i, pos, zoom, label, color, busy, siren, blink, font,
   const w = font ? font.getTextWidth(label) : 0;
   return (
     <Group transform={transform}>
+      {selected ? (
+        <Group>
+          <RoundedRect x={-21} y={-15} width={42} height={30} r={7} color={MARK.halo} />
+          <RoundedRect x={-21} y={-15} width={42} height={30} r={7} color={MARK.preview} style="stroke" strokeWidth={2} />
+        </Group>
+      ) : null}
       {busy ? (
         <Group>
           <Circle cx={-5.5} cy={-14} r={7} color={VAN.blue} opacity={glowBlue} />
@@ -100,8 +107,16 @@ export function PlaceMark({ x, y, zoom, kind, font }: { x: number; y: number; zo
 }
 
 /** Вызов: кольцо цвета формы и точка; у экстренного — двойное кольцо (форма, а не только цвет). */
-export function CallMark({ x, y, zoom, color, emergency, street, font }: { x: number; y: number; zoom: SharedValue<number>; color: string; emergency: boolean; street?: string; font?: SkFont | null }) {
+export function CallMark({ x, y, zoom, color, emergency, street, font, number }: { number?: string; x: number; y: number; zoom: SharedValue<number>; color: string; emergency: boolean; street?: string; font?: SkFont | null }) {
   const transform = useDerivedValue(() => [{ translateX: x }, { translateY: y }, { scale: 1 / zoom.get() }]);
+  const tag = number && font ? (
+    <Group>
+      <Path path="M -7 -19 L 0 -8 L 7 -19 Z" color={color} />
+      <RoundedRect x={-16} y={-45} width={32} height={29} r={emergency ? 14 : 6} color={MARK.halo} />
+      <RoundedRect x={-14} y={-43} width={28} height={25} r={emergency ? 12 : 5} color={color} />
+      <Text x={-font.getTextWidth(number) / 2} y={-26} text={number} font={font} color={MARK.label} />
+    </Group>
+  ) : null;
   if (street) return (
     <Group transform={transform}>
       <Circle cx={0} cy={0} r={21} color={color} style="stroke" strokeWidth={2}>
@@ -110,13 +125,16 @@ export function CallMark({ x, y, zoom, color, emergency, street, font }: { x: nu
       <Circle cx={0} cy={0} r={26} color={color} style="stroke" strokeWidth={2}>
         <DashPathEffect intervals={[4, 4]} />
       </Circle>
+      {tag}
       {font ? <Text x={-font.getTextWidth(street) / 2} y={40} text={street} font={font} color={color} /> : null}
     </Group>
   );
   return (
     <Group transform={transform}>
-      <Circle cx={0} cy={0} r={14} color={color} style="stroke" strokeWidth={3} />
-      {emergency ? <Circle cx={0} cy={0} r={19} color={color} style="stroke" strokeWidth={2} /> : null}
+      {tag}
+      <Circle cx={0} cy={0} r={number ? 8 : 14} color={MARK.halo} style="stroke" strokeWidth={5} />
+      <Circle cx={0} cy={0} r={number ? 8 : 14} color={color} style="stroke" strokeWidth={3} />
+      {emergency ? <Circle cx={0} cy={0} r={number ? 12 : 19} color={color} style="stroke" strokeWidth={2} /> : null}
       <Circle cx={0} cy={0} r={4} color={color} />
     </Group>
   );
@@ -125,7 +143,13 @@ export function CallMark({ x, y, zoom, color, emergency, street, font }: { x: nu
 /** Путь бригады — линия по улицам; толщина на экране постоянна. */
 export function RouteLine({ path, zoom, color }: { path: SkPath; zoom: SharedValue<number>; color: string }) {
   const width = useDerivedValue(() => 4 / zoom.get());
-  return <Path path={path} color={color} style="stroke" strokeWidth={width} strokeCap="round" strokeJoin="round" opacity={0.8} />;
+  const casing = useDerivedValue(() => 7 / zoom.get());
+  return (
+    <Group>
+      {color === MARK.preview ? <Path path={path} color={MARK.halo} style="stroke" strokeWidth={casing} strokeCap="round" strokeJoin="round" /> : null}
+      <Path path={path} color={color} style="stroke" strokeWidth={width} strokeCap="round" strokeJoin="round" />
+    </Group>
+  );
 }
 
 function house(s: number): SkPath {
