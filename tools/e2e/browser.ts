@@ -77,7 +77,7 @@ const snap = async (p: Page, name: string) => {
 };
 const see = async (p: Page, id: string, text?: string) => {
   const el = p.getByTestId(id);
-  await el.waitFor({ state: 'visible', timeout: 15000 });
+  await el.waitFor({ state: 'visible', timeout: id === 'insert' ? 65000 : 15000 });
   if (text !== undefined) {
     const got = (await el.innerText()).replace(/\s+/g, ' ');
     if (!got.includes(text)) throw new Error(`${id}: ждали «${text}», на экране «${got}»`);
@@ -161,6 +161,18 @@ try {
     await see(locked, 'purchase-restore', 'Восстановить покупку');
     await locked.getByTestId('purchase-back').click();
     await see(locked, 'week-1');
+    // После первой недели без SDK нет придуманной цены. Повтор остаётся на том же экране.
+    await locked.evaluate(rows => {
+      for (const [key, value] of Object.entries(rows)) localStorage.setItem(key, value);
+    }, WEEK[6]);
+    await locked.reload();
+    await locked.getByTestId('title-start').click();
+    await locked.getByTestId('week-second-purchase').click();
+    await see(locked, 'purchase-refresh', 'Обновить цену');
+    await locked.getByTestId('purchase-refresh').click();
+    await see(locked, 'purchase-status', 'Цена сейчас недоступна');
+    if (await locked.getByTestId('purchase-buy').count()) throw new Error('Покупка без цены');
+    await snap(locked, 'purchase-offline');
     await locked.close();
   }
   // «Спокойно» — настоящее прохождение смены с отдельным итогом, затем сброс станции и продолжение «Эксперта».
@@ -361,16 +373,16 @@ try {
   const visible = async (id: string) => (await page.getByTestId(id).count()) > 0 && page.getByTestId(id).first().isVisible();
   // экран живой: часы идут, строки пересобираются — касание, которое не успело, просто повторится на следующем шаге
   const tap = (id: string) => page.getByTestId(id).first().click({ timeout: 1500 }).then(() => true, () => false);
+  let onsiteSave: string | null = null;
   let addressChecked = false;
   let flowAddressChecked = false;
   let landmarkChecked = false;
-  let calls = 1, reports = 0, held = 0, picked = 0, shotReport = false, shotWaiting = false, dialed = 0, lastTile = 0, snags = 0, onsite = 0;
+  let calls = 1, reports = 0, held = 0, picked = 0, shotReport = false, shotWaiting = false, dialed = 0, lastTile = 0, snags = 0;
   for (let i = 0; i < 3000; i++) {
     if (await visible('end')) break;
     const snag = (await visible('snag-door')) ? 'door' : (await visible('snag-address')) ? 'address' : (await visible('snag-victim')) ? 'victim' : null;
     if (snag) {
-      // просьба бригады не про медицину (срез, С4): «пусть ждут» — и касание рации: бригада у подъезда, вставка на месте.
-      // Часы сценария ускорены в 20 раз: срок просьбы и подъезд пройдут за доли секунды — сперва пауза
+      // Сначала снимаем просьбу, затем сохраняем ответ. Сцену у подъезда проверим на паузе.
       if ((await speed()) !== 'пауза') await tap('pult-clock');
       if (!snags && (await visible(`snag-${snag}`))) {
         const text = await page.getByTestId(`snag-${snag}`).first().innerText({ timeout: 1500 }).catch(() => '');
@@ -378,17 +390,14 @@ try {
         await snap(page, `snag-${snag}`);
         checks++;
       }
-      if (await tap('snag-wait')) snags++;
-      if (!onsite && snag !== 'victim' && (await tap('pult-radio'))) {
-        if (await page.getByTestId('insert').first().waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)) {
-          await page.waitForTimeout(1200);
-          await snap(page, 'insert-onsite');
-          await page.getByTestId('insert').first().click({ timeout: 1500 }).catch(() => {});
-          onsite++;
-          if (await page.getByTestId('crew-card').first().waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)) {
-            await snap(page, 'crew-card-onsite');
-            await tap('crew-card-close');
-          }
+      if (await tap('snag-wait')) {
+        snags++;
+        if (!onsiteSave && snag === 'door') {
+          await page.waitForFunction(key => {
+            const last = JSON.parse(localStorage.getItem(key) ?? '{}').log?.at(-1)?.cmd;
+            return last?.c === 'snag' && last.act === 'wait';
+          }, KEYS.current);
+          onsiteSave = await page.evaluate(key => localStorage.getItem(key), KEYS.current);
         }
       }
     } else if (await visible('ask-own')) {
@@ -474,9 +483,35 @@ try {
   if (!landmarkChecked) throw new Error('Учебный звонок об ориентире не проверен');
   if (!flowAddressChecked) throw new Error('Уточнение адреса в потоке звонков не проверено');
   await see(page, 'end-emergency', 'Экстренные с доездом до 20 минут');
-  console.log(`смена: ${calls} звонков, ${reports} докладов с больницей, ${held} ждали, ${picked} посланы с пульта, ${dialed} перезвон, ${snags} просьб на месте, ${onsite} вставок на месте`);
-  // зерно 2 — подъезд закрыт на первом звонке потока: просьба и вставка на месте должны быть
-  if (!snags || !onsite) throw new Error('не было просьбы бригады на месте или вставки на месте');
+  // После ответа снимается автопауза. При ×20 новый доклад может прервать вставку ещё до
+  // касания рации. Открываем фактическое сохранение в отдельном окне, без ускорения и на паузе.
+  if (!snags || !onsiteSave) throw new Error('Нет сохранения после ответа у подъезда');
+  const onsite = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VS });
+  onsite.on('pageerror', e => errors.push(e.message));
+  onsite.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  try {
+    await onsite.addInitScript(({ key, raw }) => localStorage.setItem(key, raw), { key: KEYS.current, raw: onsiteSave });
+    await onsite.goto(`http://localhost:${server.port}/`);
+    await onsite.getByTestId('title-resume').click();
+    await see(onsite, 'pult-radio');
+    if (!(await onsite.getByTestId('pult-speed').getAttribute('aria-label'))?.includes('пауза')) throw new Error('Смена не на паузе');
+    await onsite.getByTestId('pult-radio').click();
+    await see(onsite, 'insert');
+    // Ролик длится три секунды. На медленной машине к концу снимка он уже может завершиться.
+    await onsite.waitForFunction(() => {
+      const video = document.querySelector<HTMLVideoElement>('[data-testid="insert"] video');
+      const still = document.querySelector<HTMLImageElement>('[data-testid="insert-still"] img');
+      return (video && video.readyState >= 2 && video.currentTime > 0.15) || (still && still.naturalWidth > 0);
+    }, null, { timeout: 6000 });
+    await onsite.screenshot({ path: join(OUT, `${String(++shot).padStart(2, '0')}-insert-onsite.png`) });
+    await onsite.getByTestId('insert').waitFor({ state: 'hidden' });
+    await see(onsite, 'crew-card');
+    await snap(onsite, 'crew-card-onsite');
+    await onsite.getByTestId('crew-card-close').click();
+  } finally {
+    await onsite.close();
+  }
+  console.log(`смена: ${calls} звонков, ${reports} докладов с больницей, ${held} ждали, ${picked} посланы с пульта, ${dialed} перезвон, ${snags} просьб на месте, проверена вставка у подъезда`);
   if (!dialed) throw new Error('ждущему не перезвонили: «Перезвонить» не было на свободной линии');
   // послать с пульта удаётся, только когда свободна бригада, — это не всегда; звонки и доклады — всегда
   // первая смена недели — учебная, поток вполовину (§8 геймдизайна): около девяти звонков

@@ -14,6 +14,11 @@ let writable = true;
 let owned = false;
 let purchases = 0;
 let requests = 0;
+let amountLabel = '299 ₽';
+let installed = true;
+let signedIn = true;
+let historyError = false;
+let outcome: 'ok' | 'cancel' | 'late' | 'wrong' = 'ok';
 mock.module('react-native', () => ({ Platform: { OS: 'android' } }));
 mock.module('expo-file-system', () => ({
   Paths: { document: 'app' },
@@ -26,23 +31,45 @@ mock.module('expo-file-system', () => ({
 }));
 mock.module('@gornitsa/kit/rustore-pay', () => ({
   pay: {
-    isRuStoreInstalled: async () => { requests++; return true; },
-    getUserAuthorizationStatus: async () => true,
-    getPurchases: async () => owned ? [{ productPurchase: { productId, productType, status: 'CONFIRMED' } }] : [],
-    purchase: async () => { purchases++; return { productId, productType }; },
+    isRuStoreInstalled: async () => { requests++; return installed; },
+    getUserAuthorizationStatus: async () => signedIn,
+    getProducts: async (ids: string[]) => {
+      assert.deepEqual(ids, [productId]);
+      return [{ productId: 'other', amountLabel: '1 ₽', type: productType }, { productId, type: productType, amountLabel }];
+    },
+    getPurchases: async (...args: unknown[]) => {
+      assert.deepEqual(args, [productType, 'CONFIRMED', null]);
+      if (historyError) throw new Error('offline');
+      return owned ? [{ productPurchase: { productId, productType, status: 'CONFIRMED' } }] : [];
+    },
+    purchase: async (...args: unknown[]) => {
+      assert.deepEqual(args, [productId, null, null, null, null, null, 'ONE_STEP', 'DARK', {}]);
+      purchases++;
+      if (outcome === 'cancel') throw { code: 'ProductPurchaseCancelled' };
+      if (outcome === 'late') { owned = true; throw new Error('lost response'); }
+      return { productId: outcome === 'wrong' ? 'other' : productId, productType };
+    },
   },
 }));
 const game = await import('../../src/money');
+const buy = () => game.buyCampaign('299 ₽', () => true);
 assert.equal(await game.loadCampaignAccess(), false);
 assert.equal(rows.has(KEYS.purchase), false);
-assert.equal(await game.buyCampaign(), 'error');
+assert.equal(await buy(), 'error');
 assert.equal(requests, 0);
 assert.equal(await game.restoreCampaign(), 'empty');
 owned = true;
 writable = false;
 assert.equal(await game.restoreCampaign(), 'localError');
+assert.equal(game.needsAccessSave(), true);
+assert.equal(await game.campaignPrice(), null);
+const checked = requests;
+installed = false;
 writable = true;
 assert.equal(await game.restoreCampaign(), 'open');
+assert.equal(requests, checked);
+assert.equal(game.needsAccessSave(), false);
+installed = true;
 const before = requests;
 assert.equal(await game.loadCampaignAccess(), true);
 assert.equal(requests, before);
@@ -53,10 +80,55 @@ assert.equal(purchases, 0);
 file = '';
 const best = Object.fromEntries(weekShifts().map(({ id }) => [id, { accepted: 1 }]));
 rows.set(KEYS.progress, JSON.stringify({ best }));
-assert.equal(await game.buyCampaign(), 'open');
+assert.equal(await buy(), 'open');
 assert.equal(purchases, 0);
 owned = false;
 file = '';
-assert.deepEqual(await Promise.all([game.buyCampaign(), game.buyCampaign()]), ['open', 'open']);
-assert.equal(purchases, 1);
+// Нельзя начинать оплату, если нет магазина, авторизации, ответа об уже купленном или согласия на текущую цену.
+installed = false;
+assert.equal(await buy(), 'noStore');
+installed = true;
+signedIn = false;
+assert.equal(await buy(), 'signIn');
+signedIn = true;
+historyError = true;
+assert.equal(await buy(), 'error');
+historyError = false;
+amountLabel = '  ';
+assert.equal(await game.campaignPrice(), null);
+assert.equal(await buy(), 'priceChanged');
+amountLabel = '349 ₽';
+assert.equal(await buy(), 'priceChanged');
+amountLabel = '299 ₽';
+assert.equal(await game.campaignPrice(), amountLabel);
+let visible = true;
+assert.equal(await game.buyCampaign(amountLabel, () => {
+  const open = visible;
+  visible = false;
+  return open;
+}), 'cancelled');
+assert.equal(purchases, 0);
+
+outcome = 'cancel';
+assert.equal(await buy(), 'cancelled');
+outcome = 'wrong';
+assert.equal(await buy(), 'error');
+assert.equal(await game.loadCampaignAccess(), false);
+
+outcome = 'late';
+assert.equal(await buy(), 'open');
 assert.equal(file, productId);
+file = '';
+owned = false;
+outcome = 'ok';
+writable = false;
+const paidBefore = purchases;
+assert.deepEqual(await Promise.all([buy(), buy()]), ['localError', 'localError']);
+assert.equal(purchases, paidBefore + 1);
+assert.equal(await game.loadCampaignAccess(), false);
+assert.equal(game.needsAccessSave(), true);
+writable = true;
+assert.equal(await game.restoreCampaign(), 'open');
+assert.equal(purchases, paidBefore + 1);
+assert.equal(file, productId);
+assert.equal(rows.get(KEYS.continuation), 'save');

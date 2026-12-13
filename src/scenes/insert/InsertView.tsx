@@ -3,7 +3,7 @@
 // ролика. Ролик не проигрался (нет кодека, ошибка) — тоже кадр: вставка никогда не держит игрока.
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { cue, type Cue } from '../../audio/feedback';
 import { T } from '../../i18n';
@@ -18,11 +18,14 @@ const GRACE = 1500;
 export function InsertView({ video, still, seconds, sound, onDone }: { video: number; still: number; seconds: number; sound?: Cue; onDone: () => void }) {
   const less = useLessMotion();
   const done = useRef(false);
-  const finish = () => {
+  const [firstFrame, setFirstFrame] = useState(false);
+  const complete = useRef(onDone);
+  useEffect(() => { complete.current = onDone; }, [onDone]);
+  const finish = useCallback(() => {
     if (done.current) return;
     done.current = true;
-    onDone();
-  };
+    complete.current();
+  }, []);
   const player = useVideoPlayer(less ? null : video, p => {
     p.muted = true;
     p.loop = false;
@@ -36,21 +39,26 @@ export function InsertView({ video, still, seconds, sound, onDone }: { video: nu
   useEffect(() => {
     const sub = player.addListener('playToEnd', finish);
     return () => sub.remove();
-  });
+  }, [player, finish]);
   useEffect(() => {
     const t = setTimeout(finish, (less ? 0 : seconds * 1000) + GRACE);
     return () => clearTimeout(t);
-  });
+  }, [less, seconds, finish]);
   const failed = status === 'error';
   return (
     <Pressable style={styles.root} onPress={finish} accessibilityRole="button" accessibilityLabel={T.insert.skip} testID="insert">
-      {less || failed ? (
-        <Image source={still} style={StyleSheet.absoluteFill} resizeMode="cover" testID="insert-still" />
-      ) : (
+      {!less && !failed ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} testID="insert-video" />
+          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false}
+            onFirstFrameRender={() => setFirstFrame(true)} testID="insert-video" />
         </View>
-      )}
+      ) : null}
+      {/* Пока декодер готовится, виден кадр той же сцены. Загрузка не продлевает вставку. */}
+      {less || failed || !firstFrame ? (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Image source={still} style={StyleSheet.absoluteFill} resizeMode="cover" testID="insert-still" />
+        </View>
+      ) : null}
       <Txt style={styles.skip}>{T.insert.skip}</Txt>
     </Pressable>
   );
