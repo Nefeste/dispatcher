@@ -252,8 +252,8 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
           {/* край стола из Blender */}
           {desk ? <Image image={desk} x={L.desk.x} y={L.desk.y} width={L.desk.w} height={L.desk.h} fit="fill" /> : null}
           {/* ближний край стола уходит в тень зала */}
-          <Rect x={0} y={deskFront - L.desk.h * 0.22} width={W} height={H - deskFront + L.desk.h * 0.22}>
-            <LinearGradient start={vec(0, deskFront - L.desk.h * 0.22)} end={vec(0, deskFront + 6)} colors={['rgba(14,18,21,0)', 'rgba(14,18,21,0.85)']} />
+          <Rect x={0} y={deskFront - L.desk.h * 0.1} width={W} height={H - deskFront + L.desk.h * 0.1}>
+            <LinearGradient start={vec(0, deskFront - L.desk.h * 0.1)} end={vec(0, deskFront + L.desk.h * 0.1)} colors={['rgba(14,18,21,0)', 'rgba(14,18,21,0.48)']} />
           </Rect>
 
           {/* телефон: огонёк линии и экранчик */}

@@ -129,7 +129,7 @@ export function mapImage(m: MapData, paths: MapPaths, fit: number): SkImage | nu
     return p;
   };
   // порядок — как у путей в MapView.tsx
-  c.drawRect(Skia.XYWHRect(0, 0, m.width, m.height), fill(MAP.land));
+  // Прозрачный фон. Под улицами при движении и на месте лежит один слой застройки.
   c.drawPath(paths.green, fill(MAP.green));
   c.drawPath(paths.water, fill(MAP.water));
   c.drawPath(paths.rail, stroke(MAP.rail, unit(1.2)));

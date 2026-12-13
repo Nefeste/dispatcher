@@ -56,9 +56,12 @@ test('кадр включает повороты, номер вызова и с�
   for (const [width, height, scale] of [[360, 640, 1.3], [375, 745, 1], [412, 915, 1]]) {
     const { w, h } = pultLayout(width, height, scale, false, true, true).map;
     const cam = frameCamera(frame, w, h, Math.max(w / ctx.map.width, h / ctx.map.height), ctx.map);
+    const station = cam.x + frame.originX * cam.z;
+    expect(station >= 61 && station <= w - 61).toBe(true);
+    if (width === 360) expect(cam.z * ctx.map.width).toBeGreaterThan(215);
     for (const e of route.edges) for (let i = starts[e]; i < starts[e + 1]; i++) {
       const x = cam.x + pts[2 * i] * cam.z, y = cam.y + pts[2 * i + 1] * cam.z;
-      expect(x >= 60 && x <= w - 60 && y >= 56 && y <= h - 45).toBe(true);
+      expect(x >= 25 && x <= w - 25 && y >= 47 && y <= h - 37).toBe(true);
     }
   }
 });

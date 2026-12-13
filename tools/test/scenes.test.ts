@@ -135,6 +135,24 @@ describe('видеовставки', () => {
 });
 
 describe('пульт', () => {
+  test('рация между телефоном и гарнитурой, «Назад» справа за пределами обоих приборов', () => {
+    for (const [w, h] of PHONES) for (const preview of [false, true]) {
+      const L = pultLayout(w, h, 1.3, true, true, preview);
+      const { phone, radio } = L;
+      expect(phone.tap.x + phone.tap.w).toBeLessThan(radio.tap.x);
+      expect(radio.tap.x + radio.tap.w).toBeLessThan(w - 104);
+      for (const device of [phone, radio]) {
+        expect(inside(device.tap, w, h)).toBe(true);
+        expect(device.tap.y).toBeGreaterThan(L.monitor.y + L.monitor.h);
+        expect(Math.min(device.tap.w, device.tap.h)).toBeGreaterThanOrEqual(44);
+        for (const [x, y] of device.lcd) {
+          expect(x >= device.tap.x - 1 && x <= device.tap.x + device.tap.w + 1).toBe(true);
+          expect(y >= device.tap.y - 1 && y <= device.tap.y + device.tap.h + 1).toBe(true);
+        }
+      }
+    }
+  });
+
   test('места предметов — внутри кадра стола', () => {
     for (const r of [PULT.phone.tap, PULT.radio.tap]) {
       expect(r[0]).toBeGreaterThanOrEqual(0);

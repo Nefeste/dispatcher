@@ -1,0 +1,83 @@
+{
+  "id": "nn-avtozavod",
+  "licence": "ODbL-1.0",
+  "attribution": "© участники OpenStreetMap — https://www.openstreetmap.org/copyright",
+  "script": "tools/map/blocks.ts",
+  "bbox": [
+    56.225,
+    43.824,
+    56.299,
+    43.944
+  ],
+  "width": 1845,
+  "height": 2048,
+  "buildings": 11472,
+  "lawns": 4747,
+  "bytes": 453522,
+  "sha256": "044d833861b048dc826f92599f71acc7b3efbd26391d6621e45e40d5b2bb5433",
+  "inputs": [
+    {
+      "file": "nn-avtozavod.blocks00.json",
+      "query": "[out:json][timeout:100];(way[\"building\"](56.225,43.824,56.2496667,43.864);way[\"landuse\"~\"^(grass|village_green|recreation_ground|meadow|allotments)$\"](56.225,43.824,56.2496667,43.864);way[\"natural\"=\"wood\"](56.225,43.824,56.2496667,43.864);way[\"leisure\"~\"^(garden|playground|pitch)$\"](56.225,43.824,56.2496667,43.864););out geom;",
+      "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+      "date": "2026-12-13T10:36:35Z",
+      "sha256": "80c448fb5aaacde6f67d623cd33465531b44274fb5a2675935a519cee64b49c3"
+    },
+    {
+      "file": "nn-avtozavod.blocks01.json",
+      "query": "[out:json][timeout:100];(way[\"building\"](56.225,43.864,56.2496667,43.904);way[\"landuse\"~\"^(grass|village_green|recreation_ground|meadow|allotments)$\"](56.225,43.864,56.2496667,43.904);way[\"natural\"=\"wood\"](56.225,43.864,56.2496667,43.904);way[\"leisure\"~\"^(garden|playground|pitch)$\"](56.225,43.864,56.2496667,43.904););out geom;",
+      "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+      "date": "2026-12-13T10:33:34Z",
+      "sha256": "94b266ff1e56279423d460b04923ebcec66f2f49eff8806eb77922c27021b1ba"
+    },
+    {
+      "file": "nn-avtozavod.blocks02.json",
+      "query": "[out:json][timeout:100];(way[\"building\"](56.225,43.904,56.2496667,43.944);way[\"landuse\"~\"^(grass|village_green|recreation_ground|meadow|allotments)$\"](56.225,43.904,56.2496667,43.944);way[\"natural\"=\"wood\"](56.225,43.904,56.2496667,43.944);way[\"leisure\"~\"^(garden|playground|pitch)$\"](56.225,43.904,56.2496667,43.944););out geom;",
+      "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+      "date": "2026-12-13T10:33:34Z",
+      "sha256": "5b0094681d1f8460a782893275fa55f1d2c01cd002fd7c76bff1224d8b334636"
+    },
+    {
+      "file": "nn-avtozavod.blocks10.json",
+      "query": "[out:json][timeout:100];(way[\"building\"](56.2496667,43.824,56.2743333,43.864);way[\"landuse\"~\"^(grass|village_green|recreation_ground|meadow|allotments)$\"](56.2496667,43.824,56.2743333,43.864);way[\"natural\"=\"wood\"](56.2496667,43.824,56.2743333,43.864);way[\"leisure\"~\"^(garden|playground|pitch)$\"](56.2496667,43.824,56.2743333,43.864););out geom;",
+      "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+      "date": "2026-12-13T10:35:36Z",
+      "sha256": "4097efb1098a20802b5447c0cdb110bc43dc8fc9dacb79c2f213e706cce3c4ed"
+    },
+    {
+      "file": "nn-avtozavod.blocks11.json",
+      "query": "[out:json][timeout:100];(way[\"building\"](56.2496667,43.864,56.2743333,43.904);way[\"landuse\"~\"^(grass|village_green|recreation_ground|meadow|allotments)$\"](56.2496667,43.864,56.2743333,43.904);way[\"natural\"=\"wood\"](56.2496667,43.864,56.2743333,43.904);way[\"leisure\"~\"^(garden|playground|pitch)$\"](56.2496667,43.864,56.2743333,43.904););out geom;",
+      "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+      "date": "2026-12-13T10:33:34Z",
+      "sha256": "d4f13aa62f37055659300415eef79ac56e6ec69e1506f8b5d31620682af96a2f"
+    },
+    {
+      "file": "nn-avtozavod.blocks12.json",
+      "query": "[out:json][timeout:100];(way[\"building\"](56.2496667,43.904,56.2743333,43.944);way[\"landuse\"~\"^(grass|village_green|recreation_ground|meadow|allotments)$\"](56.2496667,43.904,56.2743333,43.944);way[\"natural\"=\"wood\"](56.2496667,43.904,56.2743333,43.944);way[\"leisure\"~\"^(garden|playground|pitch)$\"](56.2496667,43.904,56.2743333,43.944););out geom;",
+      "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+      "date": "2026-12-13T10:35:36Z",
+      "sha256": "7a4731bfd1eb83f303e442af71860afcfae55c75f5f33d8e6ba0173bdc9aef25"
+    },
+    {
+      "file": "nn-avtozavod.blocks20.json",
+      "query": "[out:json][timeout:100];(way[\"building\"](56.2743333,43.824,56.299,43.864);way[\"landuse\"~\"^(grass|village_green|recreation_ground|meadow|allotments)$\"](56.2743333,43.824,56.299,43.864);way[\"natural\"=\"wood\"](56.2743333,43.824,56.299,43.864);way[\"leisure\"~\"^(garden|playground|pitch)$\"](56.2743333,43.824,56.299,43.864););out geom;",
+      "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+      "date": "2026-12-13T10:35:36Z",
+      "sha256": "98e11fc408a4d517985b9d5a514a0bb5b27ec65f70f50781703388c1c0554878"
+    },
+    {
+      "file": "nn-avtozavod.blocks21.json",
+      "query": "[out:json][timeout:100];(way[\"building\"](56.2743333,43.864,56.299,43.904);way[\"landuse\"~\"^(grass|village_green|recreation_ground|meadow|allotments)$\"](56.2743333,43.864,56.299,43.904);way[\"natural\"=\"wood\"](56.2743333,43.864,56.299,43.904);way[\"leisure\"~\"^(garden|playground|pitch)$\"](56.2743333,43.864,56.299,43.904););out geom;",
+      "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+      "date": "2026-12-13T10:35:36Z",
+      "sha256": "5ca4d4ac9b338d193578bd5fcc6b412a1efa56244b523f0745ca5524e3ffab12"
+    },
+    {
+      "file": "nn-avtozavod.blocks22.json",
+      "query": "[out:json][timeout:100];(way[\"building\"](56.2743333,43.904,56.299,43.944);way[\"landuse\"~\"^(grass|village_green|recreation_ground|meadow|allotments)$\"](56.2743333,43.904,56.299,43.944);way[\"natural\"=\"wood\"](56.2743333,43.904,56.299,43.944);way[\"leisure\"~\"^(garden|playground|pitch)$\"](56.2743333,43.904,56.299,43.944););out geom;",
+      "endpoint": "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+      "date": "2026-12-13T10:35:36Z",
+      "sha256": "edc1532b6ebe353481895ea0096c1d9b7a919845e7e5b76c2ef9012f556e9d79"
+    }
+  ]
+}

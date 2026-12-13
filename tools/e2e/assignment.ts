@@ -4,6 +4,11 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { SAVE_V, shiftContext, runSlot } from '../../src/state/session';
+import { frameCamera, previewForDesk } from '../../src/state/dispatchView';
+import { crewNo } from '../../src/state/callView';
+import { crewPoint } from '../../src/state/crewView';
+import { slots } from '../../src/scenes/pult/slots';
+import { fitOf } from '../../src/ui/map/scale';
 import { KEYS } from '../../src/state/storage';
 
 // Тот же разговор до назначения. Снимок предыдущей версии воспроизводится с flow 5.
@@ -24,7 +29,15 @@ function waiting(setup: string, seed: number) {
   run({ c: 'form', form: 'emergency' });
   run({ c: 'hold', call });
   return { data: JSON.stringify({ v: SAVE_V, seed, setup, flow: before ? 5 : 6, t: s.t, log }),
-    count: crewOptions(ctx, s, call).length };
+    count: crewOptions(ctx, s, call).length,
+    position: (car: number, width: number, height: number) => {
+      const first = crewOptions(ctx, s, call)[0].crew;
+      const view = previewForDesk()(ctx, s, call, first)!;
+      const cam = frameCamera(view.frame, width, height, fitOf(ctx.map, width, height), ctx.map);
+      const i = s.crews.findIndex(c => crewNo(c.id) === car);
+      const [x, y] = crewPoint(ctx, s, i), [dx, dy] = slots(s.crews)[i];
+      return { x: x * cam.z + cam.x + dx, y: y * cam.z + cam.y + dy };
+    } };
 }
 const out = process.env.E2E_OUT ?? join(import.meta.dir, 'out/assignment');
 mkdirSync(out, { recursive: true });
@@ -44,7 +57,10 @@ try {
   const by = (id: string) => page.getByTestId(id);
   const tap = (id: string) => by(id).click();
   const shot = async (name: string) => {
-    await page.waitForTimeout(900);
+    // Панель React может появиться раньше отрисовки Skia после изменения высоты карты.
+    await page.evaluate(async () => {
+      for (let i = 0; i < 8; i++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    });
     await page.screenshot({ path: join(out, name + '.png') });
     console.log(name);
   };
@@ -55,7 +71,7 @@ try {
     { setup: 'shift.second-1', seed: 7, width: 412, height: 915, textSize: 0, name: 'winter' },
   ];
   for (const { setup, seed, width, height, textSize, name } of cases) {
-    const { data, count } = waiting(setup, seed);
+    const { data, count, position } = waiting(setup, seed);
     await page.setViewportSize({ width, height });
     await page.evaluate(({ key, data, settings, textSize }) => {
       localStorage.clear();
@@ -66,16 +82,26 @@ try {
     await tap('title-resume');
     await tap('pult-waiting-0');
     await by('crews-0').waitFor();
-    await shot(name);
-    if (before) continue;
+    if (before) { await shot(name); continue; }
     assert.match(await by('crews-0').innerText(), /Отправить бригаду/);
     assert.ok(await by('map-osm').isVisible());
+    for (const id of ['pult-phone', 'pult-radio', 'map-back']) {
+      await by(id).click({ trial: true });
+      assert.ok(await by(id).evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1 &&
+          el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), id);
+    }
     for (const el of await by('crews').getByRole('button').all()) {
       assert.ok(await el.evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1));
     }
+    await shot(name);
     if (name === 'route') {
       // На этой карте № 4 и № 5 делят один узел. Нажимаем на левую машину.
-      await page.mouse.click(267, 266);
+      const map = by('map-view');
+      const box = (await map.boundingBox())!;
+      await map.click({ position: position(4, box.width, box.height) });
       await by('crews-0').filter({ hasText: 'Отправить бригаду 04' }).waitFor();
       await tap('crews-all');
       await by('crews-' + (count - 1)).waitFor();
