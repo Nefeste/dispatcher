@@ -17,17 +17,19 @@ const css = `
 @font-face { font-family: Onest; src: ${font('node_modules/@expo-google-fonts/onest/400Regular/Onest_400Regular.ttf')}; }
 @font-face { font-family: OnestSB; src: ${font('node_modules/@expo-google-fonts/onest/600SemiBold/Onest_600SemiBold.ttf')}; }
 * { margin: 0; box-sizing: border-box; }
-body { width: var(--w); height: var(--h); overflow: hidden; background: #14181b; position: relative; }
-.desk { position: absolute; right: 0; top: 0; width: calc(var(--w) - 384px); height: var(--h); background: url(data:image/png;base64,${b64('assets/scenes/pult-desk.png')}) center / cover; }
-.fade { position: absolute; left: 384px; top: 0; width: 240px; height: var(--h); background: linear-gradient(90deg, #14181b, rgba(20,24,27,0)); }
-.text { position: absolute; left: 56px; top: 0; height: var(--h); width: 420px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
-h1 { font: 72px/1.02 Kurale; color: #f7f7f2; }
-p { font: 26px/1.35 Onest; color: #cfd1c6; }
-.tag { align-self: flex-start; font: 18px/1 OnestSB; color: #fff; background: #b3162f; padding: 10px 14px; border-radius: 6px; }
+body { width: var(--w); height: var(--h); overflow: hidden; background: #071e20; position: relative; }
+.desk { position: absolute; left: 36%; width: 73%; height: 100%; background: url(data:image/png;base64,${b64('assets/scenes/pult-desk.png')}) 40% center / cover; }
+.fade { position: absolute; inset: 0; background: linear-gradient(90deg, #071e20 35%, rgba(7,30,32,.94) 39%, rgba(7,30,32,.1) 61%, transparent 80%); }
+.text { position: absolute; left: 5%; height: 100%; width: 48%; display: flex; flex-direction: column; justify-content: center; gap: 1.9vw; }
+h1 { font: 6.6vw/1.15 Kurale; color: #f7f7f2; display: flex; gap: 1.5vw; align-items: center; }
+b { font: 4.9vw/6.4vw Kurale; background: #b3162f; color: #fff; padding: 0 1.55vw; border-radius: 4vw; }
+p { font: 3vw/1.35 Onest; color: #e8f5f0; }
+.tag { font: 1.9vw/1.2 OnestSB; letter-spacing: .08vw; color: #f2d28a; }
+hr { border: 0; height: 4px; width: 36vw; background: linear-gradient(90deg, #dc5360 18%, #37615f 18%); }
 `;
 const html = (w: number, h: number) => `<!doctype html><meta charset="utf-8"><style>:root{--w:${w}px;--h:${h}px}${css}</style>
 <div class="desk"></div><div class="fade"></div>
-<div class="text"><h1>Диспетчер 03</h1><p>Смена диспетчера скорой помощи в большом городе</p><span class="tag">Скоро в RuStore</span></div>`;
+<div class="text"><span class="tag">Нижний Новгород</span><h1>Диспетчер <b>03</b></h1><hr><p>Ваша смена на пульте<br>скорой помощи</p></div>`;
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 try {
