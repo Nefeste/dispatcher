@@ -48,12 +48,15 @@ export function crewPoint(ctx: ShiftCtx, s: Shift, i: number): [number, number] 
 }
 
 /** Бригада у точки карты (`x`, `y`) не дальше `radius` единиц карты — ближайшая; нет — null. */
-export function crewAt(ctx: ShiftCtx, s: Shift, x: number, y: number, radius: number): string | null {
+export function crewAt(ctx: ShiftCtx, s: Shift, x: number, y: number, radius: number,
+  markers?: { zoom: number; offsets: [number, number][] }): string | null {
   let best: string | null = null;
   let bestD = radius * radius;
   s.crews.forEach((c, i) => {
     const [cx, cy] = crewPoint(ctx, s, i);
-    const d = (cx - x) ** 2 + (cy - y) ** 2;
+    const [dx, dy] = markers?.offsets[i] ?? [0, 0];
+    const zoom = markers?.zoom ?? 1;
+    const d = (cx + dx / zoom - x) ** 2 + (cy + dy / zoom - y) ** 2;
     if (d <= bestD) {
       bestD = d;
       best = c.id;

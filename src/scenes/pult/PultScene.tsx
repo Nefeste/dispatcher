@@ -30,7 +30,8 @@ import { T, type RadioWhat } from '../../i18n';
 import { useTextScale } from '../../ui/textScale';
 import type { MapData } from '../../map/format';
 import { type MapOverlay, type MapTap, MapView } from '../../ui/map/MapView';
-import { FORM, SCENE, UI } from '../palette';
+import type { Frame } from '../../state/dispatchView';
+import { DESK as MONITOR, FORM, SCENE, UI } from '../palette';
 import { fit } from '../call/layout';
 import { type Quad, type Rect as Box, pultLayout, quadMatrix } from './layout';
 
@@ -78,6 +79,9 @@ export interface PultProps {
   night?: number;
   /** окно программы поверх карты: выбор бригады, доклад */
   panel?: React.ReactNode;
+  shiftNo?: number;
+  assignment?: React.ReactNode;
+  focus?: Frame;
   onPhone: () => void;
   onWaiting?: (id: string) => void;
   onQueue?: () => void;
@@ -108,14 +112,14 @@ function width(font: SkFont | null, s: string) {
 /** Высота строки OpenStreetMap внизу карты (src/ui/map/MapView.tsx) с запасом. */
 const OSM_LINE = 22;
 
-export function PultScene({ width: W, height: H, map, clock, speed, line, source, radioMessage, waiting, radio, clinic, onSkip, closing, remaining, dusk, night, overlay, panel, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
+export function PultScene({ width: W, height: H, map, clock, speed, line, source, radioMessage, waiting, radio, clinic, onSkip, closing, remaining, dusk, night, overlay, panel, assignment, focus, shiftNo, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
   // размер текста (§12 геймдизайна; срез, С8б): шрифты строки программы, вызовов и рации — по ступени, полосы — выше
   const s = useTextScale();
   // При длинной очереди отдаём место двух миниатюр докладу или списку на мониторе.
-  const compact = waiting.length > 2 && Boolean(panel);
+  const compact = Boolean(assignment) || (waiting.length > 2 && Boolean(panel));
   const queue = !compact && waiting.length > 2 && Boolean(onQueue);
   const tiles = compact ? [] : waiting.slice(0, 2);
-  const L = useMemo(() => pultLayout(W, H, s, queue, compact), [W, H, s, queue, compact]);
+  const L = useMemo(() => pultLayout(W, H, s, queue, compact, !!focus), [W, H, s, queue, compact, focus]);
   const queueTop = L.waiting.y + L.waiting.h - 44;
   const queueText = T.pult.queue(waiting.length);
   const openQueue = T.pult.openQueue;
@@ -128,7 +132,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
   const head = useSkiaFont(Onest_500Medium, 12 * s);
   const tile = useSkiaFont(Onest_500Medium, 13 * s);
   const lcd = useSkiaFont(Onest_600SemiBold, 28);
-  const lineText = source ? [source, line].join(' · ') : T.pult.line(line);
+  const lineText = source ? [source, line].join(' · ') : line ? T.pult.line(line) : T.pult.freeLine;
   const paused = speed === 0;
   const clockText = T.pult.clock(clock);
   const speedText = paused ? T.pult.paused : T.pult.speed(speed);
@@ -137,7 +141,10 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
   const [down, setDown] = useState<string | null>(null);
   const hold = (id: string) => ({ onPressIn: () => setDown(id), onPressOut: () => setDown(x => (x === id ? null : x)) });
   const lineW = width(bar, lineText);
-  const lineX = W - 14 - lineW - (line > 0 ? 6 : 0);
+  const lineX = W - 16 - lineW;
+  const shiftLabel = shiftNo ? T.pult.shift(shiftNo) : '';
+  const gapStart = speedX + width(bar, speedText) + 22;
+  const showShift = shiftLabel && gapStart + width(bar, shiftLabel) + 32 < lineX;
   const radioSays = radioMessage ?? (radio ? T.pult.radioSays(radio.crew, radio.what, radio.transport) : null);
   const mon = L.monitor;
   const deskBack = L.desk.y + L.desk.h * 0.24;
@@ -162,7 +169,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
           <Rect x={0} y={mon.y + mon.h} width={W} height={deskBack - mon.y - mon.h + 4}>
             <LinearGradient start={vec(0, mon.y + mon.h)} end={vec(0, deskBack)} colors={['rgba(200,225,255,0.16)', 'rgba(200,225,255,0)']} />
           </Rect>
-          <Rect x={0} y={deskFront} width={W} height={H - deskFront} color={SCENE.underDesk} />
+          <Rect x={0} y={deskFront} width={W} height={Math.max(0, H - deskFront)} color={SCENE.underDesk} />
           {/* монитор: рамка уходит за края экрана — сидим близко */}
           <RoundedRect x={mon.x} y={mon.y} width={mon.w} height={mon.h} r={10} color={SCENE.bezel} />
           <RoundedRect x={mon.x} y={mon.y} width={mon.w} height={mon.h} r={10} color={SCENE.bezelEdge} style="stroke" strokeWidth={1} />
@@ -172,14 +179,14 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
       </View>
 
       <View style={[styles.abs, { left: L.map.x, top: L.map.y }]}>
-        <MapView map={map} width={L.map.w} height={L.map.h} testID="map-view" overlay={overlay} dusk={dusk} night={night} onTap={onMapTap} />
+        <MapView focus={focus} map={map} width={L.map.w} height={L.map.h} testID="map-view" overlay={overlay} dusk={dusk} night={night} onTap={onMapTap} />
       </View>
 
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Canvas style={StyleSheet.absoluteFill}>
           {/* строка программы: часы смены и скорость, линия */}
           <Rect x={L.bar.x} y={L.bar.y} width={L.bar.w} height={L.bar.h}>
-            <LinearGradient start={vec(0, L.bar.y)} end={vec(0, L.bar.y + L.bar.h)} colors={[UI.panel, UI.bg]} />
+            <LinearGradient start={vec(0, L.bar.y)} end={vec(0, L.bar.y + L.bar.h)} colors={[MONITOR.light, MONITOR.bg]} />
           </Rect>
           <Rect x={L.bar.x} y={L.bar.y + L.bar.h - 1} width={L.bar.w} height={1} color={UI.line} />
           {/* часы идут — зелёный треугольник, пауза — две янтарные полосы: знак и цвет вместе */}
@@ -197,8 +204,10 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
           {bar ? <SkText x={speedX} y={L.bar.y + 25 * s} text={speedText} font={bar} color={paused ? UI.bg : UI.text} /> : null}
           {/* линия: звонок ждёт — плашка кумачом тёмной темы с точкой; свободна — тихая строка */}
           {line > 0 ? <RoundedRect x={lineX - 24} y={L.bar.y + 8 * s} width={lineW + 34} height={L.bar.h - 16 * s} r={(L.bar.h - 16 * s) / 2} color="rgba(229,86,106,0.18)" /> : null}
+          {showShift && bar ? <SkText x={gapStart} y={L.bar.y + 25 * s} text={shiftLabel} font={bar} color={MONITOR.ink} /> : null}
+          {line === 0 ? <Circle cx={lineX - 10} cy={L.bar.y + L.bar.h / 2} r={4.5} color={MONITOR.ready} /> : null}
           {line > 0 ? <Circle cx={lineX - 11} cy={L.bar.y + L.bar.h / 2} r={4} color={UI.red} /> : null}
-          {bar ? <SkText x={lineX} y={L.bar.y + 25 * s} text={lineText} font={bar} color={line > 0 ? UI.red : UI.dim} /> : null}
+          {bar ? <SkText x={lineX} y={L.bar.y + 25 * s} text={lineText} font={bar} color={line > 0 ? UI.red : MONITOR.ink} /> : null}
 
           {/* вызовы, ждущие бригаду */}
           <Rect x={L.waiting.x} y={L.waiting.y} width={L.waiting.w} height={L.waiting.h} color={UI.bg} />
@@ -291,8 +300,8 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
           />
         );
       })}
-      <View accessible pointerEvents="none" accessibilityLabel={waiting.length ? status : [status, emptyText].join('. ')}
-        style={[styles.abs, { left: 0, top: L.waiting.y, width: W, height: 20 * s }]} testID="pult-status" />
+      {!assignment ? <View accessible pointerEvents="none" accessibilityLabel={waiting.length ? status : [status, emptyText].join('. ')}
+        style={[styles.abs, { left: 0, top: L.waiting.y, width: W, height: 20 * s }]} testID="pult-status" /> : null}
       {clinic ? (
         <Pressable testID="clinic-list" accessibilityRole="button" accessibilityLabel={T.visits.label(clinic.count)}
           style={[styles.abs, styles.clinic, { top: L.map.y + L.map.h - 48 }]} onPress={clinic.open}>
@@ -318,6 +327,7 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
       {/* под окном карта приглушена: окно читается, карта остаётся видна */}
       {panel ? <View style={[styles.abs, styles.scrim, { left: L.map.x, top: L.map.y, width: L.map.w, height: L.map.h }]} pointerEvents="none" /> : null}
       {panel ? <View style={[styles.abs, styles.panel, { left: L.map.x, top: L.map.y, width: L.map.w, height: L.map.h - OSM_LINE }]} pointerEvents="box-none">{panel}</View> : null}
+      {assignment ? <View style={[styles.abs, box(L.waiting)]}>{assignment}</View> : null}
       <Pressable style={[styles.abs, box(L.phone.tap)]} onPress={onPhone} {...hold('phone')} accessibilityRole="button" accessibilityLabel={[source, T.pult.phoneLabel(line)].filter(Boolean).join('. ')} testID="pult-phone" />
       <Pressable style={[styles.abs, box(L.radio.tap)]} onPress={() => { tick(); onRadio(); }} {...hold('radio')} accessibilityRole="button" accessibilityLabel={T.pult.radioLabel(radioSays)} testID="pult-radio" />
       <Pressable style={[styles.abs, { left: 0, top: L.bar.y, width: speedX - 10, height: L.bar.h }]} onPress={() => { tick(); onClock(); }} accessibilityRole="button" accessibilityLabel={T.pult.clockLabel(clockText)} testID="pult-clock" />

@@ -7,6 +7,8 @@ import { useSharedValue } from 'react-native-reanimated';
 import { activeCard, incoming } from '../engine/cards';
 import { eventView } from '../state/eventView';
 import { description } from '../state/cardView';
+import { previewForDesk, type Preview } from '../state/dispatchView';
+import { Assignment } from '../scenes/pult/Assignment';
 import { DispatchPanel } from '../scenes/pult/DispatchPanel';
 import { CLINIC_HOURS } from '../engine/rules';
 import { status, visitAt } from '../state/clinicLife';
@@ -19,6 +21,7 @@ import { CrewLayer } from '../scenes/pult/CrewLayer';
 import { PultScene } from '../scenes/pult/PultScene';
 import { ProgramPanel } from '../scenes/panel';
 import { callNo, addressOf, crewNo } from '../state/callView';
+import { slots } from '../scenes/pult/slots';
 import { crewAt, crewCard, crewPoint, knownRelease } from '../state/crewView';
 import { mark } from '../state/marks';
 import { pultView } from '../state/pultView';
@@ -48,6 +51,8 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [findPreview] = useState(previewForDesk);
+  const [choice, choose] = useState<string>();
   const [pick, setPick] = useState<string | null>(null);
   const [visitId, showVisit] = useState<string>();
   const [districtIndex, showDistrict] = useState<number>();
@@ -120,6 +125,8 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     }
     showDistrict(undefined);
     showVisit(undefined);
+    // Если состав изменится во время выбора, не подменять машину под пальцем.
+    choose(crewOptions(ctx, s, id).find(o => !o.redirect)?.crew);
     setPick(id);
     setCrewPick(null);
   };
@@ -149,6 +156,8 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
   const weather = conditions.join(' ');
   const banner = conditions.length ? weather : hint ? T.tutorial[hint] : '';
   let panel: React.ReactNode = null;
+  let assignment: React.ReactNode = null;
+  let preview: Preview | undefined;
   if (x.intro) {
     // ввод новой смены (§3, шаг 3): три строки поверх карты; часы стоят, пока его не закрыли
     panel = (
@@ -250,7 +259,19 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     const lineBusy = s.rings.length > 0 || s.open !== null;
     const pickedCall = s.calls.find(c => c.id === picked.id);
     const pickedAddress = pickedCall ? addressOf(ctx, s, pickedCall) : null;
-    panel = (
+    const option = opts.find(o => o.crew === choice && !o.redirect);
+    const canDial = !lineBusy && !s.cards?.some(k => k.call === picked.id && k.source === 'road');
+    const dial = () => { if (!command({ c: 'dial', call: picked.id })) { setPick(null); onCall(); } };
+    const send = (crew: string) => { if (!command({ c: 'send', call: picked.id, crew })) setPick(null); };
+    preview = option && findPreview(ctx, s, picked.id, option.crew);
+    if (preview && option && pickedCall) {
+      const car = s.crews.find(c => c.id === option.crew)!;
+      assignment = <Assignment no={picked.no} form={picked.form} seconds={Math.floor((s.t - pickedCall.ringAt) / 1000)}
+        address={pickedAddress ? T.call.address(pickedAddress) : T.call.addressUnknown} count={opts.length}
+        crew={crewNo(option.crew)} minutes={Math.ceil(option.eta / 60_000)} kind={ctx.db.crews[car.kind].name}
+        dial={canDial ? dial : undefined} busy={lineBusy} close={() => setPick(null)} list={() => choose(undefined)}
+        send={() => send(option.crew)} />;
+    } else panel = (
       <ProgramPanel
         testID="crews"
         conditions={weather}
@@ -267,13 +288,13 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
             text: T.crews.row(crewNo(o.crew), kind, min),
             mark: o.redirect ? T.crews.redirect : undefined,
             label: T.crews.label(crewNo(o.crew), kind, min, o.redirect),
-            onPress: () => { if (!command({ c: 'send', call: picked.id, crew: o.crew })) setPick(null); },
+            onPress: () => send(o.crew),
             testID: `crews-${i}`,
           };
         })}
         actions={[
           // перезвонить ждущему — уточнить, пока линия свободна (игра владельца 22.11.2026)
-          ...(lineBusy || s.cards?.some(k => k.call === picked.id && k.source === 'road') ? [] : [{ label: T.crews.dial, onPress: () => { if (!command({ c: 'dial', call: picked.id })) { setPick(null); onCall(); } }, testID: 'crews-dial' }]),
+          ...(canDial ? [{ label: T.crews.dial, onPress: dial, testID: 'crews-dial' }] : []),
           { label: T.crews.close, onPress: () => setPick(null), testID: 'crews-close' },
         ]}
       />
@@ -334,6 +355,9 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           width={size.w}
           height={size.h}
           map={ctx.map}
+          assignment={assignment}
+          focus={preview?.frame}
+          shiftNo={ctx.setup.week?.n}
           clock={view.clock}
           speed={x.speed}
           line={view.line}
@@ -341,20 +365,25 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           radioMessage={next?.reporter ? T.cards.radio(crewNo(next.reporter)) : undefined}
           waiting={view.waiting.map(w => ({ id: w.id, kind: w.form, source: w.source && T.cards.short[w.source], minutes: w.minutes, repeats: w.repeats, addressPending: !!w.addressPending }))}
           radio={view.radio && view.radio.what === 'died' && softOutcome() ? { ...view.radio, what: 'grave' } : view.radio}
-          clinic={!panel && !scene && !view.line && own.length ? { count: own.length, open: () => showVisit('clinic') } : undefined}
-          onSkip={!panel && !scene && canSkip(ctx, s) ? skipWaiting : undefined}
+          clinic={!assignment && !panel && !scene && !view.line && own.length ? { count: own.length, open: () => showVisit('clinic') } : undefined}
+          onSkip={!assignment && !panel && !scene && canSkip(ctx, s) ? skipWaiting : undefined}
           closing={view.closing}
           remaining={view.remaining}
           dusk={duskOf(view.clock)}
           night={nightOf(view.clock)}
-          overlay={zoom => <CrewLayer visits={visits} ctx={ctx} shift={s} pos={pos} zoom={zoom} />}
+          overlay={zoom => <CrewLayer preview={preview} visits={visits} ctx={ctx} shift={s} pos={pos} zoom={zoom} />}
           panel={panel}
           onPhone={answer}
           onWaiting={id => { if (card) return; setQueueOpen(false); setReturnTo(null); openWaiting(id); }}
           onQueue={() => { if (card) return; showVisit(undefined); showDistrict(undefined); setPick(null); setCrewPick(null); setReturnTo(null); setQueueOpen(open => !open); }}
           onMapTap={(mx, my, zoom) => {
             if (card) return;
-            const crew = crewAt(ctx, s, mx, my, TAP_DP / zoom);
+            const crew = crewAt(ctx, s, mx, my, TAP_DP / zoom, { zoom, offsets: slots(s.crews) })
+              ?? (preview ? null : crewAt(ctx, s, mx, my, TAP_DP / zoom));
+            if (preview) {
+              if (crew && crewOptions(ctx, s, preview.call).some(o => o.crew === crew && !o.redirect)) choose(crew);
+              return;
+            }
             openCrew(crew);
             if (!crew && !view.line && !view.ask && !view.report && !x.intro) {
               const hit = ctx.setup.clinic && visitAt(ctx, s, visits, mx, my, zoom, less);
@@ -367,7 +396,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           onSpeed={nextSpeed}
         />
       ) : null}
-      {size && !panel && banner ? <HintBar text={banner} testID={conditions.length ? 'shift-conditions' : 'hint'} top={pultLayout(size.w, size.h, textScale()).map.y + 8} /> : null}
+      {size && !panel && (!assignment || event?.active) && banner ? <HintBar text={banner} testID={conditions.length ? 'shift-conditions' : 'hint'} top={pultLayout(size.w, size.h, textScale()).map.y + 8} /> : null}
       <Pressable style={styles.back} onPress={onBack} accessibilityRole="button" testID="map-back">
         <Txt style={styles.backText}>{`‹ ${T.common.back}`}</Txt>
       </Pressable>
