@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PULT } from '../../src/art/pult.gen';
 import { STATION_ART } from '../../src/art/station.gen';
-import { callLayout, pictureRect } from '../../src/scenes/call/layout';
+import { callLayout, callPortrait, pictureRect } from '../../src/scenes/call/layout';
 import { ITEMS, stationLayout } from '../../src/scenes/station/layout';
 import { TEXT_SCALES } from '../../src/ui/textScale';
 import { applyMatrix, pultLayout, quadMatrix, type Rect } from '../../src/scenes/pult/layout';
@@ -36,6 +36,9 @@ describe('паспорта кадров', () => {
   test('звонящие: отпечатки картинок; люди — Rocketbox закреплённой ревизии под MIT', () => {
     const p = json('assets/scenes/callers.json');
     const src = json('tools/people/sources.json');
+    const [w, h] = p.made.size;
+    expect(w / h).toBe(9 / 8);
+    expect(w).toBeGreaterThanOrEqual(810);
     expect(p.rocketbox.commit).toBe(src.commit);
     expect(readFileSync(join(root, 'assets/licenses/rocketbox-LICENSE.md'), 'utf8')).toContain('MIT License');
     for (const c of Object.values(p.callers as Record<string, { file: string; sha256: string; avatar: string }>)) {
@@ -215,6 +218,17 @@ describe('разговор', () => {
       expect(L.picture.h).toBeGreaterThan(h * 0.3);
     });
   }
+  test('360 × 640, крупный текст: портрет над репликой и слева от вопроса', () => {
+    const scale = 1.3;
+    const L = callLayout(360, 640, scale);
+    const { clip, pic, whoX } = callPortrait(L.picture, scale);
+    expect(clip.x + clip.w).toBeLessThan(whoX);
+    expect(clip.y + clip.h).toBeLessThan(L.picture.h - 3 * 20 * scale - 16 - 14);
+    expect(pic.h).toBeGreaterThanOrEqual(clip.h);
+    expect(L.rows).toBeGreaterThanOrEqual(2);
+    expect(L.forms[0].y - L.questions[0].y).toBeGreaterThan(160);
+  });
+
   // картинка звонящего закрывает окно целиком, по ширине — посередине, по высоте — от верха кадра: лишнее срезается
   // снизу, и голова подростка в низком окне цела (отделка кадров, 0.24.0)
   for (const [w, h] of PHONES) for (const s of TEXT_SCALES) {
@@ -225,7 +239,7 @@ describe('разговор', () => {
       expect(r.x).toBeLessThanOrEqual(box.x + 0.01);
       expect(r.x + r.w).toBeGreaterThanOrEqual(box.x + box.w - 0.01);
       expect(r.y + r.h).toBeGreaterThanOrEqual(box.y + box.h - 0.01);
-      expect(Math.abs(r.w / r.h - 1080 / 960)).toBeLessThan(1e-9);
+      expect(Math.abs(r.w / r.h - 9 / 8)).toBeLessThan(1e-9);
       expect(Math.abs((r.x - box.x) + (r.x + r.w - box.x - box.w))).toBeLessThan(1e-6);
     });
   }

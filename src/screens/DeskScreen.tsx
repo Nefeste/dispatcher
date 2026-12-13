@@ -2,6 +2,7 @@
 // Эталонный кадр для сравнения стеков (uprava#121); со сменой (П5) экраны оживут.
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { UI } from '../scenes/palette';
 import { T } from '../i18n';
 import { DeskView } from '../scenes/desk/DeskView';
 import { Button, Txt } from '../ui/kit';
@@ -24,9 +25,9 @@ export function DeskScreen({ onBack }: { onBack: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#1f272c' },
+  root: { flex: 1, backgroundColor: UI.bg },
   bar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8 },
-  title: { flex: 1, color: '#e6e9e4', fontWeight: '600' },
-  fps: { color: '#d2bd84' },
-  hint: { position: 'absolute', bottom: 18, left: 0, right: 0, textAlign: 'center', color: '#c9d0cc' },
+  title: { flex: 1, color: UI.text, fontWeight: '600' },
+  fps: { color: UI.amber },
+  hint: { position: 'absolute', bottom: 18, left: 0, right: 0, textAlign: 'center', color: UI.dim },
 });

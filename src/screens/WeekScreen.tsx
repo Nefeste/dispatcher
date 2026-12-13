@@ -91,13 +91,26 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
         const complete = st ? stationView(st, DB, w.id).complete : false;
         const locked = Boolean(st?.started || started || saved.some(x => weekOfShift(x.setup) === w.id));
         const rows = best ? weekRows(best, DB, w.id, level, st?.done) : [];
-        const next = rows.find(r => r.open && (level === 'expert' || !r.best))?.id;
+        // После «Неделя заново» лучшие итоги сохраняются. Полоса показывает только текущую неделю.
+        const finished = new Set(st?.done);
+        const next = rows.find(r => saved.some(x => x.setup === r.id && x.level === level))?.id
+          ?? rows.find(r => r.open && !finished.has(r.id))?.id;
         return (
           <View key={w.id} style={styles.week} testID={`week-section-${w.id}`}>
             <View>
               <Txt title style={styles.title}>{w.title}</Txt>
               {district ? <Txt dim>{district}</Txt> : null}
             </View>
+            {open && st && rows.length ? (
+              <View style={styles.progress} testID={`week-${tag}progress`}>
+                <Txt style={styles.progressText}>{T.week.progress(finished.size, rows.length)}</Txt>
+                <View style={styles.track}>
+                  {rows.map(r => (
+                    <View key={r.id} style={[styles.segment, finished.has(r.id) ? styles.completed : r.id === next && styles.upcoming]} />
+                  ))}
+                </View>
+              </View>
+            ) : null}
             {!open ? <Txt dim testID={`week-${tag}locked`}>{T.week.weekLocked(weeks[i - 1].title)}</Txt> : null}
             {open && st ? <LevelPicker level={level} expert={expert} locked={locked} busy={busy} onChange={value => void update(w.id, () => chooseWeekLevel(w.id, value))} testID={`week-${tag}level`} /> : null}
             {locked && !complete ? <Button label={T.weekEnd.again} kind="ghost" disabled={busy} onPress={() => askReset(w.id)} testID={`week-${tag}reset`} /> : null}
@@ -105,7 +118,7 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
             {started && !complete ? <Button label={T.week.station} kind="ghost" onPress={() => onStation(w.id)} testID={`week-station${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
             {rows.map(r => {
               const resume = saved.some(x => x.setup === r.id && x.level === level);
-              const done = level === 'expert' && st?.done.includes(r.id);
+              const done = level === 'expert' && finished.has(r.id);
               return (
                 <Row
                   key={r.id}
@@ -114,11 +127,12 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
                   label={resume ? [T.level.resume, r.day, T.pult.clock(r.from), T.level.name[level]].join(' · ') : done ? [r.day, T.level.expertDone].join(' · ') : T.week.label(r.n, r.day, r.open)}
                   testID={`week-${tag}${r.n}`}
                   style={[styles.row, r.id === next && styles.next]}>
-                  <View style={[styles.no, r.best ? styles.noDone : r.id === next ? styles.noNext : null]}>
-                    <Txt style={[styles.noText, r.id === next && styles.noTextNext]}>{r.best ? '✓' : String(r.n)}</Txt>
+                  <View style={[styles.no, r.id === next ? styles.noNext : finished.has(r.id) ? styles.noDone : null]}>
+                    <Txt style={[styles.noText, r.id === next && styles.noTextNext]}>{finished.has(r.id) ? '✓' : String(r.n)}</Txt>
                   </View>
                   <View style={styles.rowText}>
-                    <Txt style={styles.head}>{T.week.name(r.day, T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
+                    <Txt style={styles.head}>{r.day}</Txt>
+                    <Txt style={styles.hours}>{T.week.hours(T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
                     <Txt dim style={styles.what}>{r.what}</Txt>
                     {r.best ? <Txt style={styles.best}>{T.week.best(r.best.inNorm, r.best.emergency)}</Txt> : null}
                     {resume || done || (!r.open && open) ? <Txt dim style={styles.lockedText}>{resume ? [T.level.resume, T.level.name[level]].join(' · ') : done ? T.level.expertDone : T.week.locked(r.n - 1)}</Txt> : null}
@@ -232,13 +246,20 @@ const styles = StyleSheet.create({
   stepSign: { fontSize: S.lead, lineHeight: 26 },
   title: { fontSize: S.title, lineHeight: 36, marginTop: G.m },
   week: { gap: G.m },
+  progress: { gap: G.xs },
+  progressText: { fontSize: S.small, lineHeight: 20, color: UI.dim },
+  track: { flexDirection: 'row', gap: G.xs },
+  segment: { flex: 1, height: 5, borderRadius: 2, backgroundColor: UI.line },
+  completed: { backgroundColor: UI.green },
+  upcoming: { backgroundColor: UI.amber },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: G.m },
   next: { borderColor: UI.amber },
   no: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: UI.line, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  noDone: { borderColor: UI.green, backgroundColor: 'rgba(127,179,163,0.16)' },
+  noDone: { borderColor: UI.green, backgroundColor: 'rgba(145,226,201,0.16)' },
   noNext: { borderColor: UI.amber, backgroundColor: UI.amber },
   noText: { fontSize: 14, lineHeight: 18, fontWeight: '600', color: UI.text },
   noTextNext: { color: UI.bg },
+  hours: { fontSize: S.small, lineHeight: 20, fontWeight: '600', color: UI.green },
   rowText: { flex: 1, gap: 3 },
   free: { gap: G.s },
   locked: { opacity: 0.5 },

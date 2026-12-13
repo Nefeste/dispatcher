@@ -10,7 +10,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { Shift, ShiftCtx } from '../engine/shift';
 import { T } from '../i18n';
 import { textScale } from '../ui/textScale';
-import { SCENE, UI } from '../scenes/palette';
+import { GLASS, SCENE, UI } from '../scenes/palette';
 import { appendVisits, useVisits } from '../scenes/pult/useVisits';
 import { CrewLayer } from '../scenes/pult/CrewLayer';
 import { pultLayout } from '../scenes/pult/layout';
@@ -289,6 +289,6 @@ const styles = StyleSheet.create({
   districtText: { color: UI.text },
   lead: { color: UI.text },
   result: { color: UI.text, fontFamily: FONTS.body, fontSize: 13, lineHeight: 19 },
-  badge: { position: 'absolute', top: 64, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(20,26,31,0.82)' },
-  badgeText: { color: '#e6e9e4', fontSize: 13, fontFamily: FONTS.medium },
+  badge: { position: 'absolute', top: 64, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: GLASS.window },
+  badgeText: { color: UI.text, fontSize: 13, fontFamily: FONTS.medium },
 });

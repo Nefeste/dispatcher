@@ -31,6 +31,7 @@ export interface PanelProps {
   conditions?: string;
   returnTo?: string | null;
   lead?: string;
+  hint?: React.ReactNode;
   rows: PanelRow[];
   empty?: string;
   /** строка внизу мелко: «повезут в предложенную через 1:30» */
@@ -43,7 +44,7 @@ export function ProgramPanel(props: PanelProps) {
   return <PanelBody key={props.testID} {...props} />;
 }
 
-function PanelBody({ compact, title, lead, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
+function PanelBody({ compact, title, lead, hint, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
   const list = useRef<ScrollView>(null);
   const [details, setDetails] = useState(false);
   const anchor = useRef(returnTo);
@@ -61,6 +62,7 @@ function PanelBody({ compact, title, lead, rows, empty, note, actions, testID, r
         ) : null}
       </View>
       <ScrollView persistentScrollbar ref={list} style={styles.list} contentContainerStyle={styles.listIn}>
+        {hint}
         {details && conditions ? <Txt style={styles.note} testID="panel-weather">{conditions}</Txt> : null}
         {lead ? <Txt style={styles.lead}>{lead}</Txt> : null}
         {!rows.length && empty ? <Txt style={styles.empty}>{empty}</Txt> : null}
@@ -72,10 +74,10 @@ function PanelBody({ compact, title, lead, rows, empty, note, actions, testID, r
             requestAnimationFrame(() => list.current?.scrollTo({ y, animated: false }));
           }} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, compact && styles.shortRow, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
             <View style={styles.rowText}>
-              <Txt style={styles.text}>{r.text}</Txt>
+              <Txt style={[styles.text, r.disabled && styles.muted]}>{r.text}</Txt>
               {r.sub ? <Txt style={styles.sub}>{r.sub}</Txt> : null}
             </View>
-            {r.mark ? <Txt style={styles.mark}>{r.mark}</Txt> : null}
+            {r.mark ? <Txt style={[styles.mark, r.disabled && styles.muted]}>{r.mark}</Txt> : null}
           </Press>
         ))}
       </ScrollView>
@@ -111,7 +113,8 @@ const styles = StyleSheet.create({
   empty: { color: UI.dim, fontSize: 13 },
   row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: R.card, backgroundColor: GLASS.panel, borderWidth: 1, borderColor: UI.line },
   pressed: { backgroundColor: GLASS.pressed },
-  disabled: { opacity: 0.5 },
+  disabled: { backgroundColor: UI.bg, borderStyle: 'dashed' },
+  muted: { color: UI.dim },
   rowText: { flex: 1, gap: 2 },
   text: { color: UI.text, fontSize: 14, lineHeight: 19, fontFamily: FONTS.medium },
   sub: { color: UI.dim, fontSize: 12, lineHeight: 17 },

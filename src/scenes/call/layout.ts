@@ -14,15 +14,15 @@ export interface CallLayout {
   rows: number;
   /** полоса вкладок групп вопросов */
   tabs: Rect;
-  /** восемь мест под вопросы группы: два столбца, четыре ряда */
+  /** места под вопросы группы до прокрутки */
   questions: Rect[];
   /** где список бригад после решения — на месте вкладок и вопросов */
   choice: Rect;
   forms: Rect[];
 }
 
-/** Картинка звонящего — 1080 × 960 (blender/caller.py); на длинном экране обрезается по бокам («cover»). */
-const PICTURE_ASPECT = 960 / 1080;
+/** Картинка звонящего — 9 : 8 (blender/caller.py); на длинном экране обрезается по бокам («cover»). */
+const PICTURE_ASPECT = 8 / 9;
 const GAP = 6;
 const TAP_MIN = 44;
 const HEAD_MIN = 34;
@@ -35,10 +35,18 @@ export function callLayout(width: number, height: number, s = 1): CallLayout {
   const bottom = height - 14;
   const formY = bottom - TAP - 10;
   const fieldStep = Math.round(22 * s);
-  const tabsY = formY - GAP * 2 - (TAP * 4 + GAP * 3) - GAP - TAP;
+  // Речь занимает до трёх строк, вопрос — до двух. Если высоты не хватает,
+  // оставляем меньше рядов в прокручиваемом опроснике.
+  const minPicture = Math.ceil(108 * s + 58);
+  const room = formY - GAP * 3 - TAP - HEAD - 2 - 2 * fieldStep - minPicture;
+  const gridRows = Math.min(4, Math.max(2, Math.floor(room / (TAP + GAP))));
+  const idealHeight = Math.max(height * 0.31, Math.min(width * PICTURE_ASPECT, height * 0.33));
+  const topLimit = idealHeight + HEAD + 2 + 2 * fieldStep + GAP * 2 + TAP;
+  const gridTop = Math.min(formY - GAP - gridRows * (TAP + GAP), gridRows < 4 ? topLimit : height);
+  const tabsY = gridTop - GAP - TAP;
   // картинка звонящего — сколько осталось над карточкой; с крупным текстом в карточке должны остаться хотя бы повод и
   // ответ — тогда картинка ниже, но не меньше пятой части экрана
-  const ph = Math.max(height * 0.2, Math.min(Math.max(height * 0.31, Math.min(width * PICTURE_ASPECT, height * 0.33)), tabsY - GAP - HEAD - 2 - 2 * fieldStep));
+  const ph = Math.max(height * 0.2, Math.min(idealHeight, tabsY - GAP - HEAD - 2 - 2 * fieldStep));
   const picture = { x: 0, y: 0, w: width, h: ph };
   const monitor = { x: 6, y: ph - 6, w: width - 12, h: height - ph };
   const screen = { x: monitor.x + 8, y: monitor.y + 8, w: monitor.w - 16, h: monitor.h - 16 };
@@ -47,23 +55,33 @@ export function callLayout(width: number, height: number, s = 1): CallLayout {
   const fw = (inner.w - GAP * 2) / 3;
   for (let i = 0; i < 3; i++) forms.push({ x: inner.x + i * (fw + GAP), y: formY, w: fw, h: TAP });
   const qw = (inner.w - GAP) / 2;
-  const gridTop = formY - GAP * 2 - (TAP * 4 + GAP * 3);
   const questions: Rect[] = [];
-  for (let i = 0; i < 8; i++) questions.push({ x: inner.x + (i % 2) * (qw + GAP), y: gridTop + Math.floor(i / 2) * (TAP + GAP), w: qw, h: TAP });
-  const tabs = { x: inner.x, y: gridTop - GAP - TAP, w: inner.w, h: TAP };
+  for (let i = 0; i < gridRows * 2; i++) questions.push({ x: inner.x + (i % 2) * (qw + GAP), y: gridTop + Math.floor(i / 2) * (TAP + GAP), w: qw, h: TAP });
+  const tabs = { x: inner.x, y: tabsY, w: inner.w, h: TAP };
   const fields = { x: screen.x, y: screen.y + HEAD, w: screen.w, h: Math.max(fieldStep, tabs.y - GAP - screen.y - HEAD) };
   const rows = Math.max(1, Math.floor(fields.h / fieldStep));
   const choice = { x: screen.x, y: tabs.y, w: screen.w, h: formY - GAP - tabs.y };
   return { picture, monitor, screen, fields, fieldStep, rows, tabs, questions, choice, forms };
 }
 
-/** Где рисовать картинку звонящего 1080 × 960, чтобы она закрыла окно `box` целиком: по ширине — посередине, по высоте
+/** Где рисовать картинку звонящего с отношением сторон 9 : 8, чтобы она закрыла окно `box` целиком: по ширине — посередине, по высоте
  *  — от верха кадра. Лишнее срезается снизу, а не поровну сверху и снизу («cover»): голова у кадров — в верхней трети,
  *  и на низком окне (маленький экран, крупный текст) её не срезает. */
 export function pictureRect(box: Rect): Rect {
-  const k = Math.max(box.w / 1080, box.h / 960);
-  const w = 1080 * k, h = 960 * k;
+  const w = Math.max(box.w, box.h / PICTURE_ASPECT);
+  const h = w * PICTURE_ASPECT;
   return { x: box.x + (box.w - w) / 2, y: box.y, w, h };
+}
+
+/** На низком экране крупный ответ закрыл бы лицо. Отводим под портрет отдельное
+ *  место слева от вопроса, над самой длинной репликой из трёх строк. */
+export function callPortrait(box: Rect, scale: number) {
+  const compact = box.h < box.w * 0.64 && scale > 1;
+  const clip = compact
+    ? { x: 12, y: 6, w: Math.round(box.w * 0.32), h: Math.min(box.w * 0.35, box.h - 60 * scale - 42) }
+    : box;
+  const pic = pictureRect(compact ? { ...clip, h: clip.h * 1.45 } : clip);
+  return { clip, pic, whoX: compact ? clip.x + clip.w + 12 : 16, compact };
 }
 
 /** Строки текста не шире `max` по мерке `measure` — переносом по словам; длинное слово режется. */

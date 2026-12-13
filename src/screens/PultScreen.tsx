@@ -14,6 +14,7 @@ import { CLINIC_HOURS } from '../engine/rules';
 import { status, visitAt } from '../state/clinicLife';
 import { clinicOpen, crewOptions, type Shift, type ShiftCtx } from '../engine/shift';
 import { districtHit, town } from '../map/districts';
+import { GLASS, UI } from '../scenes/palette';
 import { T } from '../i18n';
 import { textScale } from '../ui/textScale';
 import { appendVisits, useVisits } from '../scenes/pult/useVisits';
@@ -412,6 +413,6 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#101315' },
-  back: { position: 'absolute', right: 8, bottom: 6, minHeight: 30, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 15, backgroundColor: 'rgba(20,26,31,0.82)', borderWidth: 1, borderColor: '#2c3842' },
-  backText: { color: '#e6e9e4', fontSize: 13, fontFamily: FONTS.medium },
+  back: { position: 'absolute', right: 8, bottom: 6, minHeight: 30, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 15, backgroundColor: GLASS.window, borderWidth: 1, borderColor: UI.line },
+  backText: { color: UI.text, fontSize: 13, fontFamily: FONTS.medium },
 });

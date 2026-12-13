@@ -9,7 +9,7 @@ import { SCENE } from '../scenes/palette';
 
 export const HALL = require('../../assets/scenes/title-hall.jpg');
 
-export function Backdrop({ blur = 14, dim = 0.62 }: { blur?: number; dim?: number }) {
+export function Backdrop({ blur = 14, dim = 0.68 }: { blur?: number; dim?: number }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const hall = useSkiaImage(HALL);
   return (
@@ -23,7 +23,7 @@ export function Backdrop({ blur = 14, dim = 0.62 }: { blur?: number; dim?: numbe
             </Image>
           ) : null}
           <Rect x={0} y={0} width={size.w} height={size.h}>
-            <LinearGradient start={vec(0, 0)} end={vec(0, size.h)} colors={[`rgba(14,18,21,${dim})`, `rgba(14,18,21,${Math.min(1, dim + 0.22)})`]} />
+            <LinearGradient start={vec(0, 0)} end={vec(0, size.h)} colors={[`rgba(7,33,34,${dim})`, `rgba(7,33,34,${Math.min(1, dim + 0.22)})`]} />
           </Rect>
         </Canvas>
       ) : null}

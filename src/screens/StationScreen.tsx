@@ -17,20 +17,21 @@ import { type Choice, type StationView, stationView } from '../state/stationView
 import { Dialog, type DialogSpec } from '../ui/dialog';
 import { Button, Txt } from '../ui/kit';
 import { useTextScale } from '../ui/textScale';
-import { SCENE, UI } from '../scenes/palette';
+import { DESK, UI } from '../scenes/palette';
 
 /** Нижняя полоса с подсказкой и кнопками, точки экрана. */
 const FOOT_MIN = 180;
 const HEAD_MIN = 64;
 
 export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: string; onWeek: () => void; onNext: (shiftId: string) => void; onWeekEnd: () => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   // шапка и низ с кнопками — выше с крупным текстом (§12 геймдизайна; срез, С8б); надписи на предметах сцены — нет:
   // их текст целиком — в окне по касанию предмета, а оно растёт
   const k = useTextScale();
   const FOOT = Math.round(FOOT_MIN * k);
   const isLaterWeek = week !== firstWeek();
-  const HEAD = Math.round((HEAD_MIN + (isLaterWeek ? 20 : 0)) * k);
+  const headMin = Math.round((HEAD_MIN + (isLaterWeek ? 20 : 0)) * k);
+  const [sceneH, setSceneH] = useState(0);
   const [view, setView] = useState<StationView | null>(null);
   const [open, setOpen] = useState<StationItem | 'shop' | null>(null);
   // какие бригады в заказе укладок; null — по умолчанию: те, что выходят на следующую смену
@@ -151,16 +152,18 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
     );
   }
 
-  const sceneH = height - HEAD - FOOT;
   return (
     <View style={styles.root} testID="station">
-      <View style={[styles.head, { height: HEAD }]}>
+      <View style={[styles.head, { minHeight: headMin }]}>
         {isLaterWeek ? <Txt dim testID="station-week-title">{DB.weeks[week].title}</Txt> : null}
         <Txt style={styles.title}>{view.letter ? S.title(view.letter.n) : S.titleWeek}</Txt>
         <Txt style={styles.fund} testID="station-fund">{S.fund(view.fund, view.left, view.num.decisions)}</Txt>
       </View>
-      <StationScene width={width} height={sceneH} view={view} onItem={setOpen} />
-      <View style={[styles.foot, { height: FOOT }]}>
+      <View style={styles.scene} onLayout={e => setSceneH(e.nativeEvent.layout.height)}>
+        {sceneH > 0 ? <StationScene width={width} height={sceneH} view={view} onItem={setOpen} /> : null}
+        {panel ? <View style={[styles.panel, { maxHeight: sceneH }]}>{panel}</View> : null}
+      </View>
+      <View style={[styles.foot, { minHeight: FOOT }]}>
         {view.next ? <Button label={S.shopButton} kind="onDark" onPress={() => setOpen('shop')} testID="station-shop" /> : null}
         <Txt style={styles.hint}>{S.hint}</Txt>
         <View style={styles.buttons}>
@@ -172,20 +175,20 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
           ) : null}
         </View>
       </View>
-      {panel ? <View style={[styles.panel, { bottom: FOOT, maxHeight: sceneH * 0.8 }]}>{panel}</View> : null}
       <Dialog spec={dialog} onClose={() => setDialog(null)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: SCENE.hallTop },
-  head: { paddingHorizontal: 16, justifyContent: 'center', gap: 2 },
+  root: { flex: 1, backgroundColor: UI.bg },
+  scene: { flex: 1, overflow: 'hidden' },
+  head: { paddingVertical: 7, backgroundColor: DESK.bg, borderBottomWidth: 1, borderBottomColor: DESK.rule, paddingHorizontal: 16, justifyContent: 'center', gap: 2 },
   title: { color: UI.text, fontSize: 16, fontWeight: '600' },
   fund: { color: UI.amber, fontSize: 14 },
-  foot: { paddingHorizontal: 16, paddingTop: 10, gap: 10 },
+  foot: { borderTopWidth: 1, borderTopColor: DESK.rule, paddingHorizontal: 16, paddingTop: 10, gap: 10 },
   hint: { color: UI.dim, fontSize: 13, textAlign: 'center' },
   buttons: { flexDirection: 'row', gap: 10 },
   button: { flex: 1 },
-  panel: { position: 'absolute', left: 0, right: 0 },
+  panel: { position: 'absolute', bottom: 0, left: 0, right: 0 },
 });

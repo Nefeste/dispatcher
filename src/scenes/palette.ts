@@ -5,37 +5,37 @@ import { C } from '../ui/theme';
 
 /** Программа диспетчерской на мониторе. */
 export const UI = {
-  bg: '#141a1f',
-  panel: '#1d252c',
-  line: '#2c3842',
-  text: '#e6e9e4',
-  dim: '#93a0a6',
-  red: '#e5566a',
-  green: '#7fb3a3',
-  amber: '#d2bd84',
-  blue: '#7ea6c9',
+  bg: '#081f21',
+  panel: '#113735',
+  line: '#37615f',
+  text: '#f2f7f4',
+  dim: '#bbd2cd',
+  red: '#ff8491',
+  green: '#91e2c9',
+  amber: '#f2d28a',
+  blue: '#97c9ed',
 } as const;
 
 /** Стекло программы (docs/13-art.md, §7): окна и панели поверх зала и карты — полупрозрачные, с тонкой линией. */
 export const GLASS = {
   /** окно поверх картинки зала */
-  window: 'rgba(20,26,31,0.88)',
+  window: 'rgba(8,31,33,0.96)',
   /** строка и карточка внутри окна или прямо на фоне */
-  panel: 'rgba(29,37,44,0.86)',
+  panel: 'rgba(17,55,53,0.93)',
   /** под пальцем */
-  pressed: 'rgba(44,56,66,0.95)',
+  pressed: 'rgba(28,78,75,0.98)',
   /** светлая кромка стекла сверху */
-  edge: 'rgba(230,233,228,0.10)',
+  edge: 'rgba(174,231,219,0.35)',
   /** затемнение под окном поверх сцены */
-  scrim: 'rgba(8,11,13,0.55)',
+  scrim: 'rgba(3,14,16,0.62)',
 } as const;
 
 /** Форма вызова: цвет и буква — цвет никогда не единственный знак (docs/08-game-design.md, §11). */
 export const FORM = { emergency: UI.red, urgent: UI.amber } as const;
 
 export const SCENE = {
-  hallTop: '#0e1215',
-  hallBottom: '#1a2024',
+  hallTop: '#071a1c',
+  hallBottom: '#0d302f',
   partition: COLORS.partition,
   partitionShade: '#28342d',
   bezel: '#14171a',
