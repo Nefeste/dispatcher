@@ -33,6 +33,7 @@ const [VW, VH, VS] = (process.env.E2E_VIEW ?? '412x915x2').split('x').map(Number
 mkdirSync(OUT, { recursive: true });
 
 const server = Bun.serve({
+  hostname: '127.0.0.1',
   port: 0,
   async fetch(req) {
     const path = new URL(req.url).pathname;
@@ -71,13 +72,15 @@ async function buttonsFit(p: Page, name: string): Promise<void> {
 }
 const snap = async (p: Page, name: string) => {
   // экран проявляется, части встают по очереди, числа итога досчитывают (src/ui/anim.tsx): снимок — когда всё встало
+  console.log('Снимок', name);
   await p.waitForTimeout(1100);
   await buttonsFit(p, name);
   return p.screenshot({ path: join(OUT, `${String(++shot).padStart(2, '0')}-${name}.png`) });
 };
 const see = async (p: Page, id: string, text?: string) => {
   const el = p.getByTestId(id);
-  await el.waitFor({ state: 'visible', timeout: id === 'insert' ? 65000 : 15000 });
+  // В новом окне при продолжении надо загрузить карту и воспроизвести команды до появления рации.
+  await el.waitFor({ state: 'visible', timeout: id === 'insert' || id === 'pult-radio' ? 65000 : 15000 });
   if (text !== undefined) {
     const got = (await el.innerText()).replace(/\s+/g, ' ');
     if (!got.includes(text)) throw new Error(`${id}: ждали «${text}», на экране «${got}»`);
@@ -85,17 +88,42 @@ const see = async (p: Page, id: string, text?: string) => {
   checks++;
 };
 
+// При уменьшении движения кадр исчезает сам через 1,5 с. Наблюдаем до нажатия,
+// чтобы даже на медленном рендере проверить именно кадр и автоматический переход к вводу.
+async function winterIntro(p: Page) {
+  const frame = await p.evaluateHandle(() => {
+    const result = { still: false, video: false };
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-testid="insert-still"]')) result.still = true;
+      if (document.querySelector('[data-testid="insert-video"]')) result.video = true;
+      if (document.querySelector('[data-testid="intro-go"]')) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return result;
+  });
+  await p.getByTestId('week-second-1').click();
+  await p.getByTestId('intro-go').waitFor({ state: 'visible', timeout: 65000 });
+  const { still, video } = await frame.jsonValue();
+  await frame.dispose();
+  if (!still || video) throw new Error('Вместо короткого кадра при уменьшении движения показан другой экран');
+  checks++;
+}
+
+async function controls(p: Page) {
+  return new Set(await p.locator('[data-testid]:visible').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-testid'))));
+}
+
 // Короткая смена без снимков. Все звонки обслуживаются, иначе смена не закроется.
 async function finishShortShift(p: Page): Promise<void> {
   const by = (id: string) => p.getByTestId(id).first();
   const visible = (id: string) => by(id).isVisible();
   const tap = (id: string) => by(id).click({ timeout: 5000 }).catch(() => {});
   // Программная отрисовка карты в Chromium замедляет нажатия. Проверяем продвижение смены.
-  const deadline = Date.now() + 360_000;
+  const deadline = Date.now() + 600_000;
   let lastStep = Date.now();
   let previous = '';
   while (Date.now() < deadline) {
-    const shown = new Set(await p.locator('[data-testid]:visible').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-testid'))));
+    const shown = await controls(p);
     if (shown.has('end')) break;
     const step = await p.evaluate(key => {
       const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
@@ -148,7 +176,7 @@ try {
   {
     const locked = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VS });
     locked.on('pageerror', e => errors.push(e.message));
-    await locked.goto(`http://localhost:${server.port}/?campaign=locked`);
+    await locked.goto(`http://127.0.0.1:${server.port}/?campaign=locked`);
     await locked.getByTestId('title-start').click();
     await see(locked, 'week-1', 'Понедельник');
     await see(locked, 'week-second-purchase', 'О продолжении');
@@ -179,7 +207,7 @@ try {
   {
     const levels = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VS });
     levels.on('pageerror', e => errors.push(e.message));
-    await levels.goto(`http://localhost:${server.port}/?pace=30&seed=7`);
+    await levels.goto(`http://127.0.0.1:${server.port}/?pace=30&seed=7`);
     await levels.evaluate(({ rows, key }) => {
       for (const [k, value] of Object.entries(rows)) localStorage.setItem(k, value);
       localStorage.setItem(key, JSON.stringify({ autopause: false, lessMotion: true }));
@@ -197,9 +225,7 @@ try {
       await levels.getByTestId('week-second-level').click();
       await seeLevel(name);
     }
-    await levels.getByTestId('week-second-1').click();
-    await see(levels, 'insert');
-    await levels.getByTestId('insert').click();
+    await winterIntro(levels);
     await levels.getByTestId('intro-go').click();
     await see(levels, 'pult');
     await finishShortShift(levels);
@@ -219,9 +245,7 @@ try {
       await levels.getByTestId('week-second-level').click();
       await seeLevel(name);
     }
-    await levels.getByTestId('week-second-1').click();
-    await see(levels, 'insert');
-    await levels.getByTestId('insert').click();
+    await winterIntro(levels);
     await levels.getByTestId('intro-go').click();
     await levels.getByTestId('pult-clock').click();
     if (!(await levels.getByTestId('pult-speed').getAttribute('aria-label'))?.includes('пауза')) throw new Error('у «Эксперта» не работает ручная пауза');
@@ -247,7 +271,7 @@ try {
   // часы смены — в 20 раз быстрее ×1: смена проходится за минуты (src/state/session.ts, setPace)
   // «Замер» — короткий (bench=quick): сцены по секунде, десять поисков
   // зерно 2: первый звонок потока учебной смены — из дома, и подъезд закрыт (срез, С4): «как пройти» сценарий не спрашивает
-  await page.goto(`http://localhost:${server.port}/?pace=20&bench=quick&seed=2`);
+  await page.goto(`http://127.0.0.1:${server.port}/?pace=20&bench=quick&seed=2`);
 
   await see(page, 'title-name', 'Диспетчер 03');
   await see(page, 'title-not-training', 'Это игра. Если нужна помощь');
@@ -370,7 +394,7 @@ try {
   await snap(page, 'pult-crews');
 
   // дальше — вся смена до конца: звонки, ожидание, доклады бригад, выбор больницы (часы ускорены: ?pace=)
-  const visible = async (id: string) => (await page.getByTestId(id).count()) > 0 && page.getByTestId(id).first().isVisible();
+  const visible = (id: string) => page.getByTestId(id).first().isVisible();
   // экран живой: часы идут, строки пересобираются — касание, которое не успело, просто повторится на следующем шаге
   const tap = (id: string) => page.getByTestId(id).first().click({ timeout: 1500 }).then(() => true, () => false);
   let onsiteSave: string | null = null;
@@ -379,8 +403,11 @@ try {
   let landmarkChecked = false;
   let calls = 1, reports = 0, held = 0, picked = 0, shotReport = false, shotWaiting = false, dialed = 0, lastTile = 0, snags = 0;
   for (let i = 0; i < 3000; i++) {
-    if (await visible('end')) break;
-    const snag = (await visible('snag-door')) ? 'door' : (await visible('snag-address')) ? 'address' : (await visible('snag-victim')) ? 'victim' : null;
+    // Для выбора следующего действия читаем один кадр. После нажатия проверяем уже новое состояние.
+    const shown = await controls(page);
+    if (shown.has('end')) break;
+    if (i % 50 === 0) console.log('Пульт', { calls, reports, held, dialed, snags });
+    const snag = shown.has('snag-door') ? 'door' : shown.has('snag-address') ? 'address' : shown.has('snag-victim') ? 'victim' : null;
     if (snag) {
       // Сначала снимаем просьбу, затем сохраняем ответ. Сцену у подъезда проверим на паузе.
       if ((await speed()) !== 'пауза') await tap('pult-clock');
@@ -400,21 +427,21 @@ try {
           onsiteSave = await page.evaluate(key => localStorage.getItem(key), KEYS.current);
         }
       }
-    } else if (await visible('ask-own')) {
+    } else if (shown.has('ask-own')) {
       await tap('ask-own');
-    } else if (await visible('crew-card-close')) {
+    } else if (shown.has('crew-card-close')) {
       await tap('crew-card-close');
-    } else if (await visible('report')) {
+    } else if (shown.has('report')) {
       if (!shotReport) { await snap(page, 'report'); shotReport = true; }
       if (await tap('report-h-0')) reports++;
-    } else if (await visible('call-crews')) {
+    } else if (shown.has('call-crews')) {
       // Один раз оставляем вызов ждать для проверки перезвона. Повторный звонок открывает
       // выбор бригады сразу, без новой формы и без увеличения calls.
-      if ((!held && calls === 3) || !(await visible('call-crew-0'))) { if (await tap('call-hold')) held++; }
+      if ((!held && calls === 3) || !shown.has('call-crew-0')) { if (await tap('call-hold')) held++; }
       else await tap('call-crew-0');
-    } else if (await visible('call')) {
-      await tap('call-q-q.conscious');
-      await tap('call-q-q.breathing');
+    } else if (shown.has('call')) {
+      if (shown.has('call-q-q.conscious')) await tap('call-q-q.conscious');
+      if (shown.has('call-q-q.breathing')) await tap('call-q-q.breathing');
       if (calls === 1 && !addressChecked) {
         await see(page, 'hint', 'Спросите адрес');
         await page.getByTestId('call-form-urgent').click();
@@ -443,9 +470,9 @@ try {
         if (calls >= 3) flowAddressChecked = true;
       }
       if (await tap(calls % 2 ? 'call-form-urgent' : 'call-form-emergency')) calls++;
-    } else if (await visible('insert')) {
+    } else if (shown.has('insert')) {
       await page.waitForTimeout(200);
-    } else if (await visible('crews')) {
+    } else if (shown.has('crews')) {
       if (!shotWaiting) { await snap(page, 'pult-waiting'); shotWaiting = true; }
       // первый раз — перезвонить ждущему (игра владельца 22.11.2026): разговор открывается снова
       if (!dialed && (await visible('crews-dial')) && (await tap('crews-dial'))) {
@@ -464,7 +491,7 @@ try {
         await tap('crews-close');
       } else if (await visible('crews-0')) { if (await tap('crews-0')) picked++; }
       else await tap('crews-close');
-    } else if (await visible('pult')) {
+    } else if (shown.has('pult')) {
       const now = await speed();
       if ((await line()) > 0) await tap('pult-phone');
       // перезвонить ждущему можно только на свободной линии: часы на паузу — новый звонок не придёт, пока окно открывается
@@ -486,12 +513,13 @@ try {
   // После ответа снимается автопауза. При ×20 новый доклад может прервать вставку ещё до
   // касания рации. Открываем фактическое сохранение в отдельном окне, без ускорения и на паузе.
   if (!snags || !onsiteSave) throw new Error('Нет сохранения после ответа у подъезда');
+  console.log('Итог смены. Проверяем рацию из сохранения у подъезда');
   const onsite = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VS });
   onsite.on('pageerror', e => errors.push(e.message));
   onsite.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   try {
     await onsite.addInitScript(({ key, raw }) => localStorage.setItem(key, raw), { key: KEYS.current, raw: onsiteSave });
-    await onsite.goto(`http://localhost:${server.port}/`);
+    await onsite.goto(`http://127.0.0.1:${server.port}/`);
     await onsite.getByTestId('title-resume').click();
     await see(onsite, 'pult-radio');
     if (!(await onsite.getByTestId('pult-speed').getAttribute('aria-label'))?.includes('пауза')) throw new Error('Смена не на паузе');
@@ -508,6 +536,9 @@ try {
     await see(onsite, 'crew-card');
     await snap(onsite, 'crew-card-onsite');
     await onsite.getByTestId('crew-card-close').click();
+  } catch (error) {
+    await onsite.screenshot({ path: join(OUT, 'onsite-failure.png') }).catch(() => {});
+    throw error;
   } finally {
     await onsite.close();
   }
@@ -860,7 +891,7 @@ try {
       [KEYS.continuation]: JSON.stringify({ v: SAVE_V, setup, seed, t: s.t, log, flow: 2, addressRules: CURRENT_ADDRESS_RULES }),
       [KEYS.settings]: JSON.stringify({ textSize: 2, lessMotion: true, sound: false }),
     });
-    await queue.goto(`http://localhost:${server.port}/`);
+    await queue.goto(`http://127.0.0.1:${server.port}/`);
     await queue.getByTestId('title-resume').click();
     await see(queue, 'pult-queue');
     await queue.getByTestId('pult-queue').click();
@@ -957,6 +988,7 @@ try {
   await see(page, 'week-end', 'Вторая неделя');
   await see(page, 'week-end-7', 'Воскресенье, день');
   await snap(page, 'second-week-end');
+  await page.close();
 
   // граница ошибок (путь к 1.0, В1): заглавный экран падает при рисовании (`?crash=1`, один раз) — вместо пустого
   // экрана «Что-то пошло не так», ошибка — в журнале сбоев и в отчёте. Своя страница: ошибка в её консоли — та самая
@@ -965,7 +997,7 @@ try {
     const own: string[] = [];
     crash.on('console', m => { if (m.type() === 'error') own.push(m.text()); });
     crash.on('pageerror', e => own.push(String(e)));
-    await crash.goto(`http://localhost:${server.port}/?crash=1`);
+    await crash.goto(`http://127.0.0.1:${server.port}/?crash=1`);
     await see(crash, 'crash-screen', 'Что-то пошло не так');
     await snap(crash, 'crash');
     await crash.getByTestId('crash-report').click();
@@ -985,7 +1017,7 @@ try {
     const load = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 });
     load.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     load.on('pageerror', e => errors.push(String(e)));
-    await load.goto(`http://localhost:${server.port}/?loading=hold`);
+    await load.goto(`http://127.0.0.1:${server.port}/?loading=hold`);
     await load.getByTestId('title-start').click();
     await load.getByTestId('week-1').click();
     await see(load, 'loading-shift', 'Понедельник, утро');
