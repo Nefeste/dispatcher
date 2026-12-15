@@ -1,0 +1,304 @@
+{
+  "v": 8,
+  "setup": "shift.week-1",
+  "seed": 2,
+  "t": 3693083,
+  "log": [
+    {
+      "t": 20000,
+      "cmd": {
+        "c": "answer"
+      }
+    },
+    {
+      "t": 50000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.breathing"
+      }
+    },
+    {
+      "t": 65000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.age"
+      }
+    },
+    {
+      "t": 75000,
+      "cmd": {
+        "c": "form",
+        "form": "emergency"
+      }
+    },
+    {
+      "t": 85000,
+      "cmd": {
+        "c": "form",
+        "form": "emergency"
+      }
+    },
+    {
+      "t": 95000,
+      "cmd": {
+        "c": "send",
+        "call": "call.1",
+        "crew": "crew.1"
+      }
+    },
+    {
+      "t": 240000,
+      "cmd": {
+        "c": "answer"
+      }
+    },
+    {
+      "t": 270000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.conscious"
+      }
+    },
+    {
+      "t": 285000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.breathing"
+      }
+    },
+    {
+      "t": 300000,
+      "cmd": {
+        "c": "form",
+        "form": "urgent"
+      }
+    },
+    {
+      "t": 310000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.address"
+      }
+    },
+    {
+      "t": 325000,
+      "cmd": {
+        "c": "form",
+        "form": "urgent"
+      }
+    },
+    {
+      "t": 335000,
+      "cmd": {
+        "c": "send",
+        "call": "call.2",
+        "crew": "crew.4"
+      }
+    },
+    {
+      "t": 480000,
+      "cmd": {
+        "c": "answer"
+      }
+    },
+    {
+      "t": 510000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.conscious"
+      }
+    },
+    {
+      "t": 525000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.breathing"
+      }
+    },
+    {
+      "t": 540000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.landmark"
+      }
+    },
+    {
+      "t": 555000,
+      "cmd": {
+        "c": "form",
+        "form": "emergency"
+      }
+    },
+    {
+      "t": 565000,
+      "cmd": {
+        "c": "hold",
+        "call": "call.3"
+      }
+    },
+    {
+      "t": 1446637,
+      "cmd": {
+        "c": "answer"
+      }
+    },
+    {
+      "t": 1476637,
+      "cmd": {
+        "c": "send",
+        "call": "call.3",
+        "crew": "crew.5"
+      }
+    },
+    {
+      "t": 1623000,
+      "cmd": {
+        "c": "answer"
+      }
+    },
+    {
+      "t": 1643000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.conscious"
+      }
+    },
+    {
+      "t": 1658000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.breathing"
+      }
+    },
+    {
+      "t": 1673000,
+      "cmd": {
+        "c": "ask",
+        "q": "q.address"
+      }
+    },
+    {
+      "t": 1688000,
+      "cmd": {
+        "c": "form",
+        "form": "urgent"
+      }
+    },
+    {
+      "t": 1698000,
+      "cmd": {
+        "c": "hold",
+        "call": "call.4"
+      }
+    },
+    {
+      "t": 1698000,
+      "cmd": {
+        "c": "hospital",
+        "call": "call.1",
+        "hospital": "hosp.61"
+      }
+    },
+    {
+      "t": 2334960,
+      "cmd": {
+        "c": "dial",
+        "call": "call.4"
+      }
+    },
+    {
+      "t": 2394960,
+      "cmd": {
+        "c": "ask",
+        "q": "q.conscious"
+      }
+    },
+    {
+      "t": 2404960,
+      "cmd": {
+        "c": "ask",
+        "q": "q.breathing"
+      }
+    },
+    {
+      "t": 2414960,
+      "cmd": {
+        "c": "form",
+        "form": "emergency"
+      }
+    },
+    {
+      "t": 2424960,
+      "cmd": {
+        "c": "hold",
+        "call": "call.4"
+      }
+    },
+    {
+      "t": 3281128,
+      "cmd": {
+        "c": "answer"
+      }
+    },
+    {
+      "t": 3301128,
+      "cmd": {
+        "c": "ask",
+        "q": "q.conscious"
+      }
+    },
+    {
+      "t": 3316128,
+      "cmd": {
+        "c": "ask",
+        "q": "q.breathing"
+      }
+    },
+    {
+      "t": 3331128,
+      "cmd": {
+        "c": "ask",
+        "q": "q.address"
+      }
+    },
+    {
+      "t": 3346128,
+      "cmd": {
+        "c": "form",
+        "form": "urgent"
+      }
+    },
+    {
+      "t": 3356128,
+      "cmd": {
+        "c": "send",
+        "call": "call.5",
+        "crew": "crew.1"
+      }
+    },
+    {
+      "t": 3356128,
+      "cmd": {
+        "c": "answer"
+      }
+    },
+    {
+      "t": 3386128,
+      "cmd": {
+        "c": "send",
+        "call": "call.4",
+        "crew": "crew.1"
+      }
+    }
+  ],
+  "played": 121353,
+  "lineup": {
+    "extra": [],
+    "kits": {},
+    "trained": [],
+    "plus": [],
+    "stock": []
+  },
+  "flow": 6,
+  "addressRules": "clarify"
+}
