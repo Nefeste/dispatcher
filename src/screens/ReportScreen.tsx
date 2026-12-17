@@ -61,7 +61,7 @@ export function ReportScreen({ from, onBack }: { from: string; onBack: () => voi
       scrollID="report"
       footer={
         <View style={styles.footer}>
-          <View style={styles.half}><Button label={T.common.back} kind="ghost" onPress={onBack} testID="report-back" /></View>
+          <View style={styles.half}><Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="report-back" /></View>
           {WEB ? null : <View style={styles.half}><Button label={W.send} onPress={() => void send()} testID="report-send" /></View>}
         </View>
       }>

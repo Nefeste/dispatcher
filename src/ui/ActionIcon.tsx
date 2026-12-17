@@ -1,0 +1,24 @@
+import React from 'react';
+import { Image } from 'react-native';
+
+// tools/art/controls.ts. Значок дублирует действие, его название читает сама кнопка.
+const icons = {
+  headset: require('../../assets/controls/headset.png'),
+  settings: require('../../assets/controls/settings.png'),
+  info: require('../../assets/controls/info.png'),
+  desk: require('../../assets/controls/desk.png'),
+  pulse: require('../../assets/controls/pulse.png'),
+  map: require('../../assets/controls/map.png'),
+  back: require('../../assets/controls/back.png'),
+  clipboard: require('../../assets/controls/clipboard.png'),
+  clock: require('../../assets/controls/clock.png'),
+  van: require('../../assets/controls/van.png'),
+  camera: require('../../assets/controls/camera.png'),
+  again: require('../../assets/controls/again.png'),
+};
+
+export type ActionName = keyof typeof icons;
+
+export function ActionIcon({ name, size, color }: { name: ActionName; size: number; color?: string }) {
+  return <Image source={icons[name]} accessible={false} fadeDuration={0} style={{ width: size, height: size, tintColor: color }} />;
+}

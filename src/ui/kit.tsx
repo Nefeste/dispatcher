@@ -6,8 +6,9 @@ import React from 'react';
 import { ScrollView, type StyleProp, StyleSheet, Text, type TextStyle, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { tick } from '../audio/feedback';
-import { GLASS, UI } from '../scenes/palette';
+import { GLASS, KEY, UI } from '../scenes/palette';
 import { Appear, Press, useEased } from './anim';
+import { ActionIcon, type ActionName } from './ActionIcon';
 import { Backdrop } from './Backdrop';
 import { C, G, R, S, TOUCH } from './theme';
 import { FONTS } from './fonts';
@@ -56,18 +57,20 @@ export function TitleRule() {
 export type ButtonKind = 'primary' | 'ghost' | 'onDark' | 'quiet';
 
 /** Кнопка. Главная — кумач, на экране одна (брендбук); остальные — стекло с линией; «тихая» — только текст. */
-export function Button({ label, onPress, kind = 'primary', disabled, testID, small }: { label: string; onPress: () => void; kind?: ButtonKind; disabled?: boolean; testID?: string; small?: boolean }) {
+export function Button({ label, icon, onPress, kind = 'primary', disabled, testID, small }: { label: string; icon?: ActionName; onPress: () => void; kind?: ButtonKind; disabled?: boolean; testID?: string; small?: boolean }) {
   const k = useTextScale();
   const ghost = kind === 'ghost' || kind === 'onDark';
   return (
     <Press
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={() => { tick(); onPress(); }}
-      style={[styles.button, small && styles.small, ghost && styles.ghost, kind === 'quiet' && styles.quiet, disabled && styles.disabled]}
+      style={[styles.button, small && styles.small, icon && styles.withIcon, ghost && styles.ghost, kind === 'quiet' && styles.quiet, disabled && styles.disabled]}
       pressedStyle={kind === 'primary' ? styles.primaryDown : styles.ghostDown}>
+      {icon ? <ActionIcon name={icon} size={small ? 18 : 22} color={ghost ? UI.green : kind === 'quiet' ? UI.dim : C.kumachInk} /> : null}
       <Text style={[styles.buttonText, kind !== 'primary' && styles.ghostText, kind === 'quiet' && styles.quietText, small && styles.smallText, scaled(small ? styles.smallText : styles.buttonText, k)]}>{label}</Text>
     </Press>
   );
@@ -164,16 +167,21 @@ const styles = StyleSheet.create({
   dim: { color: UI.dim, fontSize: S.small, lineHeight: 20 },
   title: { fontSize: S.title, lineHeight: 34 },
   overline: { color: UI.dim, fontSize: 13, lineHeight: 18, letterSpacing: 0.8, fontWeight: '600' },
-  button: { minHeight: 52, backgroundColor: C.kumach, borderRadius: R.button, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
-  small: { minHeight: TOUCH, paddingVertical: 10, paddingHorizontal: 14 },
-  ghost: { backgroundColor: GLASS.panel, borderColor: UI.line },
-  quiet: { backgroundColor: 'transparent', borderColor: 'transparent' },
+  button: {
+    ...KEY.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: G.s,
+    minHeight: 52, borderRadius: R.button, borderWidth: 1, borderBottomWidth: 3,
+    paddingTop: 14, paddingBottom: 12, paddingHorizontal: 18,
+  },
+  small: { minHeight: TOUCH, paddingTop: 10, paddingBottom: 8, paddingHorizontal: 10 },
+  withIcon: { paddingHorizontal: G.s },
+  ghost: KEY.secondary,
+  quiet: { backgroundColor: 'transparent', borderColor: 'transparent', borderTopColor: 'transparent', borderBottomColor: 'transparent' },
   disabled: { opacity: 0.45 },
-  primaryDown: { backgroundColor: '#8f1126' },
+  primaryDown: { backgroundColor: '#8f1126', borderTopColor: KEY.primary.borderBottomColor, borderBottomColor: '#8f1126' },
   ghostDown: { backgroundColor: GLASS.pressed },
-  buttonText: { color: C.kumachInk, fontSize: S.body, lineHeight: 22, fontFamily: FONTS.bold, textAlign: 'center' },
-  ghostText: { color: UI.text, fontFamily: FONTS.medium },
-  quietText: { color: UI.dim },
+  buttonText: { flexShrink: 1, color: C.kumachInk, fontSize: S.body, lineHeight: 22, fontFamily: FONTS.bold, textAlign: 'center' },
+  ghostText: { color: UI.text, fontFamily: FONTS.bold },
+  quietText: { color: UI.dim, fontFamily: FONTS.medium },
   smallText: { fontSize: S.small, lineHeight: 20 },
   card: { backgroundColor: GLASS.panel, borderRadius: R.card, borderWidth: 1, borderColor: UI.line, padding: 14, gap: 6 },
   row: { minHeight: 56 },

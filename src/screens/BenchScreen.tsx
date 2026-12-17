@@ -272,7 +272,7 @@ export function BenchScreen({ onBack, quick = false }: { onBack: () => void; qui
           </View>
           <Button label={text ? T.bench.again : T.bench.run} onPress={() => void run()} disabled={!size} testID="bench-run" />
           {text ? <Button label={T.bench.share} kind="onDark" onPress={share} testID="bench-share" /> : null}
-          <Button label={T.common.back} kind="onDark" onPress={onBack} testID="bench-back" />
+          <Button icon="back" label={T.common.back} kind="onDark" onPress={onBack} testID="bench-back" />
         </ScrollView>
       ) : null}
     </View>

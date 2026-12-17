@@ -16,6 +16,12 @@ export const UI = {
   blue: '#97c9ed',
 } as const;
 
+/* Кромки клавиш на пульте и в меню. */
+export const KEY = {
+  primary: { backgroundColor: C.kumach, borderColor: '#dc5360', borderTopColor: '#fb8993', borderBottomColor: '#74152a' },
+  secondary: { backgroundColor: '#154140', borderColor: UI.line, borderTopColor: '#52817d', borderBottomColor: '#092829' },
+} as const;
+
 /** Стекло программы (docs/13-art.md, §7): окна и панели поверх зала и карты — полупрозрачные, с тонкой линией. */
 export const GLASS = {
   /** окно поверх картинки зала */

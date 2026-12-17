@@ -17,7 +17,7 @@ export function DeskScreen({ onBack }: { onBack: () => void }) {
       <View style={styles.bar} pointerEvents="box-none">
         <Txt style={styles.title}>{T.desk.title}</Txt>
         <Txt style={styles.fps} testID="desk-fps">{T.desk.fps(fps)}</Txt>
-        <Button label={T.common.back} kind="onDark" onPress={onBack} testID="desk-back" />
+        <Button icon="back" label={T.common.back} kind="onDark" onPress={onBack} testID="desk-back" />
       </View>
       <Txt dim style={styles.hint} testID={ready ? 'desk-ready' : 'desk-loading'}>{error ?? (ready ? T.desk.hint : T.desk.loading)}</Txt>
     </View>
