@@ -57,18 +57,19 @@ export function TitleRule() {
 export type ButtonKind = 'primary' | 'ghost' | 'onDark' | 'quiet';
 
 /** Кнопка. Главная — кумач, на экране одна (брендбук); остальные — стекло с линией; «тихая» — только текст. */
-export function Button({ label, icon, onPress, kind = 'primary', disabled, testID, small }: { label: string; icon?: ActionName; onPress: () => void; kind?: ButtonKind; disabled?: boolean; testID?: string; small?: boolean }) {
+export function Button({ label, icon, onPress, kind = 'primary', disabled, testID, small, stretch }: { stretch?: boolean; label: string; icon?: ActionName; onPress: () => void; kind?: ButtonKind; disabled?: boolean; testID?: string; small?: boolean }) {
   const k = useTextScale();
   const ghost = kind === 'ghost' || kind === 'onDark';
   return (
     <Press
       testID={testID}
+      stretch={stretch}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={() => { tick(); onPress(); }}
-      style={[styles.button, small && styles.small, icon && styles.withIcon, ghost && styles.ghost, kind === 'quiet' && styles.quiet, disabled && styles.disabled]}
+      style={[styles.button, stretch && styles.stretch, small && styles.small, icon && styles.withIcon, ghost && styles.ghost, kind === 'quiet' && styles.quiet, disabled && styles.disabled]}
       pressedStyle={kind === 'primary' ? styles.primaryDown : styles.ghostDown}>
       {icon ? <ActionIcon name={icon} size={small ? 18 : 22} color={ghost ? UI.green : kind === 'quiet' ? UI.dim : C.kumachInk} /> : null}
       <Text style={[styles.buttonText, kind !== 'primary' && styles.ghostText, kind === 'quiet' && styles.quietText, small && styles.smallText, scaled(small ? styles.smallText : styles.buttonText, k)]}>{label}</Text>
@@ -175,6 +176,7 @@ const styles = StyleSheet.create({
     minHeight: 52, borderRadius: R.button, borderWidth: 1, borderBottomWidth: 3,
     paddingTop: 14, paddingBottom: 12, paddingHorizontal: 18,
   },
+  stretch: { flexGrow: 1 },
   small: { minHeight: TOUCH, paddingTop: 10, paddingBottom: 8, paddingHorizontal: 10 },
   withIcon: { paddingHorizontal: G.s },
   ghost: KEY.secondary,

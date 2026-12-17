@@ -64,6 +64,10 @@ export function CrewLayer({ ctx, shift, pos, zoom, visits, preview }: { preview?
   const event = activeEvent(ctx.setup, shift.t);
   const span = MOLITOVSKY[0];
   const off = slots(shift.crews);
+  // Перекрытия возможны на соседних улицах. Выбранный номер всегда поверх остальных.
+  const order = shift.crews.map((_, i) => i);
+  const selected = preview ? shift.crews.findIndex(c => c.id === preview.crew) : -1;
+  if (selected >= 0) order.push(...order.splice(selected, 1));
   // вызов на карте — пока его ждут, бригада едет к нему или работает на нём
   const active = shift.calls.filter(c => c.state !== 'ring' && c.state !== 'done' && c.state !== 'transport' && c.state !== 'hospital');
   const at = (node: number) => [map.nodes.x[node], map.nodes.y[node]] as const;
@@ -87,9 +91,13 @@ export function CrewLayer({ ctx, shift, pos, zoom, visits, preview }: { preview?
         const form = c.form === 'emergency' || c.form === 'urgent' ? c.form : null;
         return <CallMark key={c.id} number={c.state === 'wait' && (!preview || preview.call === c.id) ? String(callNo(c.id)) : undefined} x={at(node)[0]} y={at(node)[1]} zoom={zoom} color={form ? FORM_MARK[form] : UNDECIDED} emergency={form === 'emergency'} street={c.addr?.approxNode === undefined ? undefined : c.addr.landmark ? T.call.landmark[c.addr.landmark] : c.addr.street} font={font} />;
       })}
-      {shift.crews.map((c, i) => (
-        <CrewMark key={c.id} i={i} pos={pos} zoom={zoom} selected={c.id === preview?.crew} label={String(crewNo(c.id))} color={c.id === preview?.crew ? MARK.preview : colorOf(c)} busy={busy(c)} siren={siren(c)} blink={blink} font={font} dx={off[i][0]} dy={off[i][1]} />
-      ))}
+      {order.map(i => {
+        const c = shift.crews[i];
+        return <CrewMark key={c.id} i={i} pos={pos} zoom={zoom} moving={!!c.route}
+          selected={i === selected} label={String(crewNo(c.id)).padStart(2, '0')}
+          color={i === selected ? MARK.preview : colorOf(c)} busy={busy(c)} siren={siren(c)}
+          blink={blink} font={font} dx={off[i][0]} dy={off[i][1]} />;
+      })}
     </>
   );
 }

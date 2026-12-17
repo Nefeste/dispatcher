@@ -1,7 +1,7 @@
 // Масштабы карты без Skia и React (docs/02-architecture.md, §5): сколько точек экрана на единицу карты, когда район в
 // окне целиком; ширина дороги на экране при приближении; размер картинки района, которую карта рисует в движении
 // (0.10.2). Проверяется тестом (tools/test/mapscale.test.ts).
-import type { MapData } from '../../map/format';
+import { type MapData, UNIT_CM } from '../../map/format';
 import { DETAIL, FAR_WIDTH } from './palette';
 
 /** Точек экрана (dp) на единицу карты, когда район заполняет окно `width × height` целиком, без пустых полос. */
@@ -32,4 +32,15 @@ export const BASE_MAX = 4096;
 export function imageSize(m: Pick<MapData, 'width' | 'height'>): { width: number; height: number; k: number } {
   const k = BASE_MAX / Math.max(m.width, m.height);
   return { width: Math.round(m.width * k), height: Math.round(m.height * k), k };
+}
+
+/** Выбираем самое длинное деление, которое ещё влезает слева от атрибуции. */
+export const DISTANCES = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000] as const;
+
+export function scaleBar(zoom: number) {
+  'worklet';
+  const px = zoom * 100 / UNIT_CM;
+  let i = 0;
+  while (i + 1 < DISTANCES.length && DISTANCES[i + 1] * px <= 74) i++;
+  return { i, width: DISTANCES[i] * px };
 }

@@ -114,6 +114,7 @@ ${name}`,
     about: 'Об игре',
   },
   map: {
+    distance: (m: number) => m >= 1000 ? `${m / 1000} км` : `${m} м`,
     title: 'Нижний Новгород: центр и Канавино',
     districts: { 'nn-center': 'Центр и Канавино', 'nn-avtozavod': 'Автозаводский и Ленинский районы' } as Readonly<Record<string, string>>,
     /** ADR 0004: указание OpenStreetMap на карте — всегда */

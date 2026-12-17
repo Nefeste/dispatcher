@@ -131,6 +131,7 @@ export function mapImage(m: MapData, paths: MapPaths, fit: number): SkImage | nu
   // порядок — как у путей в MapView.tsx
   // Прозрачный фон. Под улицами при движении и на месте лежит один слой застройки.
   c.drawPath(paths.green, fill(MAP.green));
+  c.drawPath(paths.water, stroke(MAP.shore, unit(4)));
   c.drawPath(paths.water, fill(MAP.water));
   c.drawPath(paths.rail, stroke(MAP.rail, unit(1.2)));
   c.drawPath(paths.roads[3], stroke(MAP.road[3], unit(ROAD_PX[3])));
