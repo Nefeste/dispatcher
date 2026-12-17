@@ -2,7 +2,7 @@
 // (путь к 1.0, В2а) — семь смен по порядку; у пройденной — лучший итог; следующая открывается, когда пройдена
 // предыдущая — с любым итогом; следующая неделя — когда у каждой смены предыдущей есть итог.
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Town } from './Town';
 import { T } from '../i18n';
 import { type Best, readBest } from '../state/progress';
@@ -13,6 +13,7 @@ import { stationView } from '../state/stationView';
 import { FREE, type FreeChoice, freeId, freeOpen, setupOf } from '../state/free';
 import { bestKey, expertUnlocked, weekOfShift, weekOpen, weekRows, weeksOf } from '../state/week';
 import { DB } from '../content/generated/db';
+import { ActionIcon } from '../ui/ActionIcon';
 import { GLASS, UI } from '../scenes/palette';
 import { Button, Card, Row, Screen, Txt } from '../ui/kit';
 import { Dialog, type DialogSpec } from '../ui/dialog';
@@ -20,6 +21,19 @@ import { G, R, S, TOUCH } from '../ui/theme';
 
 type WeekStation = Awaited<ReturnType<typeof readStation>>;
 type PickShift = (shiftId: string, level?: Level) => void;
+
+function WeekHeading({ title, district, winter }: { title: string; district?: string; winter: boolean }) {
+  return (
+    <View style={styles.banner}>
+      <Image source={winter ? require('../../assets/controls/factory.png') : require('../../assets/controls/center.png')}
+        style={styles.picture} resizeMode="stretch" accessible={false} fadeDuration={0} />
+      <View style={styles.region}>
+        <Txt title style={styles.title}>{title}</Txt>
+        {district ? <Txt dim style={styles.district}>{district}</Txt> : null}
+      </View>
+    </View>
+  );
+}
 
 export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onStation }: { campaign: boolean; onOffer: () => void; onPick: PickShift; onBack: () => void; onWeekEnd: (week: string) => void; onStation: (week: string) => void }) {
   const [townOpen, showTown] = useState(false);
@@ -65,10 +79,9 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
   return (
     <Screen
       title={T.week.title}
-      lead={T.week.lead}
+      action={<Button icon="map" kind="ghost" small label={T.town.open} onPress={() => showTown(true)} testID="town-open" />}
       testID="week"
       footer={<Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="week-back" />}>
-      <Button icon="map" kind="ghost" label={T.town.open} onPress={() => showTown(true)} testID="town-open" />
       {townOpen ? <Town close={() => showTown(false)} /> : null}
       {weeks.map((w, i) => {
         // у первой недели — прежние метки сценария в браузере, у следующих — с именем недели
@@ -77,10 +90,7 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
         const district = T.map.districts[DB.cities[w.city].map];
         if (!campaign && i > 0) return (
           <View key={w.id} style={styles.week} testID={`week-section-${w.id}`}>
-            <View>
-              <Txt title style={styles.title}>{w.title}</Txt>
-              {district ? <Txt dim>{district}</Txt> : null}
-            </View>
+            <WeekHeading title={w.title} district={district} winter={i > 0} />
             <Txt dim>{T.purchase.week}</Txt>
             <Button label={T.purchase.offer} kind="ghost" onPress={onOffer} testID={`week-${tag}purchase`} />
           </View>
@@ -97,49 +107,68 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
           ?? rows.find(r => r.open && !finished.has(r.id))?.id;
         return (
           <View key={w.id} style={styles.week} testID={`week-section-${w.id}`}>
-            <View>
-              <Txt title style={styles.title}>{w.title}</Txt>
-              {district ? <Txt dim>{district}</Txt> : null}
-            </View>
-            {open && st && rows.length ? (
-              <View style={styles.progress} testID={`week-${tag}progress`}>
-                <Txt style={styles.progressText}>{T.week.progress(finished.size, rows.length)}</Txt>
-                <View style={styles.track}>
-                  {rows.map(r => (
-                    <View key={r.id} style={[styles.segment, finished.has(r.id) ? styles.completed : r.id === next && styles.upcoming]} />
-                  ))}
+            <View style={styles.summary}>
+              <WeekHeading title={w.title} district={district} winter={i > 0} />
+              {open && st && rows.length ? (
+                <View style={styles.progress} testID={`week-${tag}progress`}>
+                  <Txt style={styles.progressText}>{T.week.progress(finished.size, rows.length)}</Txt>
+                  <View style={styles.track}>
+                    {rows.map(r => (
+                      <View key={r.id} style={[styles.segment, finished.has(r.id) ? styles.completed : r.id === next && styles.upcoming]} />
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ) : null}
+              ) : null}
+            </View>
             {!open ? <Txt dim testID={`week-${tag}locked`}>{T.week.weekLocked(weeks[i - 1].title)}</Txt> : null}
             {open && st ? <LevelPicker level={level} expert={expert} locked={locked} busy={busy} onChange={value => void update(w.id, () => chooseWeekLevel(w.id, value))} testID={`week-${tag}level`} /> : null}
-            {locked && !complete ? <Button label={T.weekEnd.again} kind="ghost" disabled={busy} onPress={() => askReset(w.id)} testID={`week-${tag}reset`} /> : null}
             {complete ? <Button label={T.week.end} onPress={() => onWeekEnd(w.id)} testID={`week-end-open${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
-            {started && !complete ? <Button label={T.week.station} kind="ghost" onPress={() => onStation(w.id)} testID={`week-station${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
+            {started && !complete ? <Button icon="clipboard" label={T.week.station} kind="ghost" onPress={() => onStation(w.id)} testID={`week-station${tag ? `-${tag.slice(0, -1)}` : ''}`} /> : null}
             {rows.map(r => {
               const resume = saved.some(x => x.setup === r.id && x.level === level);
               const done = level === 'expert' && finished.has(r.id);
+              const unlock = !done && !resume && !r.open && open
+                ? [T.week.locked(r.n - 1), r.n === 2 && T.week.lead].filter(Boolean).join('. ') : null;
+              const disabled = busy || (!resume && (!r.open || Boolean(activeExpert)));
+              const current = !disabled && r.id === next;
+              const hour = r.from / 3600;
+              const hours = T.week.hours(T.pult.clock(r.from), T.pult.clock(r.to));
+              const label = resume ? [T.level.resume, r.day, T.level.name[level]]
+                : done ? [r.day, T.level.expertDone] : [T.week.label(r.n, r.day, r.open)];
               return (
                 <Row
                   key={r.id}
-                  disabled={busy || (!resume && (!r.open || Boolean(activeExpert)))}
+                  disabled={disabled}
                   onPress={() => onPick(r.id)}
-                  label={resume ? [T.level.resume, r.day, T.pult.clock(r.from), T.level.name[level]].join(' · ') : done ? [r.day, T.level.expertDone].join(' · ') : T.week.label(r.n, r.day, r.open)}
+                  label={[...label, hours, r.what, r.best && T.week.best(r.best.inNorm, r.best.emergency), unlock].filter(Boolean).join('. ')}
                   testID={`week-${tag}${r.n}`}
-                  style={[styles.row, r.id === next && styles.next]}>
-                  <View style={[styles.no, r.id === next ? styles.noNext : finished.has(r.id) ? styles.noDone : null]}>
-                    <Txt style={[styles.noText, r.id === next && styles.noTextNext]}>{finished.has(r.id) ? '✓' : String(r.n)}</Txt>
+                  style={[styles.row, current && styles.next, disabled && styles.muted]}>
+                  <View style={[styles.no, current ? styles.noNext : finished.has(r.id) ? styles.noDone : null]}>
+                    {finished.has(r.id) && !current ? <ActionIcon name="check" size={18} color={UI.green} />
+                      : <Txt style={[styles.noText, current && styles.noTextNext]}>{String(r.n)}</Txt>}
                   </View>
                   <View style={styles.rowText}>
-                    <Txt style={styles.head}>{r.day}</Txt>
-                    <Txt style={styles.hours}>{T.week.hours(T.pult.clock(r.from), T.pult.clock(r.to))}</Txt>
+                    <View style={styles.heading}>
+                      <Txt style={[styles.head, styles.fill]}>{r.day}</Txt>
+                      <ActionIcon name={disabled ? 'lock' : 'next'} size={17} color={current ? UI.amber : UI.dim} />
+                    </View>
+                    <View style={styles.heading}>
+                      <ActionIcon name={hour < 6 || hour >= 21 ? 'moon' : hour >= 16 ? 'dusk' : 'sun'} size={16} color={current ? UI.amber : UI.green} />
+                      <Txt style={[styles.hours, current && styles.gold]}>{hours}</Txt>
+                    </View>
                     <Txt dim style={styles.what}>{r.what}</Txt>
                     {r.best ? <Txt style={styles.best}>{T.week.best(r.best.inNorm, r.best.emergency)}</Txt> : null}
-                    {resume || done || (!r.open && open) ? <Txt dim style={styles.lockedText}>{resume ? [T.level.resume, T.level.name[level]].join(' · ') : done ? T.level.expertDone : T.week.locked(r.n - 1)}</Txt> : null}
+                    {resume || done || unlock ? <Txt dim style={styles.lockedText}>{resume ? [T.level.resume, T.level.name[level]].join(' · ') : done ? T.level.expertDone : unlock}</Txt> : null}
                   </View>
                 </Row>
               );
             })}
+            {locked && !complete ? (
+              <View style={styles.reset}>
+                <Txt dim style={styles.lockedText}>{T.level.weekLocked}</Txt>
+                <Button icon="again" label={T.weekEnd.again} kind="quiet" disabled={busy} onPress={() => askReset(w.id)} testID={`week-${tag}reset`} />
+              </View>
+            ) : null}
           </View>
         );
       })}
@@ -164,11 +193,14 @@ function LevelPicker({ level, expert, locked, busy, onChange, testID }: { level:
   return (
     <View style={styles.level}>
       <Row disabled={locked || busy} label={locked ? text : T.free.nextOption(text)} onPress={() => onChange(choices[(choices.indexOf(level) + 1) % choices.length])} style={styles.option} testID={testID}>
-        <Txt style={styles.stepText}>{text}</Txt>
-        {!locked ? <Txt style={styles.stepSign}>↻</Txt> : null}
+        <View style={styles.bars}>
+          {LEVELS.map((l, i) => <View key={l} style={[styles.bar, { height: 6 + i * 5 }, i <= LEVELS.indexOf(level) && styles.completed]} />)}
+        </View>
+        <Txt style={[styles.stepText, styles.bold]}>{text}</Txt>
+        <ActionIcon name={locked ? 'lock' : 'again'} color={locked ? UI.dim : UI.green} size={19} />
       </Row>
       <Txt dim style={styles.lockedText} testID={testID + '-help'}>{T.level.explain[level]}</Txt>
-      {locked || !expert ? <Txt dim style={styles.lockedText}>{locked ? T.level.weekLocked : T.level.expertLocked}</Txt> : null}
+      {!locked && !expert ? <Txt dim style={styles.lockedText}>{T.level.expertLocked}</Txt> : null}
     </View>
   );
 }
@@ -212,14 +244,14 @@ function FreeCard({ open, expert, active, best, onPick }: { open: boolean; exper
             onPress={() => set({ district: FREE.districts[(FREE.districts.indexOf(district) + 1) % FREE.districts.length] })}
             style={styles.option} testID="free-district">
             <Txt style={styles.stepText}>{districtText}</Txt>
-            <Txt style={styles.stepSign}>↻</Txt>
+            <ActionIcon name="again" size={19} color={UI.green} />
           </Row>
           <Row
             label={T.free.nextOption(roadText)}
             onPress={() => set({ weather: FREE.weather[(FREE.weather.indexOf(c.weather) + 1) % FREE.weather.length] })}
             style={styles.option} testID="free-weather">
             <Txt style={styles.stepText}>{roadText}</Txt>
-            <Txt style={styles.stepSign}>↻</Txt>
+            <ActionIcon name="again" size={19} color={UI.green} />
           </Row>
           <LevelPicker level={level} onChange={setLevel} expert={expert} testID="free-level" />
           <Step text={T.free.start(T.pult.clock(c.hour * 3600))} onLess={() => set({ hour: (c.hour + 23) % 24 })} onMore={() => set({ hour: (c.hour + 1) % 24 })} testID="free-hour" />
@@ -238,28 +270,41 @@ function FreeCard({ open, expert, active, best, onPick }: { open: boolean; exper
 }
 
 const styles = StyleSheet.create({
-  level: { gap: G.s },
-  option: { flexDirection: 'row', alignItems: 'center', gap: G.s },
+  level: { gap: G.xs },
+  summary: { backgroundColor: UI.panel, borderRadius: 14, borderWidth: 1, borderColor: UI.line, overflow: 'hidden' },
+  banner: { backgroundColor: '#0c3335', borderRadius: R.card, overflow: 'hidden', minHeight: 80, justifyContent: 'center' },
+  picture: { position: 'absolute', bottom: 0, right: 0, width: '100%', height: '100%', maxHeight: 122 },
+  region: { paddingVertical: 10, paddingLeft: G.m, width: '68%' },
+  district: { color: UI.text, fontSize: 13, lineHeight: 18 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  fill: { flex: 1 },
+  gold: { color: UI.amber },
+  bold: { fontWeight: '600' },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  bar: { width: 4, borderRadius: 1, backgroundColor: UI.line },
+  reset: { borderTopWidth: 1, borderColor: UI.line, paddingTop: G.m, gap: G.xs },
+  muted: { backgroundColor: GLASS.window, opacity: 0.9 },
+  option: { minHeight: TOUCH, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: G.s },
   step: { flexDirection: 'row', alignItems: 'center', gap: G.s },
   stepText: { flex: 1, fontSize: S.small },
   stepButton: { width: TOUCH, height: TOUCH, borderRadius: R.button, borderWidth: 1, borderColor: UI.line, backgroundColor: UI.bg, alignItems: 'center', justifyContent: 'center' },
   stepSign: { fontSize: S.lead, lineHeight: 26 },
-  title: { fontSize: S.title, lineHeight: 36, marginTop: G.m },
+  title: { fontSize: 24, lineHeight: 30 },
   week: { gap: G.m },
-  progress: { gap: G.xs },
+  progress: { gap: 6, paddingHorizontal: G.m, paddingTop: G.s, paddingBottom: G.m },
   progressText: { fontSize: S.small, lineHeight: 20, color: UI.dim },
   track: { flexDirection: 'row', gap: G.xs },
   segment: { flex: 1, height: 5, borderRadius: 2, backgroundColor: UI.line },
   completed: { backgroundColor: UI.green },
   upcoming: { backgroundColor: UI.amber },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: G.m },
-  next: { borderColor: UI.amber },
+  next: { borderColor: UI.amber, borderLeftWidth: 4, paddingLeft: 11, backgroundColor: '#153e3b' },
   no: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: UI.line, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   noDone: { borderColor: UI.green, backgroundColor: 'rgba(145,226,201,0.16)' },
   noNext: { borderColor: UI.amber, backgroundColor: UI.amber },
   noText: { fontSize: 14, lineHeight: 18, fontWeight: '600', color: UI.text },
   noTextNext: { color: UI.bg },
-  hours: { fontSize: S.small, lineHeight: 20, fontWeight: '600', color: UI.green },
+  hours: { flexShrink: 1, fontSize: S.small, lineHeight: 20, fontWeight: '600', color: UI.green },
   rowText: { flex: 1, gap: 3 },
   free: { gap: G.s },
   locked: { opacity: 0.5 },

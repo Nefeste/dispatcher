@@ -4,7 +4,7 @@
 // бригада, реанимобиль; с подтверждением (src/ui/dialog.tsx). Решений за перерыв — не больше трёх; станция знает
 // только итоги смен (src/engine/station.ts).
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { T } from '../i18n';
 import { ProgramPanel, type PanelRow } from '../scenes/panel';
 import type { StationItem } from '../scenes/station/layout';
@@ -16,22 +16,12 @@ import { decideAndSave, readStation } from '../state/station';
 import { type Choice, type StationView, stationView } from '../state/stationView';
 import { Dialog, type DialogSpec } from '../ui/dialog';
 import { Button, Txt } from '../ui/kit';
-import { useTextScale } from '../ui/textScale';
-import { DESK, UI } from '../scenes/palette';
-
-/** Нижняя полоса с подсказкой и кнопками, точки экрана. */
-const FOOT_MIN = 180;
-const HEAD_MIN = 64;
+import { ActionIcon } from '../ui/ActionIcon';
+import { DESK, GLASS, UI } from '../scenes/palette';
 
 export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: string; onWeek: () => void; onNext: (shiftId: string) => void; onWeekEnd: () => void }) {
-  const { width } = useWindowDimensions();
-  // шапка и низ с кнопками — выше с крупным текстом (§12 геймдизайна; срез, С8б); надписи на предметах сцены — нет:
-  // их текст целиком — в окне по касанию предмета, а оно растёт
-  const k = useTextScale();
-  const FOOT = Math.round(FOOT_MIN * k);
   const isLaterWeek = week !== firstWeek();
-  const headMin = Math.round((HEAD_MIN + (isLaterWeek ? 20 : 0)) * k);
-  const [sceneH, setSceneH] = useState(0);
+  const [scene, setScene] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<StationView | null>(null);
   const [open, setOpen] = useState<StationItem | 'shop' | null>(null);
   // какие бригады в заказе укладок; null — по умолчанию: те, что выходят на следующую смену
@@ -83,12 +73,12 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
           S.letter.end,
         ]
       : [S.letter.none];
-    panel = <ProgramPanel testID="station-panel-letter" title={l ? S.letter.title(l.n) : S.items.letter} lead={lines.join('\n\n')} rows={[]} actions={[{ label: S.close, onPress: () => setOpen(null), testID: 'station-close' }]} />;
+    panel = <ProgramPanel testID="station-panel-letter" icon="mail" title={l ? S.letter.title(l.n) : S.items.letter} lead={lines.join('\n\n')} rows={[]} actions={[{ label: S.close, onPress: () => setOpen(null), testID: 'station-close' }]} />;
   } else if (open === 'roster') {
     const n = view.next;
     panel = (
       <ProgramPanel
-        testID="station-panel-roster"
+        testID="station-panel-roster" icon="clipboard"
         title={n ? S.roster.title(n.n, n.day) : S.items.roster}
         lead={n ? n.roster.map(r => `${S.roster.row(r.no, r.kind, r.base)}${r.own ? ` · ${S.roster.own}` : ''} — ${S.roster.kit(r.kit, view.num.kit)}`).join('\n') : S.roster.none}
         rows={[]}
@@ -108,7 +98,7 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
     });
     panel = (
       <ProgramPanel
-        testID="station-panel-ledger"
+        testID="station-panel-ledger" icon="ledger"
         title={S.ledger.title}
         lead={[S.ledger.lead, rows.length ? rows.join('\n') : S.ledger.empty].join('\n\n')}
         note={S.ledger.total(view.fund)}
@@ -135,7 +125,7 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
       : [];
     panel = (
       <ProgramPanel
-        testID="station-panel-shop"
+        testID="station-panel-shop" icon="bag"
         title={S.shop.title}
         lead={[S.shop.lead(view.left), S.kits.lead(view.num.kit, view.num.restockMin), view.kitRows.length ? S.shop.kitsHead : S.shop.kitsFull].join('\n\n')}
         rows={view.next ? [
@@ -152,28 +142,56 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
     );
   }
 
+  const next = view.next && DB.shifts[view.next.id];
   return (
     <View style={styles.root} testID="station">
-      <View style={[styles.head, { minHeight: headMin }]}>
+      <View style={styles.head}>
         {isLaterWeek ? <Txt dim testID="station-week-title">{DB.weeks[week].title}</Txt> : null}
-        <Txt style={styles.title}>{view.letter ? S.title(view.letter.n) : S.titleWeek}</Txt>
-        <Txt style={styles.fund} testID="station-fund">{S.fund(view.fund, view.left, view.num.decisions)}</Txt>
-      </View>
-      <View style={styles.scene} onLayout={e => setSceneH(e.nativeEvent.layout.height)}>
-        {sceneH > 0 ? <StationScene width={width} height={sceneH} view={view} onItem={setOpen} /> : null}
-        {panel ? <View style={[styles.panel, { maxHeight: sceneH }]}>{panel}</View> : null}
-      </View>
-      <View style={[styles.foot, { minHeight: FOOT }]}>
-        {view.next ? <Button label={S.shopButton} kind="onDark" onPress={() => setOpen('shop')} testID="station-shop" /> : null}
-        <Txt style={styles.hint}>{S.hint}</Txt>
-        <View style={styles.buttons}>
-          <View style={styles.button}><Button label={S.toWeek} kind="onDark" onPress={onWeek} testID="station-week" /></View>
-          {view.next ? (
-            <View style={styles.button}><Button label={S.next(view.next.n)} onPress={() => onNext(view.next!.id)} testID="station-next" /></View>
-          ) : view.complete ? (
-            <View style={styles.button}><Button label={T.week.end} onPress={onWeekEnd} testID="station-weekend" /></View>
-          ) : null}
+        <View style={styles.top}>
+          <Txt title style={styles.title}>{S.title}</Txt>
+          <Txt style={styles.pause}>{view.letter ? S.pause(view.letter.n) : S.titleWeek}</Txt>
         </View>
+        <View style={styles.fund} testID="station-fund">
+          <View style={styles.metric}>
+            <ActionIcon name="ledger" size={17} color={UI.green} />
+            <Txt style={[styles.balance, view.fund < 0 && styles.negative]}>{S.balance(view.fund)}</Txt>
+          </View>
+          <View style={styles.metric}>
+            <View style={styles.lights}>
+              {Array.from({ length: view.num.decisions }, (_, i) => <View key={i} style={[styles.light, i < view.left && styles.on]} />)}
+            </View>
+            <Txt style={styles.count}>{S.remaining(view.left, view.num.decisions)}</Txt>
+          </View>
+        </View>
+      </View>
+      <View style={styles.work}>
+        <View style={styles.scene} onLayout={e => setScene({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+          accessibilityElementsHidden={!!panel} importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}>
+          {scene.h > 0 ? <StationScene width={scene.w} height={scene.h} view={view} onItem={setOpen} /> : null}
+        </View>
+        <View style={styles.foot} accessibilityElementsHidden={!!panel} importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}>
+          {view.next && next ? (
+            <View style={styles.preview}>
+              <View style={styles.details}>
+                <Txt style={styles.day}>{view.next.day}</Txt>
+                <View style={styles.metric}>
+                  <ActionIcon name="clock" size={16} color={UI.green} />
+                  <Txt style={styles.hours}>{T.week.hours(T.pult.clock(next.start), T.pult.clock(next.start + next.length))}</Txt>
+                </View>
+              </View>
+              <Button label={S.shopButton} icon="bag" small kind="onDark" onPress={() => setOpen('shop')} testID="station-shop" />
+            </View>
+          ) : null}
+          <View style={styles.buttons}>
+            <View style={styles.button}><Button stretch icon="calendar" label={S.toWeek} kind="onDark" onPress={onWeek} testID="station-week" /></View>
+            {view.next ? (
+              <View style={styles.button}><Button stretch icon="headset" label={S.next(view.next.n)} onPress={() => onNext(view.next!.id)} testID="station-next" /></View>
+            ) : view.complete ? (
+              <View style={styles.button}><Button stretch icon="clipboard" label={T.week.end} onPress={onWeekEnd} testID="station-weekend" /></View>
+            ) : null}
+          </View>
+        </View>
+        {panel ? <View style={styles.panel} accessibilityViewIsModal>{panel}</View> : null}
       </View>
       <Dialog spec={dialog} onClose={() => setDialog(null)} />
     </View>
@@ -182,13 +200,26 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: UI.bg },
+  work: { flex: 1 },
   scene: { flex: 1, overflow: 'hidden' },
-  head: { paddingVertical: 7, backgroundColor: DESK.bg, borderBottomWidth: 1, borderBottomColor: DESK.rule, paddingHorizontal: 16, justifyContent: 'center', gap: 2 },
-  title: { color: UI.text, fontSize: 16, fontWeight: '600' },
-  fund: { color: UI.amber, fontSize: 14 },
-  foot: { borderTopWidth: 1, borderTopColor: DESK.rule, paddingHorizontal: 16, paddingTop: 10, gap: 10 },
-  hint: { color: UI.dim, fontSize: 13, textAlign: 'center' },
+  head: { paddingVertical: 10, paddingHorizontal: 16, gap: 5, backgroundColor: DESK.bg, borderBottomWidth: 1, borderBottomColor: DESK.rule },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8 },
+  title: { fontSize: 28, lineHeight: 34 },
+  pause: { color: UI.amber, fontSize: 14, lineHeight: 20, fontWeight: '500' },
+  fund: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, borderTopWidth: 1, borderColor: DESK.rule, paddingTop: 8 },
+  metric: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  balance: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  negative: { color: UI.red },
+  count: { fontSize: 13, lineHeight: 18, color: UI.dim },
+  lights: { flexDirection: 'row', gap: 2 },
+  light: { height: 12, width: 4, borderRadius: 1, backgroundColor: UI.line },
+  on: { backgroundColor: UI.amber },
+  foot: { borderTopWidth: 1, borderTopColor: DESK.rule, paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  preview: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  details: { flex: 1, gap: 3 },
+  day: { fontWeight: '600', fontSize: 15, lineHeight: 20 },
+  hours: { color: UI.green, fontSize: 14, lineHeight: 19, flexShrink: 1 },
   buttons: { flexDirection: 'row', gap: 10 },
   button: { flex: 1 },
-  panel: { position: 'absolute', bottom: 0, left: 0, right: 0 },
+  panel: { ...StyleSheet.absoluteFill, backgroundColor: GLASS.scrim, justifyContent: 'flex-end' },
 });

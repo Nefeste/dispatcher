@@ -101,6 +101,23 @@ describe('станция (срез, С2)', () => {
     }
   });
 
+  // Чистая высота сцены после шапки, полосы действий и системных отступов, включая крупный текст.
+  for (const [w, h] of [[320, 240], [360, 270], [375, 520], [412, 660], [600, 350]]) {
+    test(`${w} × ${h}: подписи и центры предметов доступны на столе`, () => {
+      const { tap, quad } = stationLayout(w, h);
+      for (const it of ITEMS) {
+        const r = tap[it];
+        expect(inside(r, w, h)).toBe(true);
+        expect(r.h).toBeGreaterThanOrEqual(48);
+        expect(r.w).toBeGreaterThanOrEqual(124);
+        for (const [x, y] of quad[it]) {
+          expect(x >= r.x - 1 && x <= r.x + r.w + 1 && y >= r.y - 1 && y <= r.y + r.h + 1).toBe(true);
+        }
+        for (const other of ITEMS) if (it !== other) expect(overlap(r, tap[other])).toBe(false);
+      }
+    });
+  }
+
   for (const [w, h] of PHONES) {
     test(`${w} × ${h}: четыре предмета на экране, касания не наезжают и не меньше 44 точек`, () => {
       const L = stationLayout(w, h - 180);

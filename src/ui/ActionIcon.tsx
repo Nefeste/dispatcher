@@ -3,6 +3,16 @@ import { Image } from 'react-native';
 
 // tools/art/controls.ts. Значок дублирует действие, его название читает сама кнопка.
 const icons = {
+  next: require('../../assets/controls/next.png'),
+  lock: require('../../assets/controls/lock.png'),
+  calendar: require('../../assets/controls/calendar.png'),
+  bag: require('../../assets/controls/bag.png'),
+  mail: require('../../assets/controls/mail.png'),
+  ledger: require('../../assets/controls/ledger.png'),
+  sun: require('../../assets/controls/sun.png'),
+  moon: require('../../assets/controls/moon.png'),
+  dusk: require('../../assets/controls/dusk.png'),
+
   autopause: require('../../assets/controls/autopause.png'),
   sound: require('../../assets/controls/sound.png'),
   haptics: require('../../assets/controls/haptics.png'),
