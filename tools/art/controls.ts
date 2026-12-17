@@ -6,6 +6,16 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const icons = {
+  next: 'M8 4l8 8-8 8',
+  lock: 'M5 10H19V21H5ZM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+  calendar: 'M3 5H21V21H3ZM3 10h18M8 3v4m8-4v4M7 14h2m3 0h4m-9 3h2',
+  bag: 'M9 7V4h6v3M2 7h20v14H2ZM2 12h20M10 12v3h4v-3',
+  mail: 'M2 5H22V20H2ZM2 6l10 8 10-8',
+  ledger: 'M5 3H20V21H5ZM8 3v18M11 8h6m-6 4h4',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4M19 5l-1.4 1.4M5 19l1.4-1.4M19 19l-1.4-1.4',
+  moon: 'M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z',
+  dusk: 'M2 17h20M6 21h12M6 14a6 6 0 0 1 12 0M12 3v2M3 8l2 1M21 8l-2 1',
+
   autopause: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 9v6m4-6v6',
   sound: 'M3 9h4l5-5v16l-5-5H3ZM16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12',
   haptics: 'M7 4h10v16H7ZM4 8v8m16-8v8M1 10v4m22-4v4M11 17h2',
@@ -92,6 +102,50 @@ function shiftEnd() {
   </g>`;
 }
 
+// Гарнитура и шнур — рельефная клавиша первого экрана.
+function phones() {
+  return `<defs>
+    <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#eaf7ee"/><stop offset=".55" stop-color="#7da5a2"/><stop offset="1" stop-color="#28464d"/></linearGradient>
+    <linearGradient id="cup"><stop stop-color="#17292f"/><stop offset=".42" stop-color="#416062"/><stop offset="1" stop-color="#0b1c21"/></linearGradient>
+  </defs>
+  <ellipse cx="36" cy="56" rx="30" ry="3" fill="#400c22" opacity=".38"/>
+  <g transform="rotate(-10 34 32)" stroke-linecap="round">
+    <path d="M10 33C1 -3 66 -7 57 34" stroke="#071c21" stroke-width="6" fill="none"/>
+    <path d="M10 33C1 -3 66 -7 57 34" stroke="url(#steel)" stroke-width="4" fill="none"/>
+    <path d="M13 19C19 4 48 2 54 19" fill="none" stroke="#12272d" stroke-width="7"/>
+    <path d="M12 16C20 2 45 0 54 15" fill="none" stroke="#4f7373" stroke-width="2"/>
+    ${[0,1].map(i=>`<g transform="${i?'translate(67 0) scale(-1 1)':''} rotate(-9 13 38)">
+      <rect x="10" y="25" width="13" height="24" rx="5" fill="#081b20"/>
+      <rect x="11" y="26" width="10" height="20" rx="4" fill="url(#cup)"/>
+      <rect x="4" y="27" width="11" height="20" rx="5" fill="url(#steel)"/>
+      <rect x="4" y="29" width="9" height="16" rx="4" fill="#163036"/>
+      <path d="M9 23v8" stroke="#f7d299" stroke-width="3"/>
+      <circle cx="8" cy="35" r="3" fill="#0b191b" stroke="#617f7b"/>
+    </g>`).join('')}
+    <path d="M59 36Q57 53 36 52" fill="none" stroke="#0e2126" stroke-width="3"/>
+    <path d="M59 36Q57 52 36 51" fill="none" stroke="#aecac1"/>
+    <rect x="27" y="48" width="15" height="8" rx="4" fill="#102128"/><path d="M30 50h7" stroke="#658381" stroke-width="1.5"/>
+  </g>`;
+}
+
+// Условные панорамы. В центре — мост и башни, на второй неделе — завод и заснеженная улица.
+function district(winter: boolean) {
+  const repeat = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join('');
+  const factory = `<rect width="360" height="92" fill="#365b72"/>
+    <circle cx="305" cy="31" r="18" fill="#d7edeb"/>
+    ${repeat(20,i=>`<rect x="${i*19}" y="${28+i*13%18}" width="18" height="42" fill="#567482"/>`)}
+    ${[210,224,256].map((x,i)=>`<g transform="translate(${x} ${8+i*6})"><path fill="#a65e4c" d="M0 0H6L8 55H-2Z"/><path stroke="#e3eae0" stroke-width="5" d="M0 4H6M-1 15H7M-1 26H7"/></g>`).join('')}
+    <path fill="#1b373f" d="M0 61H163l22-15v12l22-15v12l22-15v12l22-15v16h109v27H0Z"/>
+    <path fill="#a8c9d0" d="M0 74H360V92H0Z"/>
+    <path fill="#294652" d="M269 67V40H327V67H360V75H247V67Z"/>
+    <path d="M262 40h72M265 43h65" stroke="#e5eeec" stroke-width="2"/>
+    ${repeat(19,i=>`<rect x="${171+i*10}" y="${i>9&&i<16?49:60}" width="6" height="9" fill="${i%4?'#eec681':'#637c85'}"/>`)}
+    ${[179,244,337,351].map((x,i)=>`<g transform="translate(${x} ${i%2?47:38})"><path fill="#123235" d="M0 0L13 36H-13Z"/><path fill="#ccdfdf" d="M0 0L6 17L0 13L-6 17Z"/></g>`).join('')}
+    <path d="M0 88H360" stroke="#597889" stroke-width="7"/>
+    ${repeat(56,i=>`<circle cx="${160+i*43%199}" cy="${i*29%82}" r="1" fill="#fcfcfc" opacity=".75"/>`)}`;
+  return `${winter ? factory : river()}<defs><linearGradient id="fade"><stop offset=".35" stop-color="#0c3335"/><stop offset=".58" stop-color="#0c3335" stop-opacity=".72"/><stop offset=".71" stop-color="#0c3335" stop-opacity=".13"/><stop offset="1" stop-color="#0c3335" stop-opacity="0"/></linearGradient></defs><rect width="360" height="92" fill="url(#fade)"/>`;
+}
+
 const dir = join(import.meta.dir, '../../assets/controls');
 mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch();
@@ -106,6 +160,10 @@ try {
     await draw(name, 24, 24, `<path d="${path}" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
   }
   await draw('shift-end', 200, 78, shiftEnd());
+  await draw('phones', 68, 60, phones());
+  await draw('center', 360, 92, district(false));
+  await draw('factory', 360, 92, district(true));
+  await draw('trace', 108, 24, `<path d="M0 12H25L30 9L33 12H43L47 2L52 22L57 8L61 12H73Q78 3 83 12H108" stroke="#ff6575" fill="none" stroke-width="2" stroke-linejoin="round"/>`);
   await draw('river', 360, 92, river());
 } finally {
   await browser.close();

@@ -1,6 +1,6 @@
 // Раскладка сцены «Станция» (срез, часть С2; ADR 0009) — чистая функция: кадр рабочего места из Blender
 // (src/art/station.gen.ts) во всю ширину экрана, прижат к низу; на длинном экране сверху — полоса зала, на коротком
-// кадр уходит вверх за край (там окно). Касания предметов и четыре угла листов — в точках экрана.
+// кадр обрезается по окну и нижнему краю стола, сохраняя предметы и подписи. Касания предметов и четыре угла листов — в точках экрана.
 import { STATION_ART } from '../../art/station.gen';
 import type { Quad, Rect } from '../pult/layout';
 
@@ -22,15 +22,27 @@ export interface StationLayout {
 }
 
 export function stationLayout(width: number, height: number): StationLayout {
-  const k = width / STATION_ART.w;
+  // Два ряда предметов. Над верхним и под нижним остаётся место под подпись и её указатель.
+  const pad = 42;
+  const top = Math.min(...ITEMS.map(it => STATION_ART[it].tap[1]));
+  const bottom = Math.max(...ITEMS.map(it => STATION_ART[it].tap[3]));
+  const k = Math.min(width / STATION_ART.w, Math.max(1, height - 2 * pad) / (bottom - top));
+  const w = STATION_ART.w * k;
   const fh = STATION_ART.h * k;
-  const frame = { x: 0, y: height - fh, w: width, h: fh };
+  const frame = { x: (width - w) / 2, y: Math.max(height - fh, pad - top * k), w, h: fh };
   const tap = {} as Record<StationItem, Rect>;
   const quad = {} as Record<StationItem, Quad>;
   for (const it of ITEMS) {
     const t = STATION_ART[it].tap;
-    tap[it] = { x: t[0] * k, y: frame.y + t[1] * k, w: (t[2] - t[0]) * k, h: (t[3] - t[1]) * k };
-    quad[it] = STATION_ART[it].quad.map(p => [p[0] * k, frame.y + p[1] * k] as const);
+    const upper = it === 'letter' || it === 'roster';
+    const left = it === 'letter' || it === 'ledger';
+    const tw = Math.min(width / 2 - 4, Math.max(124, (t[2] - t[0]) * k));
+    const center = frame.x + (t[0] + t[2]) * k / 2;
+    const start = left ? 0 : width / 2;
+    const x = Math.min(start + width / 2 - tw, Math.max(start, center - tw / 2));
+    const y = frame.y + t[1] * k - (upper ? pad : 0);
+    tap[it] = { x, y, w: tw, h: (t[3] - t[1]) * k + pad };
+    quad[it] = STATION_ART[it].quad.map(p => [frame.x + p[0] * k, frame.y + p[1] * k] as const);
   }
   return { frame, tap, quad };
 }

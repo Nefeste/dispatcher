@@ -12,9 +12,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { T } from '../../i18n';
 import type { StationView } from '../../state/stationView';
 import { C } from '../../ui/theme';
-import { SCENE } from '../palette';
+import { ActionIcon } from '../../ui/ActionIcon';
+import { Txt } from '../../ui/kit';
+import { tick } from '../../audio/feedback';
+import { GLASS, SCENE, UI } from '../palette';
 import { type Quad, quadMatrix } from '../pult/layout';
 import { ITEMS, SHEET, type StationItem, stationLayout } from './layout';
+
+const ICON = { letter: 'mail', roster: 'clipboard', ledger: 'ledger', bag: 'bag' } as const;
 
 const FRAME = require('../../../assets/scenes/station-desk.jpg');
 
@@ -92,15 +97,33 @@ export function StationScene({ width: W, height: H, view, onItem }: StationScene
       {ITEMS.map(it => (
         <Pressable
           key={it}
-          onPress={() => onItem(it)}
+          onPress={() => { tick(); onItem(it); }}
           accessibilityRole="button"
           accessibilityLabel={labels[it]}
           testID={`station-${it}`}
-          style={[styles.tap, { left: L.tap[it].x, top: L.tap[it].y, width: L.tap[it].w, height: L.tap[it].h }]}
-        />
+          style={[styles.tap, (it === 'ledger' || it === 'bag') && styles.below,
+            { left: L.tap[it].x, top: L.tap[it].y, width: L.tap[it].w, height: L.tap[it].h }]}>
+          {({ pressed }) => (
+            <>
+              <View style={[styles.tag, pressed && styles.down]} testID={`station-tag-${it}`}>
+                <ActionIcon name={ICON[it]} size={16} color={it === 'bag' && view.short.length ? UI.amber : UI.green} />
+                <Txt style={styles.caption}>{T.station.tags[it]}</Txt>
+              </View>
+              <View style={styles.stem} />
+            </>
+          )}
+        </Pressable>
       ))}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ tap: { position: 'absolute' } });
+const styles = StyleSheet.create({
+  tap: { position: 'absolute', alignItems: 'center' },
+  below: { flexDirection: 'column-reverse' },
+  tag: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 5,
+    backgroundColor: GLASS.window, borderRadius: 8, borderWidth: 1, borderColor: UI.line, borderBottomWidth: 2, borderBottomColor: UI.bg },
+  caption: { flexShrink: 1, fontSize: 13, fontWeight: '600', lineHeight: 17 },
+  down: { backgroundColor: GLASS.pressed, borderColor: UI.green },
+  stem: { width: 2, height: 9, backgroundColor: UI.bg },
+});

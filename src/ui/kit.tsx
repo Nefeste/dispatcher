@@ -147,14 +147,17 @@ export function Meter({ share, color = UI.green, height = 6 }: { share: number; 
  * Экран программы (заглавный — свой): зал за стеклом, заголовок Kurale, прокрутка, внизу — полоса действий, всегда на
  * виду и под большим пальцем. Части появляются по очереди; с «Меньше движения» — сразу.
  */
-export function Screen({ title, lead, overline, children, footer, testID, scrollID }: { title: string; lead?: string; overline?: string; children: React.ReactNode; footer?: React.ReactNode; testID?: string; scrollID?: string }) {
+export function Screen({ title, action, lead, overline, children, footer, testID, scrollID }: { title: string; action?: React.ReactNode; lead?: string; overline?: string; children: React.ReactNode; footer?: React.ReactNode; testID?: string; scrollID?: string }) {
   return (
     <View style={styles.screen} testID={testID}>
       <Backdrop />
       <ScrollView style={styles.flex} contentContainerStyle={styles.screenIn} testID={scrollID}>
         <Appear style={styles.head}>
           {overline ? <Overline color={UI.amber}>{overline}</Overline> : null}
-          <Txt title style={styles.screenTitle}>{title}</Txt>
+          {action ? <View style={styles.heading}>
+            <Txt title style={[styles.screenTitle, styles.headingText]}>{title}</Txt>
+            {action}
+          </View> : <Txt title style={styles.screenTitle}>{title}</Txt>}
           <TitleRule />
           {lead ? <Txt dim>{lead}</Txt> : null}
         </Appear>
@@ -209,6 +212,8 @@ const styles = StyleSheet.create({
   body: { gap: G.m },
   rule: { height: 2, justifyContent: 'center', backgroundColor: UI.line },
   thread: { width: 52, height: 2, backgroundColor: C.kumach },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: G.s },
+  headingText: { flexGrow: 1 },
   screenTitle: { fontSize: S.hero - 2, lineHeight: 42 },
   footer: { paddingHorizontal: G.xl - 4, paddingTop: G.m, paddingBottom: G.l, gap: G.s, borderTopWidth: 1, borderTopColor: UI.line, backgroundColor: GLASS.window, width: '100%', maxWidth: 560, alignSelf: 'center' },
 });
