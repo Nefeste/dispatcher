@@ -55,6 +55,12 @@ try {
     await tap(name === 'road' ? 'pult-radio' : 'pult-phone');
     const panel = by('dispatch-' + name);
     await panel.waitFor();
+    if (name === 'service' || name === 'police') {
+      const voice = await by('dispatch-voice').boundingBox();
+      const hold = await by('dispatch-hold').boundingBox();
+      assert(voice && hold && Math.abs(voice.height - hold.height) < 1);
+      assert(await panel.evaluate(p => [p, ...p.querySelectorAll('*')].every(el => el.scrollWidth <= el.clientWidth + 1)));
+    }
     await shot(action === 'check' ? 'ambiguous' : seed === 42 ? 'rough' : name);
     await tap('dispatch-' + action);
     if (action === 'check') {

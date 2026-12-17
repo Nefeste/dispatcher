@@ -9,7 +9,7 @@ export const cards = {
   rough: 'Рядом с указанным местом',
   work: 'Работайте',
   release: 'Езжайте дальше, пришлём другую',
-  voice: 'Взять трубку · 1 мин',
+  voice: 'Взять трубку ·\u00a01\u00a0мин',
   hold: 'Оставить ждать',
   transfer: (a: string, b: string, clock: string) => `${a} → ${b}\nЗавершить передачу к ${clock}. Нужна общепрофильная бригада.`,
   waiting: (t: string) => `К ${t}`,

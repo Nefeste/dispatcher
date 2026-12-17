@@ -6,6 +6,16 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const icons = {
+  autopause: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 9v6m4-6v6',
+  sound: 'M3 9h4l5-5v16l-5-5H3ZM16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12',
+  haptics: 'M7 4h10v16H7ZM4 8v8m16-8v8M1 10v4m22-4v4M11 17h2',
+  lessMotion: 'M2 8h5M1 12h4m-3 4h5m3-12 11 8-11 8Z',
+  softOutcome: 'M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6Z',
+  textSize: 'M3 20 9 4l6 16M5 15h8m2-5h7m-3.5 0v10',
+  check: 'M4 12l5 5L20 6',
+  pin: 'M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  message: 'M3 4h18v13H10l-6 4v-4H3ZM7 9h10M7 13h6',
+
   back: 'M21 12H3m8-8-8 8 8 8',
   headset: 'M3 14v-3a9 9 0 0 1 18 0v6q0 4-5 4h-3M3 11h4v7H5q-2 0-2-2ZM21 11h-4v6h4M11 21h3',
   settings: 'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',

@@ -6,14 +6,17 @@ import { T } from '../i18n';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { tick } from '../audio/feedback';
 import { Appear, Press } from '../ui/anim';
-import { FONTS } from '../ui/fonts';
+import { ActionIcon, type ActionName } from '../ui/ActionIcon';
 import { Txt } from '../ui/kit';
 import { R } from '../ui/theme';
-import { GLASS, UI } from './palette';
+import { GLASS, KEY, UI } from './palette';
 
 export interface PanelRow {
   key: string;
   text: string;
+  icon?: ActionName;
+  /** В очереди — цвет формы и отдельный счётчик ожидания. */
+  wait?: { time: string; color: string };
   /** строка под главной: вид бригады, профили больницы */
   sub?: string;
   /** пометка справа: «предлагает бригада», «снять с неотложного» */
@@ -28,9 +31,10 @@ export interface PanelRow {
 export interface PanelProps {
   compact?: boolean;
   title: string;
+  icon?: ActionName;
   conditions?: string;
   returnTo?: string | null;
-  lead?: string;
+  lead?: React.ReactNode;
   hint?: React.ReactNode;
   rows: PanelRow[];
   empty?: string;
@@ -44,7 +48,7 @@ export function ProgramPanel(props: PanelProps) {
   return <PanelBody key={props.testID} {...props} />;
 }
 
-function PanelBody({ compact, title, lead, hint, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
+function PanelBody({ compact, title, icon, lead, hint, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
   const list = useRef<ScrollView>(null);
   const [details, setDetails] = useState(false);
   const anchor = useRef(returnTo);
@@ -52,6 +56,7 @@ function PanelBody({ compact, title, lead, hint, rows, empty, note, actions, tes
     <Appear rise={12} duration={200} style={styles.root}>
      <View style={[styles.in, compact && styles.compact]} testID={testID}>
       <View style={styles.header}>
+        {icon ? <ActionIcon name={icon} size={20} color={UI.green} /> : null}
         <Txt style={styles.title}>{title}</Txt>
         {conditions ? (
           <Press testID="panel-conditions" accessibilityRole="button" accessibilityState={{ expanded: details }}
@@ -64,7 +69,7 @@ function PanelBody({ compact, title, lead, hint, rows, empty, note, actions, tes
       <ScrollView persistentScrollbar ref={list} style={styles.list} contentContainerStyle={styles.listIn}>
         {hint}
         {details && conditions ? <Txt style={styles.note} testID="panel-weather">{conditions}</Txt> : null}
-        {lead ? <Txt style={styles.lead}>{lead}</Txt> : null}
+        {typeof lead === 'string' ? <Txt style={styles.lead}>{lead}</Txt> : lead}
         {!rows.length && empty ? <Txt style={styles.empty}>{empty}</Txt> : null}
         {rows.map(r => (
           <Press key={r.key} onLayout={e => {
@@ -72,9 +77,18 @@ function PanelBody({ compact, title, lead, hint, rows, empty, note, actions, tes
             anchor.current = null;
             const y = e.nativeEvent.layout.y;
             requestAnimationFrame(() => list.current?.scrollTo({ y, animated: false }));
-          }} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, compact && styles.shortRow, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
+          }} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, (r.wait || r.icon) && styles.key, compact && styles.shortRow, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
+            {r.icon ? <ActionIcon name={r.icon} size={20} color={UI.green} /> : null}
             <View style={styles.rowText}>
-              <Txt style={[styles.text, r.disabled && styles.muted]}>{r.text}</Txt>
+              {r.wait ? (
+                <View style={styles.summary}>
+                  <Txt style={[styles.form, { color: r.wait.color }]}>{r.text}</Txt>
+                  <View style={styles.metric}>
+                    <ActionIcon name="clock" size={14} color={UI.dim} />
+                    <Txt style={styles.time}>{r.wait.time}</Txt>
+                  </View>
+                </View>
+              ) : <Txt style={[styles.text, r.disabled && styles.muted]}>{r.text}</Txt>}
               {r.sub ? <Txt style={styles.sub}>{r.sub}</Txt> : null}
             </View>
             {r.mark ? <Txt style={[styles.mark, r.disabled && styles.muted]}>{r.mark}</Txt> : null}
@@ -85,8 +99,8 @@ function PanelBody({ compact, title, lead, hint, rows, empty, note, actions, tes
       {actions?.length ? (
         <View style={styles.actions}>
           {actions.map(a => (
-            <View key={a.label} style={styles.actionBox}>
-              <Press onPress={() => { tick(); a.onPress(); }} accessibilityRole="button" testID={a.testID} style={styles.action} pressedStyle={styles.pressed}>
+            <View key={a.label} style={[styles.actionBox, actions.length === 2 && styles.pair]}>
+              <Press stretch onPress={() => { tick(); a.onPress(); }} accessibilityRole="button" testID={a.testID} style={styles.action} pressedStyle={styles.pressed}>
                 <Txt style={styles.actionText}>{a.label}</Txt>
               </Press>
             </View>
@@ -106,24 +120,30 @@ const styles = StyleSheet.create({
   shortRow: { minHeight: 44, paddingVertical: 4, paddingHorizontal: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   conditions: { borderRadius: R.button, minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderWidth: 1, borderColor: UI.line },
-  title: { flex: 1, color: UI.text, fontSize: 16, lineHeight: 22, fontFamily: FONTS.bold },
+  title: { flex: 1, color: UI.text, fontSize: 16, lineHeight: 22, fontWeight: '600' },
   lead: { color: UI.text, fontSize: 14, lineHeight: 20 },
   list: { flexGrow: 0, flexShrink: 1 },
   listIn: { gap: 8 },
   empty: { color: UI.dim, fontSize: 13 },
   row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: R.card, backgroundColor: GLASS.panel, borderWidth: 1, borderColor: UI.line },
-  pressed: { backgroundColor: GLASS.pressed },
+  key: { borderTopColor: GLASS.edge },
+  pressed: { backgroundColor: GLASS.pressed, borderTopColor: UI.bg },
   disabled: { backgroundColor: UI.bg, borderStyle: 'dashed' },
   muted: { color: UI.dim },
-  rowText: { flex: 1, gap: 2 },
-  text: { color: UI.text, fontSize: 14, lineHeight: 19, fontFamily: FONTS.medium },
+  rowText: { flex: 1, gap: 3 },
+  summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  form: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  metric: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  time: { color: UI.dim, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  text: { color: UI.text, fontSize: 14, lineHeight: 19, fontWeight: '500' },
   sub: { color: UI.dim, fontSize: 12, lineHeight: 17 },
-  mark: { color: UI.amber, fontSize: 12 },
+  mark: { color: UI.amber, fontSize: 12, fontWeight: '600', maxWidth: '42%', textAlign: 'right' },
   note: { color: UI.amber, fontSize: 12, lineHeight: 17 },
-  // кнопки переносятся в следующую строку и растягиваются; длинная подпись переносится внутри кнопки — текст не выходит
-  // за край (игра владельца 22.11.2026: «Передать в поликлинику» не помещалась)
+  // Пара кнопок делит строку поровну. Длинная подпись переносится внутри кнопки
+  // (игра владельца 22.11.2026: «Передать в поликлинику» не помещалась).
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
   actionBox: { flexGrow: 1, flexShrink: 1 },
-  action: { minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 6, borderRadius: R.button, borderWidth: 1, borderColor: UI.line, backgroundColor: GLASS.panel },
-  actionText: { color: UI.text, fontSize: 14, lineHeight: 19, fontFamily: FONTS.medium, textAlign: 'center' },
+  pair: { flexBasis: 0 },
+  action: { flexGrow: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 6, borderRadius: R.button, borderWidth: 1, borderBottomWidth: 3, ...KEY.secondary },
+  actionText: { color: UI.text, fontSize: 14, lineHeight: 19, fontWeight: '500', textAlign: 'center' },
 });

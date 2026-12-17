@@ -47,6 +47,12 @@ try {
     const shot = (name: string) => page.screenshot({ path: join(out, id + '-' + name + '.png') });
     await tap('title-resume');
     await tap('call-tab-place');
+    const asked = by('call-q-q.address');
+    assert((await asked.getAttribute('aria-label'))?.includes(T.call.asked));
+    assert.equal(await by('call-tab-place').getAttribute('aria-selected'), 'true');
+    for (const name of ['call-notes', 'questions']) {
+      assert(await by(name).evaluate(p => [p, ...p.querySelectorAll('*')].every(el => el.scrollWidth <= el.clientWidth + 1)));
+    }
     await shot('card');
     const before = await by('call-notes').getAttribute('aria-label');
     await tap('call-notes');
@@ -71,6 +77,7 @@ try {
     assert.equal(await by('call-notes').getAttribute('aria-label'), before);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), KEYS.current), raw);
     await tap('call-form-emergency');
+    assert.equal(await by('call-form-emergency').getAttribute('aria-selected'), 'true');
     await tap('call-crew-0');
     await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)!).log.at(-1).cmd.c === 'send', KEYS.current);
     assert.deepEqual(errors, []);

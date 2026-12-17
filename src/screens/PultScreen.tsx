@@ -14,7 +14,7 @@ import { CLINIC_HOURS } from '../engine/rules';
 import { status, visitAt } from '../state/clinicLife';
 import { clinicOpen, crewOptions, type Shift, type ShiftCtx } from '../engine/shift';
 import { districtHit, town } from '../map/districts';
-import { GLASS, UI } from '../scenes/palette';
+import { FORM, GLASS, UI } from '../scenes/palette';
 import { T } from '../i18n';
 import { textScale } from '../ui/textScale';
 import { appendVisits, useVisits } from '../scenes/pult/useVisits';
@@ -286,6 +286,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           const min = Math.ceil(o.eta / 60_000);
           return {
             key: o.crew,
+            icon: 'van',
             text: T.crews.row(crewNo(o.crew), kind, min),
             mark: o.redirect ? T.crews.redirect : undefined,
             label: T.crews.label(crewNo(o.crew), kind, min, o.redirect),
@@ -304,6 +305,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
     panel = (
       <ProgramPanel
         testID="waiting-queue"
+        icon="clipboard"
         conditions={weather}
         returnTo={returnTo}
         title={T.pult.queue(view.waiting.length)}
@@ -314,9 +316,10 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           const address = message ? description(ctx, message) : w.address ? T.call.address(w.address) : T.call.addressUnknown;
           return {
             key: w.id,
-            text: message ? [form, T.pult.waited(w.minutes)].join(' · ') : T.pult.queueRow(w.no, form, T.pult.waited(w.minutes) + T.pult.repeats(w.repeats)),
+            text: message ? form : T.pult.queueRow(w.no, form) + T.pult.repeats(w.repeats),
+            wait: { time: T.pult.waited(w.minutes), color: message ? UI.green : FORM[w.form] },
             sub: address,
-            label: message ? [form, T.pult.waited(w.minutes), address].join('. ') : T.pult.queueLabel(w.no, form, w.minutes, address),
+            label: message ? [form, T.pult.waited(w.minutes), address].join('. ') : T.pult.queueLabel(w.no, form + T.pult.repeats(w.repeats), w.minutes, address),
             onPress: () => { setReturnTo(w.id); openWaiting(w.id); },
             testID: `waiting-queue-${w.id}`,
           };
