@@ -50,6 +50,9 @@ export function TitleScreen({ allowWeek, onStart, onResume, onStation, onDesk, o
     const id = requestAnimationFrame(() => mark('title', true));
     return () => cancelAnimationFrame(id);
   }, []);
+  const stacked = size && size.w < 360;
+  const row = [styles.row, stacked && styles.stack];
+  const cell = [styles.half, !stacked && styles.equal];
   return (
     <View style={styles.root} onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {/* за стеклом — живая сцена: зал, видеостена с вызовом, огонёк телефона (§10 геймдизайна; срез, С8б) */}
@@ -64,18 +67,22 @@ export function TitleScreen({ allowWeek, onStart, onResume, onStation, onDesk, o
       {/* окно программы: стекло в цветах пульта (src/scenes/palette.ts), чтобы меню было частью сцены */}
       <Appear delay={320} rise={16} duration={420} style={styles.window}>
         <ScrollView contentContainerStyle={styles.scroll} testID="title-window">
-          {saved ? <Button label={T.title.resume} onPress={onResume} testID="title-resume" /> : null}
-          {going ? <Button label={T.title.continueWeek} kind={saved ? 'ghost' : 'primary'} onPress={() => onStation(going)} testID="title-week" /> : null}
-          <Button label={T.title.start} kind={saved || going ? 'ghost' : 'primary'} onPress={onStart} testID="title-start" />
-          <View style={styles.row}>
-            <View style={styles.half}><Button label={T.title.settings} kind="ghost" small onPress={onSettings} testID="title-settings" /></View>
-            <View style={styles.half}><Button label={T.title.about} kind="ghost" small onPress={onAbout} testID="title-about" /></View>
+          {saved ? <Button icon="headset" label={T.title.resume} onPress={onResume} testID="title-resume" /> : null}
+          {going ? <Button icon="clipboard" label={T.title.continueWeek} kind={saved ? 'ghost' : 'primary'} onPress={() => onStation(going)} testID="title-week" /> : null}
+          <Button icon="headset" label={T.title.start} kind={saved || going ? 'ghost' : 'primary'} onPress={onStart} testID="title-start" />
+          <View style={row}>
+            <View style={cell}><Button icon="settings" label={T.title.settings} kind="ghost" small onPress={onSettings} testID="title-settings" /></View>
+            <View style={cell}><Button icon="info" label={T.title.about} kind="ghost" small onPress={onAbout} testID="title-about" /></View>
           </View>
           <View style={styles.probes}>
-            <Txt dim style={styles.probesHead}>{T.title.probes}</Txt>
-            <View style={styles.row}>
-              <View style={styles.half}><Button label={T.title.desk} kind="quiet" small onPress={onDesk} testID="title-desk" /></View>
-              <View style={styles.half}><Button label={T.title.bench} kind="quiet" small onPress={onBench} testID="title-bench" /></View>
+            <View style={styles.caption}>
+              <View style={styles.line} />
+              <Txt dim style={styles.probesHead}>{T.title.probes}</Txt>
+              <View style={styles.line} />
+            </View>
+            <View style={row}>
+              <View style={cell}><Button icon="desk" label={T.title.desk} kind="quiet" small onPress={onDesk} testID="title-desk" /></View>
+              <View style={cell}><Button icon="pulse" label={T.title.bench} kind="quiet" small onPress={onBench} testID="title-bench" /></View>
             </View>
           </View>
         </ScrollView>
@@ -88,17 +95,21 @@ export function TitleScreen({ allowWeek, onStart, onResume, onStation, onDesk, o
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  head: { paddingHorizontal: G.xl, paddingTop: 44, gap: G.s, flexShrink: 0 },
+  head: { paddingHorizontal: G.xl, paddingTop: 32, gap: G.s, flexShrink: 0 },
   over: { color: UI.amber, fontSize: 13, lineHeight: 18, letterSpacing: 0.8, fontWeight: '600' },
   logo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   badge: { backgroundColor: C.kumach, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
   lead: { fontSize: 16, lineHeight: 23, color: UI.text, maxWidth: 300 },
   gap: { flexGrow: 1, flexShrink: 1, minHeight: G.m },
   row: { flexDirection: 'row', gap: G.m },
-  half: { flex: 1 },
+  equal: { flexBasis: 0 },
+  stack: { flexDirection: 'column', gap: G.xs },
+  half: { flexGrow: 1, flexShrink: 1, minHeight: 48 },
   window: { flexShrink: 1, marginHorizontal: G.m, borderRadius: R.card + 4, backgroundColor: GLASS.window, borderWidth: 1, borderColor: UI.line, borderTopColor: GLASS.edge, overflow: 'hidden' },
-  scroll: { padding: G.l, gap: G.m },
-  probes: { borderTopWidth: 1, borderTopColor: UI.line, paddingTop: G.s, gap: 2 },
+  scroll: { padding: G.l, paddingBottom: G.xs, gap: G.m },
+  probes: { gap: 2 },
+  caption: { flexDirection: 'row', alignItems: 'center', gap: G.m },
+  line: { height: 1, flex: 1, backgroundColor: UI.line },
   probesHead: { textAlign: 'center', fontSize: 12, lineHeight: 16 },
   foot: { textAlign: 'center', color: UI.dim, fontSize: 13, lineHeight: 18, paddingHorizontal: G.l, paddingTop: G.m, paddingBottom: G.m },
 });

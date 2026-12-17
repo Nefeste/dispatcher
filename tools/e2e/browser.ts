@@ -16,7 +16,8 @@ import { advance, apply, type Command, crewOptions, CURRENT_ADDRESS_RULES, type 
 import { recordedSetup } from '../../src/engine/schedule';
 import { pultView } from '../../src/state/pultView';
 import { T } from '../../src/i18n';
-import { SAVE_V } from '../../src/state/session';
+import { waiting as waitingCall } from './waiting';
+import { SAVE_V, runSlot } from '../../src/state/session';
 import { FREE, freeId } from '../../src/state/free';
 import { KEYS } from '../../src/state/storage';
 import { weekStorage } from './weekStorage';
@@ -400,6 +401,34 @@ try {
   await page.waitForTimeout(1500);
   await snap(page, 'pult-crews');
 
+  // На ускоренной смене следующий звонок может занять линию ещё до нажатия.
+  // Отдельно проверяем живой перезвон из сохранения на паузе, до нового звонка.
+  {
+    const setup = 'shift.week-1';
+    const callback = await browser.newPage({
+      viewport: { width: VW, height: VH }, deviceScaleFactor: VS,
+      storageState: savedState({
+        [runSlot(setup)]: waitingCall(setup, 2).data,
+        [KEYS.settings]: JSON.stringify({ lessMotion: true, sound: false }),
+      }),
+    });
+    callback.on('pageerror', e => errors.push(e.message));
+    callback.on('console', m => { if (m.type() === 'error') errors.push('callback: ' + m.text()); });
+    try {
+      await callback.goto(origin);
+      await callback.getByTestId('title-resume').click();
+      await callback.getByTestId('pult-waiting-0').click({ timeout: 65000 });
+      await callback.getByTestId('crews-dial').click();
+      await see(callback, 'call-form-emergency');
+      const said = await callback.getByTestId('call-said').getAttribute('aria-label');
+      if (!said?.includes('Скорая беспокоит')) throw new Error(`перезвон: на экране «${said}»`);
+      if (await callback.getByTestId('call-crews').count()) throw new Error('перезвон: сразу окно бригад');
+      await snap(callback, 'call-dialed');
+    } finally {
+      await callback.close();
+    }
+  }
+
   // дальше — вся смена до конца: звонки, ожидание, доклады бригад, выбор больницы (часы ускорены: ?pace=)
   const visible = (id: string) => page.getByTestId(id).first().isVisible();
   // экран живой: часы идут, строки пересобираются — касание, которое не успело, просто повторится на следующем шаге
@@ -407,12 +436,12 @@ try {
   let addressChecked = false;
   let flowAddressChecked = false;
   let landmarkChecked = false;
-  let calls = 1, reports = 0, held = 0, picked = 0, shotReport = false, shotWaiting = false, dialed = 0, lastTile = 0, snags = 0;
+  let calls = 1, reports = 0, held = 0, picked = 0, shotReport = false, shotWaiting = false, lastTile = 0, snags = 0;
   for (let i = 0; i < 3000; i++) {
     // Для выбора следующего действия читаем один кадр. После нажатия проверяем уже новое состояние.
     const shown = await controls(page);
     if (shown.has('end')) break;
-    if (i % 50 === 0) console.log('Пульт', { calls, reports, held, dialed, snags });
+    if (i % 50 === 0) console.log('Пульт', { calls, reports, held, snags });
     const snag = shown.has('snag-door') ? 'door' : shown.has('snag-address') ? 'address' : shown.has('snag-victim') ? 'victim' : null;
     if (snag) {
       // Сначала снимаем просьбу, затем сохраняем ответ. Сцену у подъезда проверим на паузе.
@@ -432,7 +461,7 @@ try {
       if (!shotReport) { await snap(page, 'report'); shotReport = true; }
       if (await tap('report-h-0')) reports++;
     } else if (shown.has('call-crews')) {
-      // Один раз оставляем вызов ждать для проверки перезвона. Повторный звонок открывает
+      // Один раз оставляем вызов ждать для проверки очереди. Повторный звонок открывает
       // выбор бригады сразу, без новой формы и без увеличения calls.
       if ((!held && calls === 3) || !shown.has('call-crew-0')) { if (await tap('call-hold')) held++; }
       else await tap('call-crew-0');
@@ -471,32 +500,11 @@ try {
       await page.waitForTimeout(200);
     } else if (shown.has('crews')) {
       if (!shotWaiting) { await snap(page, 'pult-waiting'); shotWaiting = true; }
-      // первый раз — перезвонить ждущему (игра владельца 22.11.2026): разговор открывается снова
-      if (!dialed && (await visible('crews-dial')) && (await tap('crews-dial'))) {
-        if (await visible('call')) {
-          const said = (await page.getByTestId('call-said').getAttribute('aria-label')) ?? '';
-          if (!said.includes('Скорая беспокоит')) throw new Error(`перезвон: на экране «${said}»`);
-          // перезвонили — сначала вопросы и формы, не окно бригад
-          await see(page, 'call-form-emergency');
-          if (await visible('call-crews')) throw new Error('перезвон: сразу окно бригад');
-          await snap(page, 'call-dialed');
-          dialed++;
-        }
-      } else if (!dialed) {
-        // линия занята — «Перезвонить» нет: окно закрыть и попробовать снова, когда линия освободится (бригаду не слать —
-        // ждущий нужен для перезвона)
-        await tap('crews-close');
-      } else if (await visible('crews-0')) { if (await tap('crews-0')) picked++; }
+      if (await visible('crews-0')) { if (await tap('crews-0')) picked++; }
       else await tap('crews-close');
     } else if (shown.has('pult')) {
       const now = await speed();
       if ((await line()) > 0) await tap('pult-phone');
-      // перезвонить ждущему можно только на свободной линии: часы на паузу — новый звонок не придёт, пока окно открывается
-      // (на медленной машине линия иначе всегда успевала заняться)
-      else if (!dialed && (await visible('pult-waiting-0'))) {
-        if (now !== 'пауза') await tap('pult-clock');
-        await tap('pult-waiting-0');
-      }
       else if (now === 'пауза') await tap('pult-clock');
       else if (now === '×1') await tap('pult-speed');
       else if (Date.now() - lastTile > 2000 && (await visible('pult-waiting-0'))) { lastTile = Date.now(); await tap('pult-waiting-0'); }
@@ -562,8 +570,7 @@ try {
   } finally {
     await onsite.close();
   }
-  console.log(`смена: ${calls} звонков, ${reports} докладов с больницей, ${held} ждали, ${picked} посланы с пульта, ${dialed} перезвон, ${snags} просьб на месте, проверена вставка у подъезда`);
-  if (!dialed) throw new Error('ждущему не перезвонили: «Перезвонить» не было на свободной линии');
+  console.log(`смена: ${calls} звонков, ${reports} докладов с больницей, ${held} ждали, ${picked} посланы с пульта, ${snags} просьб на месте, проверена вставка у подъезда`);
   // послать с пульта удаётся, только когда свободна бригада, — это не всегда; звонки и доклады — всегда
   // первая смена недели — учебная, поток вполовину (§8 геймдизайна): около девяти звонков
   if (calls < 7 || reports < 1) throw new Error('смена прошла не вся');
@@ -918,7 +925,9 @@ try {
     await see(queue, `waiting-queue-${target.id}`, T.call.address(target.address));
     await queue.getByTestId(`waiting-queue-${target.id}`).click();
     await see(queue, 'crews', T.call.address(target.address));
-    await see(queue, 'crews', T.assignment.call(target.no));
+    await see(queue, 'crews', T.call.brief(target.no));
+    const sendLabel = await queue.getByTestId('crews-0').getAttribute('aria-label');
+    if (!sendLabel?.includes(T.assignment.call(target.no))) throw new Error('Нет полного номера вызова в названии действия');
     await see(queue, 'crews', T.assignment.form[target.form]);
     await see(queue, 'crews', T.assignment.wait(Math.floor((s.t - s.calls.find(c => c.id === target.id)!.ringAt) / 1000)));
     await snap(queue, 'winter-route');

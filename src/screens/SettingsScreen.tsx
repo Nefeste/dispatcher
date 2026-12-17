@@ -40,7 +40,7 @@ export function SettingsScreen({ settings, system, onChange, onBack, onReport }:
     <Screen
       title={T.settings.title}
       scrollID="settings"
-      footer={<Button label={T.common.back} kind="ghost" onPress={onBack} testID="settings-back" />}>
+      footer={<Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="settings-back" />}>
       {(['autopause', 'sound', 'haptics', 'lessMotion', 'softOutcome'] as const).map(k => (
         <Row key={k} onPress={() => toggle(k)} role="switch" checked={value(k)} label={T.settings[k].name} testID={`settings-${k}`} style={styles.row}>
           <View style={styles.text}>

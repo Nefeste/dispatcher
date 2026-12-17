@@ -11,7 +11,7 @@ export function AboutScreen({ onBack, onReport }: { onBack: () => void; onReport
     <Screen
       title={T.about.title}
       lead={T.about.what}
-      footer={<Button label={T.common.back} kind="ghost" onPress={onBack} testID="about-back" />}>
+      footer={<Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="about-back" />}>
       <Card accent={UI.red}>
         <Txt testID="about-not-training">{T.about.notTraining}</Txt>
       </Card>

@@ -54,7 +54,7 @@ export function PurchaseScreen({ onOpen, onBack }: { onOpen: (eligible: boolean)
     : checking ? P.checking : eligible && !price ? P.noPrice : null;
   return (
     <Screen title={P.title} lead={P.lead} testID="purchase"
-      footer={<Button label={T.common.back} kind="ghost" onPress={onBack} testID="purchase-back" />}>
+      footer={<Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="purchase-back" />}>
       <Txt dim>{P.once}</Txt>
       {eligible === false ? <Txt testID="purchase-condition">{P.needWeek}</Txt> : null}
       <Txt dim>{P.migration}</Txt>

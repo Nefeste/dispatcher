@@ -67,8 +67,8 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
       title={T.week.title}
       lead={T.week.lead}
       testID="week"
-      footer={<Button label={T.common.back} kind="ghost" onPress={onBack} testID="week-back" />}>
-      <Button kind="ghost" label={T.town.open} onPress={() => showTown(true)} testID="town-open" />
+      footer={<Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="week-back" />}>
+      <Button icon="map" kind="ghost" label={T.town.open} onPress={() => showTown(true)} testID="town-open" />
       {townOpen ? <Town close={() => showTown(false)} /> : null}
       {weeks.map((w, i) => {
         // у первой недели — прежние метки сценария в браузере, у следующих — с именем недели

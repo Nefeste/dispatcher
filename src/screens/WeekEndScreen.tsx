@@ -86,10 +86,10 @@ export function WeekEndScreen({ week, onWeek }: { week: string; onWeek: () => vo
       testID="week-end"
       footer={
         <>
-          <Button label={W.toWeek} onPress={onWeek} testID="week-end-back" />
+          <Button icon="clipboard" label={W.toWeek} onPress={onWeek} testID="week-end-back" />
           <View style={styles.actions}>
-            <View style={styles.half}><Button label={W.again} kind="ghost" small onPress={askAgain} testID="week-end-again" /></View>
-            <View style={styles.half}><Button label={W.snapshot} kind="ghost" small onPress={onSnapshot} disabled={!title || !body || !small} testID="week-end-snapshot" /></View>
+            <View style={styles.half}><Button icon="again" label={W.again} kind="ghost" small onPress={askAgain} testID="week-end-again" /></View>
+            <View style={styles.half}><Button icon="camera" label={W.snapshot} kind="ghost" small onPress={onSnapshot} disabled={!title || !body || !small} testID="week-end-snapshot" /></View>
           </View>
           {snap ? <Txt dim style={styles.center} testID="week-end-snapshot-done">{snap}</Txt> : null}
         </>

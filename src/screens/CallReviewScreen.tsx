@@ -21,7 +21,7 @@ export function CallReviewScreen({ id, onBack }: { id: string; onBack: () => voi
       overline={T.level.label(T.level.name[x.ctx.setup.level ?? DEFAULT_LEVEL])}
       title={T.review.head(d.row.no, clock(d.row.clock))}
       testID="call-review"
-      footer={<Button label={T.common.back} kind="ghost" onPress={onBack} testID="call-review-back" />}>
+      footer={<Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="call-review-back" />}>
       <View style={styles.who}>
         {d.address ? <Txt testID="call-review-address">{T.call.address(d.address)}</Txt> : null}
         <Txt dim>{T.review.who(d.who, d.self)}</Txt>

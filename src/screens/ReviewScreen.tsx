@@ -122,10 +122,10 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
       testID="end"
       footer={
         <>
-          <Button label={w.week ? T.week.toStation : T.week.toWeek} disabled={!best} onPress={onHome} testID="end-home" />
+          <Button icon="clipboard" label={w.week ? T.week.toStation : T.week.toWeek} disabled={!best} onPress={onHome} testID="end-home" />
           <View style={styles.actions}>
-            {level !== 'expert' ? <View style={styles.half}><Button label={T.review.again} kind="ghost" small disabled={!best} onPress={onAgain} testID="review-again" /></View> : null}
-            <View style={styles.half}><Button label={T.end.snapshot} kind="ghost" small onPress={onSnapshot} disabled={!title || !body || !small} testID="end-snapshot" /></View>
+            {level !== 'expert' ? <View style={styles.half}><Button icon="again" label={T.review.again} kind="ghost" small disabled={!best} onPress={onAgain} testID="review-again" /></View> : null}
+            <View style={styles.half}><Button icon="camera" label={T.end.snapshot} kind="ghost" small onPress={onSnapshot} disabled={!title || !body || !small} testID="end-snapshot" /></View>
           </View>
           {snap ? <Txt dim style={styles.center} testID="end-snapshot-done">{snap}</Txt> : null}
         </>
