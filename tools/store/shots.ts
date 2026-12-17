@@ -13,7 +13,7 @@ import { weekStorage } from '../e2e/weekStorage';
 import { BOTS, play } from '../sim/bots';
 import { SHOTS } from './gallery';
 
-function recording(setup: string, seed: number, scene: 'call' | 'waiting' | 'end' | 'desk') {
+export function recording(setup: string, seed: number, scene: 'call' | 'waiting' | 'end' | 'desk') {
   const ctx = shiftContext(setup);
   const encode = (t: number, log: Logged[]) => ({
     [runSlot(setup)]: JSON.stringify({ v: SAVE_V, flow: 6, seed, setup, t, log }),

@@ -8,7 +8,7 @@ import { fromBase64, readMap } from '../../src/map/format';
 import { MAP_NN_CENTER } from '../../src/map/generated/nn-center';
 import { pultLayout } from '../../src/scenes/pult/layout';
 import { DETAIL, FAR_WIDTH, ROAD_PX } from '../../src/ui/map/palette';
-import { BASE_MAX, fitOf, imageSize, imageWidth, roadWidth } from '../../src/ui/map/scale';
+import { BASE_MAX, DISTANCES, fitOf, imageSize, imageWidth, roadWidth, scaleBar } from '../../src/ui/map/scale';
 
 const map = readMap(fromBase64(MAP_NN_CENTER));
 // телефон владельца (375 × 745 dp, плотность 3,25) и пошире: окно карты пульта и «Замера» (весь экран); плотность — до 3,5
@@ -58,4 +58,16 @@ test('карта в движении — картинкой, на месте —
   expect(view.split('motion.set(1)').length - 1).toBeGreaterThanOrEqual(3);
   const loading = readFileSync(join(import.meta.dir, '../../src/screens/LoadingScreen.tsx'), 'utf8');
   expect(loading).toContain('cachedMapImage(map, fitOf(map, box.w, box.h))');
+});
+
+test('масштабная линейка сохраняет длину в метрах при изменении масштаба', () => {
+  for (const screen of windows) {
+    for (const k of [0.25, 0.5, 1, 2, 5, 12]) {
+      const zoom = fitOf(map, screen.w, screen.h) * k;
+      const { i, width } = scaleBar(zoom);
+      expect(width).toBeLessThanOrEqual(74);
+      expect(width / zoom * 0.5).toBeCloseTo(DISTANCES[i], 5);
+      if (i + 1 < DISTANCES.length) expect(DISTANCES[i + 1] * zoom * 2).toBeGreaterThan(74);
+    }
+  }
 });

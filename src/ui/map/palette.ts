@@ -1,6 +1,6 @@
 // Палитра карты (лист стиля — docs/13-art.md): спокойная светлая карта под токенами студии. Цвет формы вызова
 // никогда не единственный знак (docs/08-game-design.md, §11): у бригады — ещё номер и форма знака (свободна —
-// круг, занята — квадрат), у экстренного вызова — двойное кольцо. Белые надписи на знаках — не меньше 3:1.
+// без маячков, занята — с маячками), у экстренного вызова — двойное кольцо. Белые надписи на знаках — не меньше 3:1.
 import { C } from '../theme';
 
 export const MAP = {
@@ -10,11 +10,14 @@ export const MAP = {
   eaves: '#aea89e',
   roof: '#c6bdb2',
   slate: '#b5b4b0',
-  water: '#96b4c2',
-  green: '#b4cc99',
+  water: '#8fb6c9',
+  shore: '#729daf',
+  green: '#b1cc97',
+  margin: '#ccd5cf',
+  grid: '#b8c6bf',
   rail: '#a3a69c',
-  casing: '#b8b6aa',
-  road: ['#ffffff', '#ffffff', '#fcfcf8', '#f6f6f1'] as const,
+  casing: '#aaa99f',
+  road: ['#ffffff', '#ffffff', '#fcfcf8', '#f3f2eb'] as const,
   /** вечер: синяя дымка поверх карты, самое тёмное — ночью; знаки — над ней */
   night: '#0d1b30',
   nightMax: 0.3,
@@ -63,6 +66,10 @@ export const FAR_WIDTH = 0.46;
 /** Знаки на карте (src/ui/map/Marks.tsx). */
 export const MARK = {
   halo: '#ffffff',
+  ink: '#112c30',
+  edge: '#627875',
+  plate: '#fbfcf7',
+  shade: 'rgba(15,31,33,0.26)',
   preview: '#007637',
   label: '#ffffff',
   base: '#22343f',

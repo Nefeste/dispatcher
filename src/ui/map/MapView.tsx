@@ -10,9 +10,10 @@
 // Пока камера движется (палец, приближение, автопилот «Замера»), нижний холст рисует одну картинку района вместо сотен
 // путей (0.10.2, по второму замеру: долгие кадры сдвига и приближения); камера встала на `IDLE_MS` — снова пути, чёткие
 // на любом приближении. Так делают карты в телефонах: в движении при сильном приближении чуть мягче, на месте — чётко.
-import { useSkiaImage } from '../skiaAssets';
+import { Onest_600SemiBold } from '@expo-google-fonts/onest/600SemiBold';
+import { useSkiaFont, useSkiaImage } from '../skiaAssets';
 import { useLessMotion } from '../motion';
-import { Canvas, Group, Image, Path, Rect, type SkImage, Skia, type Transforms3d } from '@shopify/react-native-skia';
+import { Canvas, Group, Image, Path, Rect, RoundedRect, Text as SkText, type SkImage, Skia, type Transforms3d } from '@shopify/react-native-skia';
 import { frameCamera, type Frame } from '../../state/dispatchView';
 import React, { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -23,9 +24,9 @@ import type { MapData } from '../../map/format';
 import { T } from '../../i18n';
 import { FONTS } from '../fonts';
 import { C } from '../theme';
-import { CASING_PX, MAP, ROAD_PX } from './palette';
+import { CASING_PX, MAP, MARK, ROAD_PX } from './palette';
 import { cachedLampPaths, cachedMapImage, cachedMapPaths, type MapPaths } from './paths';
-import { fitOf, roadWidth } from './scale';
+import { DISTANCES, fitOf, roadWidth, scaleBar } from './scale';
 
 /** Во сколько раз можно приблизить от «район заполняет экран». */
 const MAX_ZOOM = 12;
@@ -78,6 +79,14 @@ const MapLayers = memo(function MapLayers({ map, paths, image, width, height, tr
   const c0 = useWidth(zoom, fit, ROAD_PX[0] + CASING_PX * 2);
   const c1 = useWidth(zoom, fit, ROAD_PX[1] + CASING_PX * 2);
   const c2 = useWidth(zoom, fit, ROAD_PX[2] + CASING_PX * 2);
+  const shore = useWidth(zoom, fit, 4);
+  // При просмотре длинного маршрута камера может захватывать поля за краем выгрузки.
+  const grid = useMemo(() => {
+    const b = Skia.PathBuilder.Make();
+    for (let x = 0; x < width; x += 22) { b.moveTo(x, 0); b.lineTo(x, height); }
+    for (let y = 0; y < height; y += 22) { b.moveTo(0, y); b.lineTo(width, y); }
+    return b.detach();
+  }, [width, height]);
   const rail = useWidth(zoom, fit, 1.2);
   const t = paths.tiles;
   // картинки нет (нет поверхности) — пути рисуются и в движении
@@ -89,11 +98,14 @@ const MapLayers = memo(function MapLayers({ map, paths, image, width, height, tr
     t.roads[c].map((p, i) => <Path key={`${key}${i}`} path={p} color={color} style="stroke" strokeWidth={w} strokeCap="round" strokeJoin="round" />);
   return (
     <Canvas style={{ position: 'absolute', left: 0, top: 0, width, height }}>
+      <Path path={grid} color={MAP.grid} style="stroke" strokeWidth={0.75} />
       <Group transform={transform}>
+        <Rect x={0} y={0} width={map.width} height={map.height} color={MAP.land} />
         {blocks ? <Image image={blocks} x={0} y={0} width={map.width} height={map.height} fit="fill" /> : null}
         {image ? <Image image={image} x={0} y={0} width={map.width} height={map.height} fit="fill" opacity={shown} /> : null}
         <Group clip={clip}>
           <Path path={paths.green} color={MAP.green} />
+          <Path path={paths.water} color={MAP.shore} style="stroke" strokeJoin="round" strokeWidth={shore} />
           <Path path={paths.water} color={MAP.water} />
           {t.rail.map((p, i) => <Path key={`rl${i}`} path={p} color={MAP.rail} style="stroke" strokeWidth={rail} />)}
           {roads(3, MAP.road[3], w3, 'r3')}
@@ -108,6 +120,31 @@ const MapLayers = memo(function MapLayers({ map, paths, image, width, height, tr
     </Canvas>
   );
 });
+
+const distances = DISTANCES.map(T.map.distance);
+
+// На потоке интерфейса, в экранных координатах. Правый край свободен под OpenStreetMap.
+function ScaleBar({ zoom, bottom }: { zoom: SharedValue<number>; bottom: number }) {
+  const font = useSkiaFont(Onest_600SemiBold, 11);
+  const bar = useDerivedValue(() => scaleBar(zoom.get()));
+  const width = useDerivedValue(() => bar.get().width);
+  const middle = useDerivedValue(() => width.get() / 2);
+  const tip = useDerivedValue(() => 11 + width.get());
+  const labelX = useDerivedValue(() => 18 + width.get());
+  const plate = useDerivedValue(() => width.get() + 54);
+  const text = useDerivedValue(() => distances[bar.get().i]);
+  if (!font) return null;
+  return (
+    <Group transform={[{ translateY: bottom }]}>
+      <RoundedRect x={6} y={-19} width={plate} height={16} r={4} color={MARK.plate} opacity={0.94} />
+      <Rect x={12} y={-11} width={width} height={2} color={MARK.ink} />
+      <Rect x={12} y={-12} width={middle} height={3} color={MARK.ink} />
+      <Rect x={12} y={-15} width={1.5} height={6} color={MARK.ink} />
+      <Rect x={tip} y={-15} width={1.5} height={6} color={MARK.ink} />
+      <SkText x={labelX} y={-7} text={text} font={font} color={MARK.ink} />
+    </Group>
+  );
+}
 
 /** Докат карты после пальца: наибольшая скорость, точек в секунду; затухание, 1/с; ниже этой скорости — стоп. */
 const FLING_MAX = 2400;
@@ -272,16 +309,17 @@ export function MapView({ map, width, height, focus, testID, overlay, dusk = 0, 
               </Group>
             ) : null}
             <Group transform={transform}>{overlay ? overlay(zoom) : null}</Group>
+            {width >= 312 ? <ScaleBar zoom={zoom} bottom={height} /> : null}
           </Canvas>
         </View>
       </GestureDetector>
       {/* ADR 0004: указание OpenStreetMap видно на карте всегда */}
-      <Text style={styles.osm} testID="map-osm">{T.map.osm}</Text>
+      <Text maxFontSizeMultiplier={1.1} style={styles.osm} testID="map-osm">{T.map.osm}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { backgroundColor: MAP.land, overflow: 'hidden' },
-  osm: { position: 'absolute', right: 6, bottom: 4, fontSize: 11, color: C.inkSoft, fontFamily: FONTS.body, backgroundColor: 'rgba(236,237,230,0.8)', paddingHorizontal: 4 },
+  box: { backgroundColor: MAP.margin, overflow: 'hidden' },
+  osm: { position: 'absolute', right: 6, bottom: 3, fontSize: 11, lineHeight: 16, color: C.inkSoft, fontFamily: FONTS.body, backgroundColor: MARK.plate, borderRadius: 4, paddingHorizontal: 5 },
 });

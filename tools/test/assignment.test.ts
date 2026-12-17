@@ -76,3 +76,27 @@ test('у одной подстанции касание каждой смещё�
     expect(crewAt(ctx, s, x + dx / zoom, y + dy / zoom, 24 / zoom, { zoom, offsets })).toBe(c.id);
   });
 });
+
+test('при пополнении гаража крайние номера и адрес остаются внутри кадра', () => {
+  const { ctx, s, call, crew } = waiting();
+  const find = previewForDesk();
+  const car = s.crews.find(c => c.id === crew)!;
+  const original = find(ctx, s, call, crew)!;
+  for (let i = 0; i < 2; i++) s.crews.push({ ...car, id: 'extra.' + i });
+  const { frame } = find(ctx, s, call, crew)!;
+  expect(frame.parked).toBe(original.frame.parked + 2);
+  for (const side of [-1, 1]) {
+    const m = { width: 12000, height: 16000 };
+    const f = { ...frame, x: 6000, y: 8000, width: 11000, height: 100, originX: 6000 + side * 5500 };
+    const { x, z } = frameCamera(f, 360, 240, 0.03, m);
+    const center = x + f.originX * z;
+    const offsets = slots(s.crews);
+    s.crews.forEach((c, i) => {
+      if (c.at !== car.at) return;
+      expect(center + offsets[i][0]).toBeGreaterThanOrEqual(22);
+      expect(center + offsets[i][0]).toBeLessThanOrEqual(338);
+    });
+    const other = x + (6000 - side * 5500) * z;
+    expect(other >= 25 && other <= 335).toBe(true);
+  }
+});
