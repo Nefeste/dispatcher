@@ -152,7 +152,7 @@ export function Screen({ title, action, lead, overline, children, footer, testID
     <View style={styles.screen} testID={testID}>
       <Backdrop />
       <ScrollView style={styles.flex} contentContainerStyle={styles.screenIn} testID={scrollID}>
-        <Appear style={styles.head}>
+        <View style={styles.head}>
           {overline ? <Overline color={UI.amber}>{overline}</Overline> : null}
           {action ? <View style={styles.heading}>
             <Txt title style={[styles.screenTitle, styles.headingText]}>{title}</Txt>
@@ -160,8 +160,8 @@ export function Screen({ title, action, lead, overline, children, footer, testID
           </View> : <Txt title style={styles.screenTitle}>{title}</Txt>}
           <TitleRule />
           {lead ? <Txt dim>{lead}</Txt> : null}
-        </Appear>
-        <Appear delay={90} style={styles.body}>{children}</Appear>
+        </View>
+        <Appear duration={200} rise={4} style={styles.body}>{children}</Appear>
       </ScrollView>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>

@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const icons = {
+  route: 'M7 18h10a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h10M7 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M22 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  hospital: 'M4 21V4h16v17M2 21h20M9 8v7m6-7v7m-6-4h6',
+  radio: 'M7 8V2m6 6V5h4v3M5 8h14v14H5ZM9 12h6M9 15h6M9 18h2M16 2q4 0 5 4',
   next: 'M8 4l8 8-8 8',
   lock: 'M5 10H19V21H5ZM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
   calendar: 'M3 5H21V21H3ZM3 10h18M8 3v4m8-4v4M7 14h2m3 0h4m-9 3h2',
@@ -61,6 +64,56 @@ function river() {
     <path fill="#0b292d" d="M153 74h34l-5 5h-24Z"/><path fill="#f3dfbe" d="M159 70h18v4h-18Z"/> `;
 }
 
+function van() {
+  const wheel = (x: number) => `<circle cx="${x}" cy="62" r="7" fill="#092027"/><circle cx="${x}" cy="62" r="4" fill="#95b9b8"/><circle cx="${x}" cy="62" r="2" fill="#244449"/>`;
+  return `<ellipse cx="116" cy="64" rx="47" ry="4" fill="#061f23"/>
+    <path d="M80 61V31q0-4 4-4h48q4 0 7 4l9 13 8 2q4 1 4 5v10Z" fill="#dfede5" stroke="#102b30" stroke-width="1.4"/>
+    <path d="M81 31q0-3 3-3h48l4 2H81Z" fill="#fffef1"/>
+    <path d="M81 53h78v7H81Z" fill="#adc5bf"/>
+    <path d="M81 47h78v5H81Z" fill="#b3162f"/>
+    <path d="M87 33h15v10H87ZM105 33h14v10h-14ZM129 33h7l8 11h-15Z" fill="#174348"/>
+    <path d="M94 33h4l-6 10h-4Zm17 0h4l-6 10h-3Zm21 0h4l6 10h-2Z" fill="#467a7d"/>
+    <path d="M125 31v27M86 45h4m40 0h4" stroke="#70918e" stroke-width="1.2"/>
+    <path d="M153 52h7v3h-7Z" fill="#fff1b9"/>
+    <path d="M81 52h3v4h-3Z" fill="#9f2030"/>
+    <path d="M120 26v-4h7v4Z" fill="#62b6f0"/><path d="M127 26v-4h7v4Z" fill="#e5585c"/>
+    <path d="M118 26h18" stroke="#0c282d" stroke-width="2"/>
+    ${wheel(95)}${wheel(145)}`;
+}
+
+// Дорога вдоль реки. Небо и застройка меняются вместе с районом, машина движется отдельным слоем.
+function skyline(winter: boolean) {
+  const repeat = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join('');
+  const horizon = winter ? '#9aaeba' : '#edac74';
+  const blocks = repeat(24, i => {
+    const x = i * 17 - 5, h = 10 + i * 23 % 28;
+    return `<g transform="translate(${x} ${82-h})"><path fill="${i%2?'#244c51':'#193e46'}" d="M0 0h16v${h}H0Z"/>
+      <rect y="-1" width="16" height="1.6" fill="${winter?'#b7cdd3':'#4e6b67'}"/>
+      ${repeat(3 * Math.floor(h / 6), j => `<rect x="${2+j%3*5}" y="${3+Math.floor(j/3)*6}" width="2.7" height="3" fill="${(j*3+i)%7<2?'#f4ce83':'#527978'}"/>`)}</g>`;
+  });
+  return `<defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0f343d"/><stop offset=".6" stop-color="${winter?'#507487':'#597f7f'}"/><stop offset="1" stop-color="${horizon}"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ffe0a2" stop-opacity=".65"/><stop offset="1" stop-color="#ffe0a2" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="384" height="83" fill="url(#sky)"/>
+  <circle cx="279" cy="44" r="62" fill="url(#glow)"/><circle cx="279" cy="44" r="18" fill="#ffe3aa"/>
+  <path fill="#9cbbb4" opacity=".32" d="M14 25H76L113 29H44ZM142 18H200L225 21H116ZM308 32H384V35H296ZM235 51H298L320 55H211Z"/>
+  <path d="M0 38L61 41L132 64L219 60L292 65L358 48L384 49V88H0Z" fill="#3a6066"/>
+  ${winter ? repeat(3,i=>`<g transform="translate(${76+i*19} ${16+i*6})"><path d="M0 0H6L9 60H-3Z" fill="#a1594a"/><path d="M0 4H6M0 14H6M-1 24H7" stroke="#e7e7d8" stroke-width="5"/></g>`) :
+    `<path d="M0 41L55 38L127 61V67L53 47L0 52Z" fill="#aa6848"/>
+    ${[16,54,100].map((x,i)=>`<g transform="translate(${x} ${i===2?29:14})"><path d="M-7 18H7V38H-7Z" fill="#965441"/><path d="M-10 20L0 0L10 20Z" fill="#133a3b"/><path d="M0 0V-4" stroke="#edc27a"/><path d="M-2 23H2V29H-2Z" fill="#102f30"/></g>`).join('')}`}
+  ${blocks}
+  <rect y="81" width="384" height="26" fill="#366064"/>
+  ${repeat(86,i=>`<rect x="${i*53%383}" y="${83+i*7%20}" width="${3+i%12}" height="1.2" fill="${i%5===0?'#d6b37e':'#64928f'}"/>`)}
+  <path fill="#0b2a32" d="M0 71H227L367 96H0V91H25V78H0ZM48 93H101V87Q76 71 48 87ZM108 93H161V87Q135 71 108 87ZM168 93H221V87Q194 71 168 87Z" fill-rule="evenodd"/>
+  <path d="M0 72H226L364 96" fill="none" stroke="#d0aa78" stroke-width="1.4"/>
+  <path d="M0 99H384V150H0Z" fill="#0a2027"/>
+  <path d="M0 102H384M0 141H384" stroke="#477376" stroke-width="2"/>
+  <path d="M0 136H384" stroke="#b1beb1" stroke-width="2" stroke-dasharray="13 17"/>
+  ${[34,179,353].map(x=>`<g transform="translate(${x} 0)"><path d="M0 103V50Q0 46 5 46H19" fill="none" stroke="#102a2e" stroke-width="2.5"/><circle cx="15" cy="48" r="18" fill="url(#glow)"/><rect x="9" y="46" width="13" height="3" rx="1" fill="#fff2c2"/></g>`).join('')}
+  ${winter ? repeat(70, i=>`<circle cx="${i*53%384}" cy="${i*37%103}" r=".9" fill="#d7e7ef" opacity=".7"/>`) : ''}`;
+}
+
 // Вечер на набережной. Левая часть прозрачна под итоговое число.
 function shiftEnd() {
   const blocks = Array.from({ length: 14 }, (_, i) => {
@@ -69,7 +122,6 @@ function shiftEnd() {
       `<rect x="${x + 2 + j % 3 * 4}" y="${y + 3 + Math.floor(j / 3) * 5}" width="2" height="2.6" fill="${(i + j) % 3 ? '#73ada6' : '#f1ca84'}"/>` : '').join('');
     return `<path fill="${i % 2 ? '#285958' : '#214b4d'}" d="M${x} ${y}h14V53h-14Z"/>${lights}`;
   }).join('');
-  const wheel = (x: number) => `<circle cx="${x}" cy="62" r="7" fill="#092027"/><circle cx="${x}" cy="62" r="4" fill="#95b9b8"/><circle cx="${x}" cy="62" r="2" fill="#244449"/>`;
   return `<defs>
     <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#113636"/><stop offset="1" stop-color="#63978b"/></linearGradient>
     <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop stop-color="white" offset=".32"/><stop stop-color="white" offset=".79"/><stop stop-color="white" stop-opacity="0" offset="1"/></linearGradient>
@@ -86,19 +138,7 @@ function shiftEnd() {
     <path d="M170 55V11q0-4-4-4h-13M71 55V19q0-3-3-3h-9" fill="none" stroke="#143238" stroke-width="2"/>
     <path d="M150 8h9M57 17h7" stroke="#ffe3a7" stroke-width="2" stroke-linecap="round"/>
     <path d="M39 66h19m6 0h11m95 0h27M90 71h51" stroke="#467671" stroke-width="1.5"/>
-    <ellipse cx="116" cy="64" rx="47" ry="4" fill="#061f23"/>
-    <path d="M80 61V31q0-4 4-4h48q4 0 7 4l9 13 8 2q4 1 4 5v10Z" fill="#dfede5" stroke="#102b30" stroke-width="1.4"/>
-    <path d="M81 31q0-3 3-3h48l4 2H81Z" fill="#fffef1"/>
-    <path d="M81 53h78v7H81Z" fill="#adc5bf"/>
-    <path d="M81 47h78v5H81Z" fill="#b3162f"/>
-    <path d="M87 33h15v10H87ZM105 33h14v10h-14ZM129 33h7l8 11h-15Z" fill="#174348"/>
-    <path d="M94 33h4l-6 10h-4Zm17 0h4l-6 10h-3Zm21 0h4l6 10h-2Z" fill="#467a7d"/>
-    <path d="M125 31v27M86 45h4m40 0h4" stroke="#70918e" stroke-width="1.2"/>
-    <path d="M153 52h7v3h-7Z" fill="#fff1b9"/>
-    <path d="M81 52h3v4h-3Z" fill="#9f2030"/>
-    <path d="M120 26v-4h7v4Z" fill="#62b6f0"/><path d="M127 26v-4h7v4Z" fill="#e5585c"/>
-    <path d="M118 26h18" stroke="#0c282d" stroke-width="2"/>
-    ${wheel(95)}${wheel(145)}
+    ${van()}
   </g>`;
 }
 
@@ -160,6 +200,9 @@ try {
     await draw(name, 24, 24, `<path d="${path}" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
   }
   await draw('shift-end', 200, 78, shiftEnd());
+  await draw('road-center', 384, 150, skyline(false));
+  await draw('road-winter', 384, 150, skyline(true));
+  await draw('road-van', 96, 52, `<g transform="translate(-69 -19)">${van()}</g>`);
   await draw('phones', 68, 60, phones());
   await draw('center', 360, 92, district(false));
   await draw('factory', 360, 92, district(true));
