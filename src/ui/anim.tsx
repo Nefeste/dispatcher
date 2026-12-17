@@ -22,7 +22,7 @@ export function Appear({ children, delay = 0, rise = 10, duration = MOTION.part,
 }
 
 /** Нажимаемое с откликом: под пальцем чуть сжимается и темнеет; с «Меньше движения» — только темнеет. */
-export function Press({ children, style, pressedStyle, disabled, onPressIn, onPressOut, ...rest }: Omit<PressableProps, 'style' | 'children'> & { children: React.ReactNode; style?: StyleProp<ViewStyle>; pressedStyle?: StyleProp<ViewStyle> }) {
+export function Press({ children, style, pressedStyle, stretch, disabled, onPressIn, onPressOut, ...rest }: Omit<PressableProps, 'style' | 'children'> & { children: React.ReactNode; style?: StyleProp<ViewStyle>; pressedStyle?: StyleProp<ViewStyle>; stretch?: boolean }) {
   const less = useLessMotion();
   const p = useSharedValue(0);
   const [down, setDown] = useState(false);
@@ -30,6 +30,7 @@ export function Press({ children, style, pressedStyle, disabled, onPressIn, onPr
   return (
     <Pressable
       {...rest}
+      style={stretch ? { flexGrow: 1 } : undefined}
       disabled={disabled}
       onPressIn={e => {
         setDown(true);

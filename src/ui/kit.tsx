@@ -95,7 +95,8 @@ export function Row({ children, onPress, disabled, style, testID, label, role = 
       onPress={() => { tick(); onPress(); }}
       accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={role === 'switch' ? { checked: !!checked } : { disabled: !!disabled }}
+      aria-checked={role === 'switch' ? !!checked : undefined}
+      aria-disabled={!!disabled}
       style={[styles.card, styles.row, disabled && styles.locked, style]}
       pressedStyle={styles.ghostDown}>
       {children}
@@ -106,13 +107,15 @@ export function Row({ children, onPress, disabled, style, testID, label, role = 
 /** Переключатель: бегунок и слово — цвет не единственный знак (§12 геймдизайна). */
 export function Toggle({ on, word }: { on: boolean; word: string }) {
   const t = useEased(on ? 1 : 0, 160);
-  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: t.value * 18 }] }));
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: t.value * 22 }] }));
   return (
     <View style={styles.toggle}>
-      <Txt style={on ? styles.toggleOn : styles.toggleOff}>{word}</Txt>
       <View style={[styles.track, on && styles.trackOn]}>
-        <Animated.View style={[styles.knob, on && styles.knobOn, knob]} />
+        <Animated.View style={[styles.knob, on && styles.knobOn, knob]}>
+          {on ? <ActionIcon name="check" color={UI.bg} size={17} /> : <View style={styles.minus} />}
+        </Animated.View>
       </View>
+      <Txt style={[styles.toggleWord, on && styles.toggleOn]}>{word}</Txt>
     </View>
   );
 }
@@ -186,13 +189,14 @@ const styles = StyleSheet.create({
   card: { backgroundColor: GLASS.panel, borderRadius: R.card, borderWidth: 1, borderColor: UI.line, padding: 14, gap: 6 },
   row: { minHeight: 56 },
   locked: { opacity: 0.79 },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: G.s },
-  toggleOn: { fontSize: S.small, fontWeight: '600', color: UI.green },
-  toggleOff: { fontSize: S.small, color: UI.dim },
-  track: { width: 44, height: 26, borderRadius: 13, borderWidth: 1, borderColor: UI.line, backgroundColor: UI.bg, padding: 3 },
-  trackOn: { backgroundColor: 'rgba(145,226,201,0.24)', borderColor: UI.green },
-  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: UI.dim },
+  toggle: { alignItems: 'center', gap: 4, minWidth: 54 },
+  toggleWord: { fontSize: 13, lineHeight: 17, fontWeight: '500', color: UI.dim },
+  toggleOn: { color: UI.green },
+  track: { width: 52, height: 30, borderRadius: 15, borderWidth: 1, borderColor: UI.line, backgroundColor: UI.bg, padding: 3 },
+  trackOn: { backgroundColor: UI.green, borderColor: '#c6f6e6', borderBottomColor: '#53998c' },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: UI.dim, alignItems: 'center', justifyContent: 'center' },
   knobOn: { backgroundColor: UI.text },
+  minus: { width: 10, height: 2, borderRadius: 1, backgroundColor: UI.bg },
   stat: { flex: 1, backgroundColor: GLASS.panel, borderRadius: R.card, borderWidth: 1, borderColor: UI.line, paddingVertical: 12, paddingHorizontal: 12, gap: 2 },
   statValue: { fontSize: S.title, lineHeight: 34, fontWeight: '600' },
   statLabel: { fontSize: 13, lineHeight: 17 },

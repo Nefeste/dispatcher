@@ -19,6 +19,7 @@ export const UI = {
 /* Кромки клавиш на пульте и в меню. */
 export const KEY = {
   primary: { backgroundColor: C.kumach, borderColor: '#dc5360', borderTopColor: '#fb8993', borderBottomColor: '#74152a' },
+  urgent: { backgroundColor: '#865206', borderColor: '#bd8f46', borderTopColor: UI.amber, borderBottomColor: '#4c330e' },
   secondary: { backgroundColor: '#154140', borderColor: UI.line, borderTopColor: '#52817d', borderBottomColor: '#092829' },
 } as const;
 

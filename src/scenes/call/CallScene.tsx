@@ -10,6 +10,7 @@ import { Onest_600SemiBold } from '@expo-google-fonts/onest/600SemiBold';
 import { Canvas, Circle, Group, Image, LinearGradient, Rect, rect, RoundedRect, Text as SkText, type SkFont, vec } from '@shopify/react-native-skia';
 import { useSkiaFont, useSkiaImage } from '../../ui/skiaAssets';
 import React, { useMemo, useState } from 'react';
+import { ActionIcon } from '../../ui/ActionIcon';
 import { Txt } from '../../ui/kit';
 import { type Hint, visibleHint } from '../../state/tutorial';
 import { HintBar } from '../hint';
@@ -20,7 +21,7 @@ import { useTextScale } from '../../ui/textScale';
 import type { CallView, CardRow } from '../../state/callView';
 import { Notes } from './Notes';
 import { ProgramPanel } from '../panel';
-import { FORM, SCENE, UI } from '../palette';
+import { DESK, GLASS, KEY, SCENE, UI } from '../palette';
 import { callPortrait, callLayout, fit, fitLabel, wrap } from './layout';
 
 /** Картинки звонящих (assets/scenes/callers.json) — по имени из записи звонящего. */
@@ -85,8 +86,6 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
   const placeHint = view.addressPending ? T.call.hintAddress : view.address?.uncertain ? T.call.hintHouse : streetOnly ? T.call.hintStreet : null;
   const address = view.address ? [T.call.address(view.address), view.district].filter(Boolean).join(' · ') : view.addressPending ? T.call.addressUnknown : null;
   const addr: CardRow[] = address ? [{ label: T.call.addressLabel, value: address }] : [];
-  const rest = Math.max(0, L.rows - 1 - addr.length);
-  const rows = [view.rows[0], ...addr, ...(rest ? view.rows.slice(1).slice(-rest) : [])].slice(0, L.rows);
   const decided = view.form === 'emergency' || view.form === 'urgent';
   // «Ещё спросить» (игра владельца 22.11.2026): форма названа, бригаду не послали — можно вернуться к вопросам и
   // назвать форму снова; разговор новый — снова окно бригад; перезвонили ждущему — сначала вопросы
@@ -102,17 +101,21 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
   // На коротком экране подсказка движется вместе со списком. Реплики остаются видны.
   const hintTop = hintBottom - 92 * s;
   const inline = hintTop < L.fields.y + 2 * L.fieldStep;
-  const help = advice ? <HintBar text={T.tutorial[advice]} top={inline ? undefined : hintTop} /> : null;
+  const rowsShown = Math.min(L.rows, Math.floor(((advice && !inline ? hintTop : hintBottom) - L.fields.y) / L.fieldStep));
+  const rest = Math.max(0, rowsShown - 1 - addr.length);
+  const rows = [view.rows[0], ...addr, ...(rest ? view.rows.slice(1).slice(-rest) : [])].slice(0, rowsShown);
+  const help = advice ? <HintBar text={T.tutorial[advice]} /> : null;
   // что сейчас под пальцем — вопрос, вкладка или форма: рисуется нажатым (премиум-отделка); касание — с откликом
   const [down, setDown] = useState<string | null>(null);
   const hold = (id: string) => ({ onPressIn: () => setDown(id), onPressOut: () => setDown(x => (x === id ? null : x)) });
   const qs = view.groups.find(g => g.id === group)?.questions ?? [];
   // вкладки: ширина — по длине слова
   const tabNames = view.groups.map(g => T.call.tabs[g.id]);
-  const tabText = tabNames.map(n => tw(small, n) + 14);
-  const k = (L.tabs.w - 4 * (tabNames.length - 1)) / tabText.reduce((a, b) => a + b, 0);
+  const tabText = tabNames.map(n => Math.max(44, tw(small, n) + 12));
+  const tabWidth = L.screen.w - 6;
+  const k = (tabWidth - 2 * (tabNames.length - 1)) / tabText.reduce((a, b) => a + b, 0);
   const tabRects = tabText.reduce<{ x: number; w: number }[]>((acc, w) => {
-    const x = acc.length ? acc[acc.length - 1].x + acc[acc.length - 1].w + 4 : L.tabs.x;
+    const x = acc.length ? acc[acc.length - 1].x + acc[acc.length - 1].w + 2 : L.screen.x + 3;
     return [...acc, { x, w: w * k }];
   }, []);
 
@@ -134,6 +137,16 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
           {hasPicture && picture ? (
             <Group clip={rect(clip.x, clip.y, clip.w, clip.h)}>
               <Image image={picture} x={pic.x} y={pic.y} width={pic.w} height={pic.h} fit="fill" />
+              {compact ? (
+                <Group>
+                  <Rect x={0} y={0} width={clip.w} height={clip.h}>
+                    <LinearGradient start={vec(clip.w * 0.74, 0)} end={vec(clip.w, 0)} colors={['rgba(7,26,28,0)', SCENE.hallTop]} />
+                  </Rect>
+                  <Rect x={0} y={0} width={clip.w} height={clip.h}>
+                    <LinearGradient start={vec(0, clip.h * 0.76)} end={vec(0, clip.h)} colors={['rgba(7,26,28,0)', SCENE.hallTop]} />
+                  </Rect>
+                </Group>
+              ) : null}
             </Group>
           ) : null}
           {!hasPicture ? (
@@ -156,7 +169,8 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
             const y = 6;
             return (
               <Group>
-                <RoundedRect x={W - 12 - w} y={y} width={w} height={h} r={12} color={UI.panel} opacity={0.94} />
+                <RoundedRect x={W - 12 - w} y={y} width={w} height={h} r={9} color={GLASS.window} />
+                <RoundedRect x={W - 12 - w} y={y} width={w} height={h} r={9} color={GLASS.edge} style="stroke" strokeWidth={1} />
                 {meLines.map((l, i) => (
                   <SkText key={i} x={W - 12 - w + 12} y={y + 4 + (i + 1) * 17 * s - 4 * s} text={l} font={small} color={UI.text} />
                 ))}
@@ -164,20 +178,33 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
             );
           })() : null}
           {/* что сказал звонящий */}
-          {small ? <SkText x={whoX} y={bubbleY - 8} text={fit(who, W - whoX - 12, x => tw(small, x))} font={small} color={view.repeat ? UI.amber : UI.dim} /> : null}
-          <RoundedRect x={12} y={bubbleY} width={bubbleW} height={bubbleH} r={16} color={UI.text} opacity={0.96} />
+          {mid ? (() => {
+            const name = fit(who, W - whoX - 36, x => tw(mid, x));
+            const ink = view.repeat ? UI.amber : UI.green;
+            return (
+              <Group>
+                <RoundedRect x={whoX - 4} y={bubbleY - 17 * s - 7} width={tw(mid, name) + 33} height={17 * s + 4} r={6} color={GLASS.window} />
+                {[4, 9, 14, 7, 4].map((h, i) => (
+                  <RoundedRect key={i} x={whoX + 2 + i * 3} y={bubbleY - 8.5 * s - 5 - h / 2} width={2} height={h} r={1} color={ink} />
+                ))}
+                <SkText x={whoX + 22} y={bubbleY - 4 * s - 5} text={name} font={mid} color={ink} />
+              </Group>
+            );
+          })() : null}
+          <RoundedRect x={12} y={bubbleY} width={bubbleW} height={bubbleH} r={10} color={UI.text} opacity={0.98} />
           {big ? lines.map((l, i) => <SkText key={i} x={26} y={bubbleY + 8 + 14 * s + i * 20 * s} text={l} font={big} color={UI.bg} />) : null}
 
           {/* монитор с опросником */}
           <RoundedRect x={L.monitor.x} y={L.monitor.y} width={L.monitor.w} height={L.monitor.h} r={12} color={SCENE.bezel} />
           <Rect x={L.screen.x} y={L.screen.y} width={L.screen.w} height={L.screen.h} color={UI.bg} />
+          <Rect x={L.screen.x} y={L.screen.y} width={L.screen.w} height={L.tabs.y - L.screen.y} color={DESK.bg} />
           {rows.map((r, i) => {
             const y = L.fields.y + 15 * s + i * L.fieldStep;
             const label = r.label || T.call.reason;
             return (
               <Group key={`${label}${i}`}>
-                {small ? <SkText x={L.screen.x + 12} y={y} text={fit(label, 82 * s, x => tw(small, x))} font={small} color={UI.dim} /> : null}
-                {mid ? <SkText x={L.screen.x + 12 + 88 * s} y={y} text={fit(r.value, L.screen.w - 24 - 88 * s, x => tw(mid, x))} font={mid} color={r.heard === 'unsure' ? UI.dim : UI.text} /> : null}
+                {small ? <SkText x={L.screen.x + 12} y={y} text={fit(label, 68 * s, x => tw(small, x))} font={small} color={UI.dim} /> : null}
+                {mid ? <SkText x={L.screen.x + 12 + 74 * s} y={y} text={fit(r.value, L.screen.w - 24 - 74 * s, x => tw(mid, x))} font={mid} color={r.heard === 'unsure' ? UI.dim : UI.text} /> : null}
                 <Rect x={L.screen.x + 12} y={y + 6} width={L.screen.w - 24} height={1} color={UI.line} />
               </Group>
             );
@@ -190,10 +217,11 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
                 const r = tabRects[i];
                 return (
                   <Group key={g.id}>
-                    <RoundedRect x={r.x} y={L.tabs.y + 8} width={r.w} height={L.tabs.h - 16} r={14} color={on ? UI.green : UI.panel} />
-                    {small ? <Label font={small} variants={[tabNames[i]]} cx={r.x + r.w / 2} y={L.tabs.y + L.tabs.h / 2 + 4 * s} max={r.w - 8} color={on ? UI.bg : UI.text} /> : null}
+                    <RoundedRect x={r.x} y={L.tabs.y + 5} width={r.w} height={L.tabs.h - 10} r={6} color={down === g.id ? UI.line : on ? KEY.secondary.backgroundColor : UI.bg} />
+                    {on ? <RoundedRect x={r.x + 4} y={L.tabs.y + L.tabs.h - 7} width={r.w - 8} height={2} r={1} color={UI.green} /> : null}
+                    {small ? <Label font={small} variants={[tabNames[i]]} cx={r.x + r.w / 2} y={L.tabs.y + L.tabs.h / 2 + 4 * s} max={r.w - 4} color={on ? UI.green : UI.text} /> : null}
                     {/* в группе есть вопрос, который может решить форму (docs/specs/2026-11-call-flow.md, §5) */}
-                    {(g.questions.some(q => q.hint) || (g.id === 'place' && placeHint)) ? <Circle cx={r.x + r.w - 7} cy={L.tabs.y + 8} r={3.5 * s} color={UI.amber} /> : null}
+                    {(g.questions.some(q => q.hint) || (g.id === 'place' && placeHint)) ? <Circle cx={r.x + r.w - 7} cy={L.tabs.y + 7} r={3 * s} color={UI.amber} /> : null}
                   </Group>
                 );
               })}
@@ -202,14 +230,17 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
           {/* решение: форма вызова — цвет и буква; выбранная — с обводкой */}
           {T.call.forms.map(([letter, name, kind], i) => {
             const r = L.forms[i];
-            const color = kind === 'none' ? UI.dim : FORM[kind];
+            const face = kind === 'emergency' ? KEY.primary : kind === 'urgent' ? KEY.urgent : KEY.secondary;
             const chosen = view.form === kind;
             return (
               <Group key={kind}>
-                <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={10} color={color} opacity={kind === 'none' ? 0.35 : decided && !chosen ? 0.5 : 1} />
-                {down === `form-${kind}` ? <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={10} color="rgba(8,31,33,0.28)" /> : null}
-                {chosen ? <RoundedRect x={r.x - 2} y={r.y - 2} width={r.w + 4} height={r.h + 4} r={12} color={UI.text} style="stroke" strokeWidth={2} /> : null}
-                {bold ? <Label font={bold} variants={[`${letter}  ${name}`, name]} cx={r.x + r.w / 2} y={r.y + r.h / 2 + 5 * s} max={r.w - 8} color={kind === 'none' ? UI.text : UI.bg} /> : null}
+                <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={7} color={face.borderBottomColor} />
+                <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h - 3} r={7} color={face.backgroundColor} />
+                <RoundedRect x={r.x + 0.5} y={r.y + 0.5} width={r.w - 1} height={r.h - 4} r={7} color={face.borderColor} style="stroke" strokeWidth={1} />
+                <Rect x={r.x + 6} y={r.y} width={r.w - 12} height={1} color={face.borderTopColor} />
+                {down === `form-${kind}` ? <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={7} color="rgba(8,31,33,0.28)" /> : null}
+                {chosen ? <RoundedRect x={r.x - 2} y={r.y - 2} width={r.w + 4} height={r.h + 4} r={9} color={UI.text} style="stroke" strokeWidth={2} /> : null}
+                {bold ? <Label font={bold} variants={[`${letter}  ${name}`, name]} cx={r.x + r.w / 2} y={r.y + r.h / 2 + 5 * s} max={r.w - 8} color={UI.text} /> : null}
               </Group>
             );
           })}
@@ -222,9 +253,10 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
             <Pressable
               key={g.id}
               style={[styles.abs, { left: tabRects[i].x, top: L.tabs.y, width: tabRects[i].w, height: L.tabs.h }]}
+              {...hold(g.id)}
               onPress={() => { tick(); setGroup(g.id); }}
               accessibilityRole="tab"
-              accessibilityState={{ selected: g.id === group }}
+              aria-selected={g.id === group}
               accessibilityLabel={T.call.tabLabel(T.call.tabs[g.id]) + (g.id === 'place' && placeHint ? `. ${placeHint}` : '')}
               testID={`call-tab-${g.id}`}
             />
@@ -236,20 +268,26 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
           {inline ? help : null}
           {qs.map(q => (
             <Pressable key={q.id} onPress={() => { tick(); onAsk(q.id); }}
-              accessibilityRole="button" accessibilityLabel={T.call.questionLabel(q.text, q.cost) + (q.hint ? `. ${T.call.hint}` : '')}
+              accessibilityRole="button" accessibilityLabel={T.call.questionLabel(q.text, q.cost) + (q.asked ? '. ' + T.call.asked : '') + (q.hint ? `. ${T.call.hint}` : '')}
               testID={`call-q-${q.id}`}
-              style={({ pressed }) => [styles.question, { width: s > 1.15 || grid.w < 144 ? L.tabs.w : grid.w,
-                minHeight: grid.h, opacity: q.asked ? 0.65 : 1, backgroundColor: pressed ? UI.line : UI.panel }]}>
-              <Txt style={styles.questionText}>{q.text}</Txt>
+              style={({ pressed }) => [styles.question, { width: qs.length === 1 || s > 1.15 || grid.w < 144 ? L.tabs.w : grid.w,
+                minHeight: grid.h }, q.asked && styles.asked, pressed && styles.pressed]}>
+              <Txt style={[styles.questionText, q.asked && styles.muted]}>{q.text}</Txt>
               <View style={styles.price}>
-                {q.hint ? <View style={styles.dot} /> : null}
+                <ActionIcon name="clock" color={UI.amber} size={13} />
                 <Txt style={styles.seconds}>{T.call.cost(q.cost)}</Txt>
+                {q.hint ? <View style={styles.dot} /> : null}
+                {q.asked ? <ActionIcon name="check" color={UI.green} size={16} /> : null}
               </View>
             </Pressable>
           ))}
         </ScrollView>
       ) : null}
-      {inline ? null : help}
+      {!inline && help ? (
+        <View pointerEvents="none" style={[styles.abs, { left: L.screen.x + 6, width: L.screen.w - 12, top: hintTop, height: hintBottom - hintTop, justifyContent: 'center' }]}>
+          {help}
+        </View>
+      ) : null}
       {crewsOpen ? (
         <View style={[styles.abs, { left: L.choice.x, top: choiceTop, width: L.choice.w, height: L.choice.h + L.choice.y - choiceTop }]}>
           <ProgramPanel
@@ -270,6 +308,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
               }] : []),
               ...view.options.map((o, i) => ({
                 key: o.crew,
+                icon: 'van' as const,
                 text: T.crews.row(o.no, o.kind, o.minutes),
                 mark: o.redirect ? T.crews.redirect : undefined,
                 label: T.crews.label(o.no, o.kind, o.minutes, o.redirect),
@@ -296,6 +335,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
           {...hold(`form-${kind}`)}
           accessibilityRole="button"
           accessibilityLabel={T.call.formLabel(name)}
+          aria-selected={view.form === kind}
           testID={`call-form-${kind}`}
         />
       ))}
@@ -317,9 +357,12 @@ function Label({ font, variants, cx, y, max, color }: { font: SkFont; variants: 
 const styles = StyleSheet.create({
   abs: { position: 'absolute' },
   questions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  question: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: UI.line, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 5 },
-  questionText: { flex: 1, color: UI.text, fontSize: 12, lineHeight: 16 },
-  price: { alignItems: 'flex-end', gap: 3 },
-  seconds: { fontSize: 12, lineHeight: 15, color: UI.amber },
+  question: { ...KEY.secondary, borderWidth: 1, borderBottomWidth: 3, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, gap: 5, justifyContent: 'space-between' },
+  asked: { backgroundColor: DESK.bg, borderTopColor: UI.line },
+  muted: { color: UI.dim },
+  pressed: { backgroundColor: GLASS.pressed, borderTopColor: UI.bg },
+  questionText: { color: UI.text, fontWeight: '500', fontSize: 13, lineHeight: 17 },
+  price: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  seconds: { fontSize: 12, fontWeight: '500', lineHeight: 16, color: UI.amber, marginRight: 'auto' },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: UI.amber },
 });

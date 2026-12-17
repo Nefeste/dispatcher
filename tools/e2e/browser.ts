@@ -289,8 +289,14 @@ try {
   // настройки: переключатели пишутся сразу
   await page.getByTestId('title-settings').click();
   await see(page, 'settings-sound', 'Звук');
-  await page.getByTestId('settings-haptics').click();
-  await page.getByTestId('settings-haptics').click();
+  const haptics = page.getByTestId('settings-haptics');
+  for (const checked of [false, true]) {
+    await haptics.click();
+    if (await haptics.getAttribute('role') !== 'switch' || await haptics.getAttribute('aria-checked') !== String(checked)) {
+      throw new Error('Неверное состояние переключателя отклика');
+    }
+    checks++;
+  }
   // «Мягкий исход» (срез, С3) — выключен по умолчанию, переключается и пишется сразу
   await see(page, 'settings-softOutcome', 'Мягкий исход');
   await see(page, 'settings-softOutcome', 'выкл.');

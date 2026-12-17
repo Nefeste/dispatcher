@@ -78,7 +78,7 @@ export function pictureRect(box: Rect): Rect {
 export function callPortrait(box: Rect, scale: number) {
   const compact = box.h < box.w * 0.64 && scale > 1;
   const clip = compact
-    ? { x: 12, y: 6, w: Math.round(box.w * 0.32), h: Math.min(box.w * 0.35, box.h - 60 * scale - 42) }
+    ? { x: 0, y: 0, w: Math.round(box.w * 0.36), h: Math.min(box.w * 0.38, box.h - 60 * scale - 32) }
     : box;
   const pic = pictureRect(compact ? { ...clip, h: clip.h * 1.45 } : clip);
   return { clip, pic, whoX: compact ? clip.x + clip.w + 12 : 16, compact };

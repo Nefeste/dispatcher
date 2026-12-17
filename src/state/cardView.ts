@@ -13,12 +13,17 @@ export function headline(ctx: ShiftCtx, k: Card) {
   return [words.source[k.source], clock(ctx, k.at)].join(' · ');
 }
 
-export function description(ctx: ShiftCtx, k: Card) {
-  if (k.source === 'transfer') return words.transfer(place(ctx, k.from), place(ctx, k.to), clock(ctx, k.due!));
+export function messageFields(ctx: ShiftCtx, k: Card) {
+  if (k.source === 'transfer') return { words: words.transfer(place(ctx, k.from), place(ctx, k.to), clock(ctx, k.due!)) };
   const source = k.reporter ? words.stopped(crewNo(k.reporter)) : k.source === 'police' ? words.patrol :
     k.source === 'service' && k.who ? words.caller(k.who) : '';
-  return [source, k.words, k.address ? T.call.address(k.address) : T.call.addressUnknown,
-    k.address?.approxNode !== undefined ? words.rough : ''].filter(Boolean).join('\n');
+  return { source, words: k.words, address: k.address ? T.call.address(k.address) : T.call.addressUnknown,
+    rough: k.address?.approxNode !== undefined ? words.rough : '' };
+}
+
+export function description(ctx: ShiftCtx, k: Card) {
+  const m = messageFields(ctx, k);
+  return [m.source, m.words, m.address, m.rough].filter(Boolean).join('\n');
 }
 
 export function compareView(ctx: ShiftCtx, s: Shift, k: Card) {
