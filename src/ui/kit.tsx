@@ -3,7 +3,7 @@
 // зала (цвета — src/scenes/palette.ts, «горница вечером» брендбука); у кнопки отклик на палец; экран программы с
 // фоном зала, заголовком и нижней полосой действий; переключатель, плитка числа.
 import React from 'react';
-import { ScrollView, type StyleProp, StyleSheet, Text, type TextStyle, View, type ViewStyle } from 'react-native';
+import { ScrollView, useWindowDimensions, type StyleProp, StyleSheet, Text, type TextStyle, View, type ViewStyle } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import type { Feedback } from './Control';
 import { GLASS, KEY, UI } from '../scenes/palette';
@@ -59,6 +59,7 @@ export type ButtonKind = 'primary' | 'ghost' | 'onDark' | 'quiet';
 /** Кнопка. Главная — кумач, на экране одна (брендбук); остальные — стекло с линией; «тихая» — только текст. */
 export function Button({ label, icon, onPress, kind = 'primary', disabled, testID, small, stretch }: { stretch?: boolean; label: string; icon?: ActionName; onPress: () => void; kind?: ButtonKind; disabled?: boolean; testID?: string; small?: boolean }) {
   const k = useTextScale();
+  const narrow = useWindowDimensions().width / k < 300;
   const ghost = kind === 'ghost' || kind === 'onDark';
   return (
     <Press
@@ -69,7 +70,7 @@ export function Button({ label, icon, onPress, kind = 'primary', disabled, testI
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.button, stretch && styles.stretch, small && styles.small, icon && styles.withIcon, ghost && styles.ghost, kind === 'quiet' && styles.quiet, disabled && styles.disabled]}
+      style={[styles.button, stretch && styles.stretch, small && styles.small, icon && styles.withIcon, narrow && styles.narrowKey, ghost && styles.ghost, kind === 'quiet' && styles.quiet, disabled && styles.disabled]}
       pressedStyle={kind === 'primary' ? styles.primaryDown : styles.ghostDown}>
       {icon ? <ActionIcon name={icon} size={small ? 18 : 22} color={ghost ? UI.green : kind === 'quiet' ? UI.dim : C.kumachInk} /> : null}
       <Text style={[styles.buttonText, kind !== 'primary' && styles.ghostText, kind === 'quiet' && styles.quietText, small && styles.smallText, scaled(small ? styles.smallText : styles.buttonText, k)]}>{label}</Text>
@@ -156,22 +157,24 @@ export function Meter({ share, color = UI.green, height = 6 }: { share: number; 
  * виду и под большим пальцем. Части появляются по очереди; с «Меньше движения» — сразу.
  */
 export function Screen({ title, action, lead, overline, children, footer, testID, scrollID }: { title: string; action?: React.ReactNode; lead?: string; overline?: string; children: React.ReactNode; footer?: React.ReactNode; testID?: string; scrollID?: string }) {
+  const { width, height } = useWindowDimensions();
+  const narrow = width / useTextScale() < 310 || height < 620;
   return (
     <View style={styles.screen} testID={testID}>
       <Backdrop />
-      <ScrollView style={styles.flex} contentContainerStyle={styles.screenIn} testID={scrollID}>
-        <View style={styles.head}>
+      <ScrollView style={styles.flex} contentContainerStyle={[styles.screenIn, narrow && styles.tightScreen]} testID={scrollID}>
+        <View style={[styles.head, narrow && styles.tightHead]}>
           {overline ? <Overline color={UI.amber}>{overline}</Overline> : null}
           {action ? <View style={styles.heading}>
-            <Txt title style={[styles.screenTitle, styles.headingText]}>{title}</Txt>
+            <Txt title style={[styles.screenTitle, styles.headingText, narrow && styles.tightTitle]}>{title}</Txt>
             {action}
-          </View> : <Txt title style={styles.screenTitle}>{title}</Txt>}
+          </View> : <Txt title style={[styles.screenTitle, narrow && styles.tightTitle]}>{title}</Txt>}
           <TitleRule />
           {lead ? <Txt dim>{lead}</Txt> : null}
         </View>
         <Appear duration={200} rise={4} style={styles.body}>{children}</Appear>
       </ScrollView>
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {footer ? <View style={[styles.footer, narrow && styles.tightFoot]}>{footer}</View> : null}
     </View>
   );
 }
@@ -188,6 +191,7 @@ const styles = StyleSheet.create({
     paddingTop: 14, paddingBottom: 12, paddingHorizontal: 18,
   },
   stretch: { flexGrow: 1 },
+  narrowKey: { paddingHorizontal: 7, gap: 5 },
   small: { minHeight: TOUCH, paddingTop: 10, paddingBottom: 8, paddingHorizontal: 10 },
   withIcon: { paddingHorizontal: G.s },
   ghost: KEY.secondary,
@@ -222,6 +226,10 @@ const styles = StyleSheet.create({
   thread: { width: 52, height: 2, backgroundColor: C.kumach },
   heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: G.s },
   headingText: { flexGrow: 1 },
+  tightScreen: { paddingTop: 12, paddingHorizontal: 14, gap: 10 },
+  tightHead: { gap: 5 },
+  tightTitle: { fontSize: 24, lineHeight: 30 },
+  tightFoot: { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 12, gap: 6 },
   screenTitle: { fontSize: S.hero - 2, lineHeight: 42 },
   footer: { paddingHorizontal: G.xl - 4, paddingTop: G.m, paddingBottom: G.l, gap: G.s, borderTopWidth: 1, borderTopColor: UI.line, backgroundColor: GLASS.window, width: '100%', maxWidth: 560, alignSelf: 'center' },
 });

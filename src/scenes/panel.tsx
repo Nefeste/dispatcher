@@ -8,11 +8,14 @@ import type { Feedback } from '../ui/Control';
 import { Appear, Press } from '../ui/anim';
 import { ActionIcon, type ActionName } from '../ui/ActionIcon';
 import { Txt } from '../ui/kit';
-import { R } from '../ui/theme';
+import { R, TOUCH } from '../ui/theme';
 import { GLASS, KEY, UI } from './palette';
 
 export interface PanelRow {
   feedback?: Feedback;
+  checked?: boolean;
+  /** Цена и статус не должны сжимать длинное название до одной-двух букв. */
+  stacked?: boolean;
   key: string;
   text: string;
   icon?: ActionName;
@@ -33,6 +36,7 @@ export interface PanelRow {
 
 export interface PanelProps {
   compact?: boolean;
+  tight?: boolean;
   radio?: { id: string; time: string; subject?: string };
   title: string;
   icon?: ActionName;
@@ -43,7 +47,7 @@ export interface PanelProps {
   rows: PanelRow[];
   empty?: string;
   /** строка внизу мелко: «повезут в предложенную через 1:30» */
-  note?: string;
+  note?: React.ReactNode;
   actions?: { label: string; onPress: () => void; testID?: string }[];
   testID?: string;
 }
@@ -52,17 +56,17 @@ export function ProgramPanel(props: PanelProps) {
   return <PanelBody key={props.radio ? props.testID + '/' + props.radio.id : props.testID} {...props} />;
 }
 
-function PanelBody({ compact, radio, title, icon, lead, hint, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
+function PanelBody({ compact, tight, radio, title, icon, lead, hint, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
   const list = useRef<ScrollView>(null);
   const [details, setDetails] = useState(false);
   const anchor = useRef(returnTo);
   return (
-    <Appear rise={radio ? 6 : 12} duration={radio ? 145 : 200} style={styles.root}>
-     <View style={[styles.in, compact && styles.compact, radio && styles.radio]} testID={testID}>
+    <Appear rise={radio ? 6 : 12} duration={radio ? 145 : 200} style={[styles.root, tight && styles.flush]}>
+     <View style={[styles.in, compact && styles.compact, tight && styles.tight, radio && styles.radio]} testID={testID}>
       <View style={[styles.header, radio && styles.radioHead]}>
         {radio ? <View style={styles.device}><ActionIcon name="radio" size={21} color={UI.green} /></View> : null}
         {icon ? <ActionIcon name={icon} size={20} color={UI.green} /> : null}
-        <Txt style={[styles.title, radio && styles.channel]}>{title}</Txt>
+        <Txt style={[styles.title, radio && styles.channel, tight && styles.shortTitle]}>{title}</Txt>
         {conditions ? (
           <Press feedback={details ? 'disable' : 'enable'} testID="panel-conditions" accessibilityRole="button" accessibilityState={{ expanded: details }}
             accessibilityLabel={T.pult.conditions} style={[styles.conditions, radio && styles.weather]} pressedStyle={styles.pressed}
@@ -71,7 +75,7 @@ function PanelBody({ compact, radio, title, icon, lead, hint, rows, empty, note,
           </Press>
         ) : null}
       </View>
-      <ScrollView testID={radio ? 'radio-list' : undefined} persistentScrollbar ref={list} style={styles.list} contentContainerStyle={[styles.listIn, radio && styles.radioList]}>
+      <ScrollView testID={radio ? 'radio-list' : undefined} persistentScrollbar ref={list} style={styles.list} contentContainerStyle={[styles.listIn, radio && styles.radioList, tight && styles.closeRows]}>
         {hint}
         {radio?.subject ? <Txt style={styles.subject}>{radio.subject}</Txt> : null}
         {details && conditions ? <Txt style={styles.note} testID="panel-weather">{conditions}</Txt> : null}
@@ -83,7 +87,10 @@ function PanelBody({ compact, radio, title, icon, lead, hint, rows, empty, note,
             anchor.current = null;
             const y = e.nativeEvent.layout.y;
             requestAnimationFrame(() => list.current?.scrollTo({ y, animated: false }));
-          }} feedback={r.feedback} onPress={r.onPress} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, r.eta && styles.destination, r.eta && r.mark && styles.offered, (r.wait || r.icon) && styles.key, compact && styles.shortRow, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
+          }} feedback={r.feedback} onPress={r.onPress} disabled={r.disabled} accessibilityRole={r.checked === undefined ? "button" : "checkbox"} aria-checked={r.checked} accessibilityState={{ disabled: Boolean(r.disabled), checked: r.checked }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, r.eta && styles.destination, r.eta && r.mark && styles.offered, (r.wait || r.icon) && styles.key, compact && styles.shortRow, tight && styles.denseRow, r.checked && styles.checked, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
+            {r.checked !== undefined ? <View style={[styles.check, r.checked && styles.checkOn]}>
+              {r.checked ? <ActionIcon name="check" color={UI.bg} size={16} /> : null}
+            </View> : null}
             {r.icon ? <ActionIcon name={r.icon} size={20} color={UI.green} /> : null}
             <View style={styles.rowText}>
               {r.eta ? (
@@ -109,14 +116,19 @@ function PanelBody({ compact, radio, title, icon, lead, hint, rows, empty, note,
                     <Txt style={styles.time}>{r.wait.time}</Txt>
                   </View>
                 </View>
-              ) : <Txt style={[styles.text, r.disabled && styles.muted]}>{r.text}</Txt>}
-              {r.sub ? <Txt style={styles.sub}>{r.sub}</Txt> : null}
+              ) : <Txt style={[styles.text, tight && styles.compactText, r.disabled && styles.muted]}>{r.text}</Txt>}
+              {r.stacked ? (
+                <View style={styles.details}>
+                  {r.mark ? <Txt style={[styles.price, r.disabled && styles.muted]}>{r.mark}</Txt> : null}
+                  {r.sub ? <Txt style={styles.sub}>{r.sub}</Txt> : null}
+                </View>
+              ) : r.sub ? <Txt style={styles.sub}>{r.sub}</Txt> : null}
             </View>
-            {!r.eta && r.mark ? <Txt style={[styles.mark, r.disabled && styles.muted]}>{r.mark}</Txt> : null}
+            {!r.stacked && !r.eta && r.mark ? <Txt style={[styles.mark, r.disabled && styles.muted]}>{r.mark}</Txt> : null}
           </Press>
         ))}
       </ScrollView>
-      {note && radio ? (
+      {typeof note === 'string' && radio ? (
         <View accessible accessibilityLabel={T.report.remaining(radio.time, note)} style={styles.deadline} testID="radio-deadline">
           <View style={styles.metric}>
             <ActionIcon name="clock" size={16} color={UI.amber} />
@@ -124,7 +136,7 @@ function PanelBody({ compact, radio, title, icon, lead, hint, rows, empty, note,
           </View>
           <Txt style={styles.result}>{note}</Txt>
         </View>
-      ) : note ? <Txt style={styles.note}>{note}</Txt> : null}
+      ) : typeof note === 'string' ? <Txt style={styles.note}>{note}</Txt> : note}
       {actions?.length ? (
         <View style={styles.actions}>
           {actions.map(a => (
@@ -145,7 +157,17 @@ const styles = StyleSheet.create({
   // стекло программы (docs/13-art.md, §7): то же, что у окна меню и итога
   root: { flexShrink: 1, margin: 8 },
   in: { flexShrink: 1, padding: 14, borderRadius: R.card + 4, backgroundColor: GLASS.window, borderWidth: 1, borderColor: UI.line, borderTopColor: GLASS.edge, gap: 10 },
-  radio: { padding: 10, gap: 6, backgroundColor: '#092625' },
+  flush: { margin: 0 },
+  tight: { padding: 4, gap: 2 },
+  compactText: { fontSize: 13, lineHeight: 17 },
+  shortTitle: { fontSize: 14, lineHeight: 18, paddingHorizontal: 6 },
+  closeRows: { gap: 1 },
+  checked: { borderColor: UI.green, backgroundColor: UI.panel },
+  check: { width: 21, height: 21, borderRadius: 6, borderWidth: 1, borderColor: UI.dim, alignItems: 'center', justifyContent: 'center' },
+  checkOn: { borderColor: UI.green, backgroundColor: UI.green },
+  details: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', rowGap: 3, columnGap: 10 },
+  price: { color: UI.amber, fontSize: 14, lineHeight: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  radio: { padding: 10, gap: 6, backgroundColor: UI.bg },
   radioList: { gap: 6 },
   radioHead: { paddingBottom: 6, borderBottomWidth: 1, borderColor: UI.line },
   channel: { fontSize: 15, lineHeight: 20 },
@@ -157,15 +179,16 @@ const styles = StyleSheet.create({
   place: { flex: 1, color: UI.text, fontSize: 15, lineHeight: 20, fontWeight: '600' },
   route: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 2 },
   eta: { fontSize: 14, lineHeight: 18, color: UI.green, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  offer: { fontSize: 12, lineHeight: 17, fontWeight: '500', color: UI.amber },
+  offer: { fontSize: 13, lineHeight: 18, fontWeight: '500', color: UI.amber },
   deadline: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingTop: 7, borderTopWidth: 1, borderColor: UI.line },
   duration: { color: UI.amber, fontWeight: '600', fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
   result: { flex: 1, fontSize: 13, lineHeight: 17, color: UI.dim },
   answer: { minHeight: 48 },
   compact: { padding: 8, gap: 6 },
-  shortRow: { minHeight: 44, paddingVertical: 4, paddingHorizontal: 8 },
+  denseRow: { gap: 4, paddingHorizontal: 5 },
+  shortRow: { minHeight: TOUCH, paddingVertical: 4, paddingHorizontal: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  conditions: { borderRadius: R.button, minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderWidth: 1, borderColor: UI.line },
+  conditions: { borderRadius: R.button, minHeight: TOUCH, paddingHorizontal: 10, justifyContent: 'center', borderWidth: 1, borderColor: UI.line },
   title: { flex: 1, color: UI.text, fontSize: 16, lineHeight: 22, fontWeight: '600' },
   lead: { color: UI.text, fontSize: 14, lineHeight: 20 },
   list: { flexGrow: 0, flexShrink: 1 },
@@ -181,15 +204,15 @@ const styles = StyleSheet.create({
   form: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   metric: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   time: { color: UI.dim, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
-  text: { color: UI.text, fontSize: 14, lineHeight: 19, fontWeight: '500' },
-  sub: { color: UI.dim, fontSize: 12, lineHeight: 17 },
-  mark: { color: UI.amber, fontSize: 12, fontWeight: '600', maxWidth: '42%', textAlign: 'right' },
-  note: { color: UI.amber, fontSize: 12, lineHeight: 17 },
+  text: { color: UI.text, fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  sub: { color: UI.dim, fontSize: 13, lineHeight: 18 },
+  mark: { color: UI.amber, fontSize: 13, lineHeight: 18, fontWeight: '600', maxWidth: '42%', textAlign: 'right' },
+  note: { color: UI.amber, fontSize: 13, lineHeight: 18 },
   // Пара кнопок делит строку поровну. Длинная подпись переносится внутри кнопки
   // (игра владельца 22.11.2026: «Передать в поликлинику» не помещалась).
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
   actionBox: { flexGrow: 1, flexShrink: 1 },
   pair: { flexBasis: 0 },
-  action: { flexGrow: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 6, borderRadius: R.button, borderWidth: 1, borderBottomWidth: 3, ...KEY.secondary },
+  action: { flexGrow: 1, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 6, borderRadius: R.button, borderWidth: 1, borderBottomWidth: 3, ...KEY.secondary },
   actionText: { color: UI.text, fontSize: 14, lineHeight: 19, fontWeight: '500', textAlign: 'center' },
 });

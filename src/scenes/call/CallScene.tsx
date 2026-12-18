@@ -97,22 +97,29 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
   const crewsOpen = decided && !asking;
   const advice = visibleHint(hint, crewsOpen, view.options.length, view.pass);
   const grid = L.questions[0];
-  const choiceTop = Math.max(L.fields.y + L.fieldStep, L.choice.y - 48 * s);
+  const short = L.rows < 2;
+  const choiceTop = short ? L.fields.y : Math.max(L.fields.y + L.fieldStep, L.choice.y - 48 * s);
   const hintBottom = crewsOpen ? choiceTop : L.tabs.y;
   // На коротком экране подсказка движется вместе со списком. Реплики остаются видны.
-  const hintTop = hintBottom - 92 * s;
+  const hintTop = hintBottom - 72 * s;
   const inline = hintTop < L.fields.y + 2 * L.fieldStep;
-  const rowsShown = Math.min(L.rows, Math.floor(((advice && !inline ? hintTop : hintBottom) - L.fields.y) / L.fieldStep));
+  const rowsShown = Math.max(0, Math.min(L.rows, Math.floor(((advice && !inline ? hintTop : hintBottom) - L.fields.y) / L.fieldStep)));
   const rest = Math.max(0, rowsShown - 1 - addr.length);
   const rows = [view.rows[0], ...addr, ...(rest ? view.rows.slice(1).slice(-rest) : [])].slice(0, rowsShown);
-  const help = advice ? <HintBar text={T.tutorial[advice]} /> : null;
+  const brief = advice && advice in T.shortHint ? T.shortHint[advice as keyof typeof T.shortHint] : null;
+  const help = inline && brief && advice ? (
+    <View style={styles.guide} testID="hint" accessible accessibilityLabel={T.tutorial[advice]}>
+      <ActionIcon name="info" color={UI.amber} size={15} />
+      <Txt style={styles.tip}>{brief}</Txt>
+    </View>
+  ) : advice ? <HintBar text={T.tutorial[advice]} /> : null;
   // что сейчас под пальцем — вопрос, вкладка или форма: рисуется нажатым (премиум-отделка); касание — с откликом
   const [down, setDown] = useState<string | null>(null);
   const hold = (id: string) => ({ onPressIn: () => setDown(id), onPressOut: () => setDown(x => (x === id ? null : x)) });
   const qs = view.groups.find(g => g.id === group)?.questions ?? [];
   // вкладки: ширина — по длине слова
   const tabNames = view.groups.map(g => T.call.tabs[g.id]);
-  const tabText = tabNames.map(n => Math.max(44, tw(small, n) + 12));
+  const tabText = tabNames.map(n => Math.max(40, tw(small, n) + 10));
   const tabWidth = L.screen.w - 6;
   const k = (tabWidth - 2 * (tabNames.length - 1)) / tabText.reduce((a, b) => a + b, 0);
   const tabRects = tabText.reduce<{ x: number; w: number }[]>((acc, w) => {
@@ -241,7 +248,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
                 <Rect x={r.x + 6} y={r.y} width={r.w - 12} height={1} color={face.borderTopColor} />
                 {down === `form-${kind}` ? <RoundedRect x={r.x} y={r.y} width={r.w} height={r.h} r={7} color="rgba(8,31,33,0.28)" /> : null}
                 {chosen ? <RoundedRect x={r.x - 2} y={r.y - 2} width={r.w + 4} height={r.h + 4} r={9} color={UI.text} style="stroke" strokeWidth={2} /> : null}
-                {bold ? <Label font={bold} variants={[`${letter}  ${name}`, name]} cx={r.x + r.w / 2} y={r.y + r.h / 2 + 5 * s} max={r.w - 8} color={UI.text} /> : null}
+                {bold ? <Label font={bold} variants={[`${letter}  ${name}`, name]} full cx={r.x + r.w / 2} y={r.y + r.h / 2 + 5 * s} max={r.w - 8} color={UI.text} /> : null}
               </Group>
             );
           })}
@@ -271,9 +278,9 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
             <Control key={q.id} onPress={() => { onAsk(q.id); }}
               accessibilityRole="button" accessibilityLabel={T.call.questionLabel(q.text, q.cost) + (q.asked ? '. ' + T.call.asked : '') + (q.hint ? `. ${T.call.hint}` : '')}
               testID={`call-q-${q.id}`}
-              style={({ pressed }) => [styles.question, { width: qs.length === 1 || s > 1.15 || grid.w < 144 ? L.tabs.w : grid.w,
+              style={({ pressed }) => [styles.question, short && styles.shortQuestion, { width: short || qs.length === 1 || s > 1.15 || grid.w < 144 ? L.tabs.w : grid.w,
                 minHeight: grid.h }, q.asked && styles.asked, pressed && styles.pressed]}>
-              <Txt style={[styles.questionText, q.asked && styles.muted]}>{q.text}</Txt>
+              <Txt style={[styles.questionText, short && styles.shortText, q.asked && styles.muted]}>{q.text}</Txt>
               <View style={styles.price}>
                 <ActionIcon name="clock" color={UI.amber} size={13} />
                 <Txt style={styles.seconds}>{T.call.cost(q.cost)}</Txt>
@@ -294,7 +301,8 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
           <ProgramPanel
             testID="call-crews"
             hint={inline ? help : null}
-            title={T.crews.head(view.no, view.options.length)}
+            title={short ? T.crews.shortHead : T.crews.head(view.no, view.options.length)}
+            tight={short}
             compact
             empty={view.addressPending ? T.refusal.noAddress : T.crews.none}
             rows={[
@@ -310,7 +318,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
               ...view.options.map((o, i) => ({
                 key: o.crew,
                 icon: 'van' as const,
-                text: T.crews.row(o.no, o.kind, o.minutes),
+                text: short ? T.crews.compact(o.no, o.kind, o.minutes) : T.crews.row(o.no, o.kind, o.minutes),
                 mark: o.redirect ? T.crews.redirect : undefined,
                 label: T.crews.label(o.no, o.kind, o.minutes, o.redirect),
                 feedback: false as const, onPress: () => onSend(o.crew),
@@ -319,11 +327,11 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
             ]}
             note={view.address?.uncertain ? T.call.hintHouse : view.passClosed ? T.crews.passClosed(view.clinicHours[0], view.clinicHours[1]) : streetOnly ? T.call.hintStreet : undefined}
             actions={[
-              { label: T.crews.more, onPress: () => {
+              { label: short ? T.crews.questions : T.crews.more, onPress: () => {
                 if (view.passQuestion) setGroup(view.passQuestion.group);
                 setAsking(true);
               }, testID: 'call-more' },
-              { label: T.crews.hold, onPress: onHold, testID: 'call-hold' },
+              { label: short ? T.crews.wait : T.crews.hold, onPress: onHold, testID: 'call-hold' },
             ]}
           />
         </View>
@@ -346,8 +354,11 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
 
 /** Подпись кнопки Skia по середине `cx`: длинный вариант, если помещается, иначе короткий, иначе уменьшенный
  *  (`fitLabel`) — текст никогда не выходит за кнопку (игра владельца 22.11.2026). */
-function Label({ font, variants, cx, y, max, color }: { font: SkFont; variants: readonly string[]; cx: number; y: number; max: number; color: string }) {
-  const { text, scale } = fitLabel(variants, max, x => tw(font, x));
+function Label({ font, variants, cx, y, max, color, full }: { full?: boolean; font: SkFont; variants: readonly string[]; cx: number; y: number; max: number; color: string }) {
+  const last = variants[variants.length - 1];
+  const { text, scale } = full && tw(font, last) > max
+    ? { text: last, scale: max / tw(font, last) }
+    : fitLabel(variants, max, x => tw(font, x));
   return (
     <Group origin={vec(cx, y)} transform={[{ scale }]}>
       <SkText x={cx - tw(font, text) / 2} y={y} text={text} font={font} color={color} />
@@ -357,13 +368,17 @@ function Label({ font, variants, cx, y, max, color }: { font: SkFont; variants: 
 
 const styles = StyleSheet.create({
   abs: { position: 'absolute' },
+  guide: { width: '100%', flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 5, paddingVertical: 3 },
+  tip: { flex: 1, color: UI.amber, fontSize: 13, lineHeight: 17, fontWeight: '500' },
   questions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  shortQuestion: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 7, paddingVertical: 4, gap: 4 },
   question: { ...KEY.secondary, borderWidth: 1, borderBottomWidth: 3, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, gap: 5, justifyContent: 'space-between' },
   asked: { backgroundColor: DESK.bg, borderTopColor: UI.line },
   muted: { color: UI.dim },
   pressed: { backgroundColor: GLASS.pressed, borderTopColor: UI.bg },
-  questionText: { color: UI.text, fontWeight: '500', fontSize: 13, lineHeight: 17 },
+  shortText: { flex: 1, fontSize: 13, lineHeight: 17 },
+  questionText: { color: UI.text, fontWeight: '500', fontSize: 14, lineHeight: 19 },
   price: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  seconds: { fontSize: 12, fontWeight: '500', lineHeight: 16, color: UI.amber, marginRight: 'auto' },
+  seconds: { fontSize: 13, fontVariant: ['tabular-nums'], fontWeight: '500', lineHeight: 17, color: UI.amber, marginRight: 'auto' },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: UI.amber },
 });

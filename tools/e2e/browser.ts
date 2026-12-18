@@ -96,6 +96,16 @@ const see = async (p: Page, id: string, text?: string) => {
   checks++;
 };
 
+// На компактной карточке проверяем и саму подсказку, и полную фразу для диктора.
+const seeHint = async (page: Page, full: string, brief: string) => {
+  await see(page, 'hint');
+  const hint = page.getByTestId('hint');
+  if ((await hint.innerText()).replace(/\s+/g, ' ').includes(full)) return;
+  if (!(await hint.innerText()).includes(brief) || !(await hint.getAttribute('aria-label'))?.includes(full)) {
+    throw new Error(`Не нашли подсказку «${full}» или её краткую форму «${brief}»`);
+  }
+};
+
 // При уменьшении движения кадр исчезает сам через 1,5 с. Наблюдаем до нажатия,
 // чтобы даже на медленном рендере проверить именно кадр и автоматический переход к вводу.
 async function winterIntro(p: Page) {
@@ -371,7 +381,7 @@ try {
   // первый учебный звонок (§3, шаг 4): подсказки ведут — спросить, как дышит, экстренная, ближайшая бригада
   await page.getByTestId('pult-phone').click();
   await see(page, 'call');
-  await see(page, 'hint', 'спросите, как дышит');
+  await seeHint(page, 'спросите, как дышит', 'Сознание → Как дышит?');
   await page.waitForTimeout(500);
   await snap(page, 'call');
   await page.getByTestId('call-q-q.breathing').click();
@@ -387,7 +397,7 @@ try {
   await see(page, 'call-q-q.age');
   checks++;
   await page.getByTestId('call-form-emergency').click();
-  await see(page, 'hint', 'ближайшей бригаде');
+  await seeHint(page, 'ближайшей бригаде', 'Ближайшая — первая');
   await see(page, 'call-crews', 'Кого послать');
   // «Ещё спросить» — вопросы снова, форму можно назвать заново
   await page.getByTestId('call-more').click();
@@ -475,7 +485,7 @@ try {
       if (shown.has('call-q-q.conscious')) await tap('call-q-q.conscious');
       if (shown.has('call-q-q.breathing')) await tap('call-q-q.breathing');
       if (calls === 1 && !addressChecked) {
-        await see(page, 'hint', 'Спросите адрес');
+        await seeHint(page, 'Спросите адрес', 'Место → Адрес');
         await page.getByTestId('call-form-urgent').click();
         await see(page, 'call-crews', 'Адрес не узнан');
         if (await visible('call-crew-0')) throw new Error('Можно послать бригаду без адреса');

@@ -134,18 +134,22 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
   const head = useSkiaFont(Onest_500Medium, 12 * s);
   const tile = useSkiaFont(Onest_500Medium, 13 * s);
   const lcd = useSkiaFont(Onest_600SemiBold, 28);
-  const lineText = source ? [source, line].join(' · ') : line ? T.pult.line(line) : T.pult.freeLine;
+  const fullLine = source ? [source, line].join(' · ') : line ? T.pult.line(line) : T.pult.freeLine;
   const paused = speed === 0;
   const clockText = T.pult.clock(clock);
   const speedText = paused ? T.pult.paused : T.pult.speed(speed);
-  const speedX = 34 + width(bar, clockText) + 14 * s;
+  const midY = L.bar.y + L.bar.h / 2;
+  const keyLeft = 34 + width(bar, clockText) + 9;
+  const keyWidth = Math.max(48, width(bar, speedText) + 22);
+  const speedX = keyLeft + (keyWidth - width(bar, speedText)) / 2;
+  const gapStart = keyLeft + keyWidth + 14;
+  const lineText = width(bar, fullLine) <= W - gapStart - 32 ? fullLine : line ? T.pult.line(line) : T.pult.freeShort;
   // предмет под пальцем — телефон, рация, вызов — подсвечен, пока палец на нём (премиум-отделка)
   const [down, setDown] = useState<string | null>(null);
   const hold = (id: string) => ({ onPressIn: () => setDown(id), onPressOut: () => setDown(x => (x === id ? null : x)) });
   const lineW = width(bar, lineText);
   const lineX = W - 16 - lineW;
   const shiftLabel = shiftNo ? T.pult.shift(shiftNo) : '';
-  const gapStart = speedX + width(bar, speedText) + 22;
   const showShift = shiftLabel && gapStart + width(bar, shiftLabel) + 32 < lineX;
   const radioSays = radioMessage ?? (radio ? T.pult.radioSays(radio.crew, radio.what, radio.transport) : null);
   const mon = L.monitor;
@@ -194,22 +198,27 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
           {/* часы идут — зелёный треугольник, пауза — две янтарные полосы: знак и цвет вместе */}
           {paused ? (
             <Group>
-              <RoundedRect x={14} y={L.bar.y + 12 * s} width={4} height={14 * s} r={1} color={UI.amber} />
-              <RoundedRect x={21} y={L.bar.y + 12 * s} width={4} height={14 * s} r={1} color={UI.amber} />
+              <RoundedRect x={14} y={midY - 7 * s} width={4} height={14 * s} r={1} color={UI.amber} />
+              <RoundedRect x={21} y={midY - 7 * s} width={4} height={14 * s} r={1} color={UI.amber} />
             </Group>
           ) : (
-            <Path path={`M 14 ${L.bar.y + 12 * s} L 26 ${L.bar.y + 19 * s} L 14 ${L.bar.y + 26 * s} Z`} color={UI.green} />
+            <Path path={`M 14 ${midY - 7 * s} L 26 ${midY} L 14 ${midY + 7 * s} Z`} color={UI.green} />
           )}
-          {bar ? <SkText x={34} y={L.bar.y + 25 * s} text={clockText} font={bar} color={UI.text} /> : null}
-          <RoundedRect x={speedX - 8} y={L.bar.y + 8 * s} width={width(bar, speedText) + 16} height={L.bar.h - 16 * s} r={(L.bar.h - 16 * s) / 2} color={paused ? UI.amber : UI.bg} />
-          {paused ? null : <RoundedRect x={speedX - 8} y={L.bar.y + 8 * s} width={width(bar, speedText) + 16} height={L.bar.h - 16 * s} r={(L.bar.h - 16 * s) / 2} color={UI.line} style="stroke" strokeWidth={1} />}
-          {bar ? <SkText x={speedX} y={L.bar.y + 25 * s} text={speedText} font={bar} color={paused ? UI.bg : UI.text} /> : null}
+          {bar ? <SkText x={34} y={midY + 5 * s} text={clockText} font={bar} color={UI.text} /> : null}
+          <RoundedRect x={keyLeft + 2} y={L.bar.y + 8} width={keyWidth - 4} height={L.bar.h - 16} r={8} color={paused ? UI.amber : UI.panel} />
+          {paused ? null : <RoundedRect x={keyLeft + 2} y={L.bar.y + 8} width={keyWidth - 4} height={L.bar.h - 16} r={8} color={UI.line} style="stroke" strokeWidth={1} />}
+          {bar ? <SkText x={speedX} y={midY + 5 * s} text={speedText} font={bar} color={paused ? UI.bg : UI.text} /> : null}
           {/* линия: звонок ждёт — плашка кумачом тёмной темы с точкой; свободна — тихая строка */}
-          {line > 0 ? <RoundedRect x={lineX - 24} y={L.bar.y + 8 * s} width={lineW + 34} height={L.bar.h - 16 * s} r={(L.bar.h - 16 * s) / 2} color="rgba(229,86,106,0.18)" /> : null}
-          {showShift && bar ? <SkText x={gapStart} y={L.bar.y + 25 * s} text={shiftLabel} font={bar} color={MONITOR.ink} /> : null}
+          {line > 0 ? <RoundedRect x={lineX - 24} y={L.bar.y + 9} width={lineW + 34} height={L.bar.h - 18} r={8} color={MONITOR.busy} /> : null}
+          {showShift && bar ? (
+            <Group>
+              <Rect x={gapStart - 7} y={midY - 10} width={1} height={20} color={MONITOR.rule} />
+              <SkText x={gapStart} y={midY + 5 * s} text={shiftLabel} font={bar} color={MONITOR.dim} />
+            </Group>
+          ) : null}
           {line === 0 ? <Circle cx={lineX - 10} cy={L.bar.y + L.bar.h / 2} r={4.5} color={MONITOR.ready} /> : null}
           {line > 0 ? <Circle cx={lineX - 11} cy={L.bar.y + L.bar.h / 2} r={4} color={UI.red} /> : null}
-          {bar ? <SkText x={lineX} y={L.bar.y + 25 * s} text={lineText} font={bar} color={line > 0 ? UI.red : MONITOR.ink} /> : null}
+          {bar ? <SkText x={lineX} y={midY + 5 * s} text={lineText} font={bar} color={line > 0 ? UI.red : MONITOR.ink} /> : null}
 
           {/* вызовы, ждущие бригаду */}
           <Rect x={L.waiting.x} y={L.waiting.y} width={L.waiting.w} height={L.waiting.h} color={UI.bg} />
@@ -332,11 +341,11 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
       {assignment ? <View style={[styles.abs, box(L.waiting)]}>{assignment}</View> : null}
       <Control style={[styles.abs, box(L.phone.tap)]} feedback={false} onPress={onPhone} {...hold('phone')} accessibilityRole="button" accessibilityLabel={[source, T.pult.phoneLabel(line)].filter(Boolean).join('. ')} testID="pult-phone" />
       <Control style={[styles.abs, box(L.radio.tap)]} onPress={() => { onRadio(); }} {...hold('radio')} accessibilityRole="button" accessibilityLabel={T.pult.radioLabel(radioSays)} testID="pult-radio" />
-      <Control style={[styles.abs, { left: 0, top: L.bar.y, width: speedX - 10, height: L.bar.h }]} feedback={paused ? 'enable' : 'disable'} onPress={onClock} accessibilityRole="button" accessibilityLabel={T.pult.clockLabel(clockText)} testID="pult-clock" />
-      <Control style={[styles.abs, { left: speedX - 10, top: L.bar.y, width: width(bar, speedText) + 20, height: L.bar.h }]} feedback={paused ? 'enable' : 'step'} onPress={onSpeed} accessibilityRole="button" accessibilityLabel={T.pult.speedLabel(speedText)} testID="pult-speed" />
+      <Control style={[styles.abs, { left: 0, top: L.bar.y, width: keyLeft, height: L.bar.h }]} feedback={paused ? 'enable' : 'disable'} onPress={onClock} accessibilityRole="button" accessibilityLabel={T.pult.clockLabel(clockText)} testID="pult-clock" />
+      <Control style={[styles.abs, { left: keyLeft, top: L.bar.y, width: keyWidth, height: L.bar.h }]} feedback={paused ? 'enable' : 'step'} onPress={onSpeed} accessibilityRole="button" accessibilityLabel={T.pult.speedLabel(speedText)} testID="pult-speed" />
       <ChangeEdge value={speed} color={paused ? UI.amber : UI.green} style={{
-        left: speedX - 10, top: L.bar.y + 8 * s - 2, width: width(bar, speedText) + 20,
-        height: L.bar.h - 16 * s + 4, borderRadius: L.bar.h / 2,
+        left: keyLeft, top: L.bar.y + 6, width: keyWidth,
+        height: L.bar.h - 12, borderRadius: 10,
       }} />
     </View>
   );

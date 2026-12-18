@@ -59,5 +59,5 @@ export const SCENE = {
 /** Стекло рабочего монитора, ориентир dispatcher-v1. */
 export const DESK = {
   bg: '#092b2b', light: '#123e3c', rule: '#3d6764', ink: '#ffffff',
-  dim: '#c3d7d3', link: '#a5e3d7', edge: '#dc5360', urgent: '#885707', ready: '#4dd987',
+  dim: '#c3d7d3', link: '#a5e3d7', edge: '#dc5360', urgent: '#885707', ready: '#4dd987', busy: '#47232d',
 } as const;
