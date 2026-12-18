@@ -37,11 +37,11 @@ function scaleQuad(q: readonly (readonly number[])[], k: number, dy: number): Qu
 }
 
 /** `s` — множитель размера текста (src/ui/textScale.ts): строка программы и полоса вызовов растут, карта — меньше. */
-export function pultLayout(width: number, height: number, s = 1, queue = false, compact = false, preview = false): PultLayout {
+export function pultLayout(width: number, height: number, s = 1, queue = false, compact = false, preview = false, radioOpen = false): PultLayout {
   const k = width / PULT.w;
   const dh = PULT.h * k;
-  // В режиме выбора на низком экране обрезаем передний край стола.
-  const extra = preview ? Math.min(dh * 0.22, Math.max(0, 704 - height + 22 * (s - 1))) : 0;
+  // Под выбор и доклад на низком экране отдаём часть переднего края стола.
+  const extra = preview || radioOpen ? Math.min(dh * 0.22, Math.max(0, 704 - height + 22 * (s - 1))) : 0;
   const desk = { x: 0, y: height - dh + extra, w: width, h: dh };
   // стороны монитора — за краями экрана: смотрим близко, видна середина экрана монитора
   const top = HALL;

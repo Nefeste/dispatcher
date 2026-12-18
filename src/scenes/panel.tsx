@@ -17,6 +17,8 @@ export interface PanelRow {
   icon?: ActionName;
   /** В очереди — цвет формы и отдельный счётчик ожидания. */
   wait?: { time: string; color: string };
+  /** Доезд в докладе или при выборе второй бригады. */
+  eta?: string;
   /** строка под главной: вид бригады, профили больницы */
   sub?: string;
   /** пометка справа: «предлагает бригада», «снять с неотложного» */
@@ -30,6 +32,7 @@ export interface PanelRow {
 
 export interface PanelProps {
   compact?: boolean;
+  radio?: { id: string; time: string; subject?: string };
   title: string;
   icon?: ActionName;
   conditions?: string;
@@ -45,29 +48,31 @@ export interface PanelProps {
 }
 
 export function ProgramPanel(props: PanelProps) {
-  return <PanelBody key={props.testID} {...props} />;
+  return <PanelBody key={props.radio ? props.testID + '/' + props.radio.id : props.testID} {...props} />;
 }
 
-function PanelBody({ compact, title, icon, lead, hint, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
+function PanelBody({ compact, radio, title, icon, lead, hint, rows, empty, note, actions, testID, returnTo, conditions }: PanelProps) {
   const list = useRef<ScrollView>(null);
   const [details, setDetails] = useState(false);
   const anchor = useRef(returnTo);
   return (
-    <Appear rise={12} duration={200} style={styles.root}>
-     <View style={[styles.in, compact && styles.compact]} testID={testID}>
-      <View style={styles.header}>
+    <Appear rise={radio ? 6 : 12} duration={radio ? 145 : 200} style={styles.root}>
+     <View style={[styles.in, compact && styles.compact, radio && styles.radio]} testID={testID}>
+      <View style={[styles.header, radio && styles.radioHead]}>
+        {radio ? <View style={styles.device}><ActionIcon name="radio" size={21} color={UI.green} /></View> : null}
         {icon ? <ActionIcon name={icon} size={20} color={UI.green} /> : null}
-        <Txt style={styles.title}>{title}</Txt>
+        <Txt style={[styles.title, radio && styles.channel]}>{title}</Txt>
         {conditions ? (
           <Press testID="panel-conditions" accessibilityRole="button" accessibilityState={{ expanded: details }}
-            accessibilityLabel={T.pult.conditions} style={styles.conditions} pressedStyle={styles.pressed}
+            accessibilityLabel={T.pult.conditions} style={[styles.conditions, radio && styles.weather]} pressedStyle={styles.pressed}
             onPress={() => { setDetails(!details); list.current?.scrollTo({ y: 0, animated: false }); }}>
             <Txt style={styles.note}>{T.pult.conditions}</Txt>
           </Press>
         ) : null}
       </View>
-      <ScrollView persistentScrollbar ref={list} style={styles.list} contentContainerStyle={styles.listIn}>
+      <ScrollView testID={radio ? 'radio-list' : undefined} persistentScrollbar ref={list} style={styles.list} contentContainerStyle={[styles.listIn, radio && styles.radioList]}>
         {hint}
+        {radio?.subject ? <Txt style={styles.subject}>{radio.subject}</Txt> : null}
         {details && conditions ? <Txt style={styles.note} testID="panel-weather">{conditions}</Txt> : null}
         {typeof lead === 'string' ? <Txt style={styles.lead}>{lead}</Txt> : lead}
         {!rows.length && empty ? <Txt style={styles.empty}>{empty}</Txt> : null}
@@ -77,10 +82,25 @@ function PanelBody({ compact, title, icon, lead, hint, rows, empty, note, action
             anchor.current = null;
             const y = e.nativeEvent.layout.y;
             requestAnimationFrame(() => list.current?.scrollTo({ y, animated: false }));
-          }} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, (r.wait || r.icon) && styles.key, compact && styles.shortRow, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
+          }} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, r.eta && styles.destination, r.eta && r.mark && styles.offered, (r.wait || r.icon) && styles.key, compact && styles.shortRow, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
             {r.icon ? <ActionIcon name={r.icon} size={20} color={UI.green} /> : null}
             <View style={styles.rowText}>
-              {r.wait ? (
+              {r.eta ? (
+                <>
+                  <View style={styles.metric}>
+                    {!r.icon ? <ActionIcon name="hospital" size={18} color={UI.green} /> : null}
+                    <Txt style={styles.place}>{r.text}</Txt>
+                    <ActionIcon name="next" size={15} color={UI.dim} />
+                  </View>
+                  <View style={styles.route}>
+                    <View style={styles.metric}>
+                      <ActionIcon name="route" size={16} color={UI.green} />
+                      <Txt style={styles.eta}>{r.eta}</Txt>
+                    </View>
+                    {r.mark ? <Txt style={styles.offer}>{r.mark}</Txt> : null}
+                  </View>
+                </>
+              ) : r.wait ? (
                 <View style={styles.summary}>
                   <Txt style={[styles.form, { color: r.wait.color }]}>{r.text}</Txt>
                   <View style={styles.metric}>
@@ -91,16 +111,24 @@ function PanelBody({ compact, title, icon, lead, hint, rows, empty, note, action
               ) : <Txt style={[styles.text, r.disabled && styles.muted]}>{r.text}</Txt>}
               {r.sub ? <Txt style={styles.sub}>{r.sub}</Txt> : null}
             </View>
-            {r.mark ? <Txt style={[styles.mark, r.disabled && styles.muted]}>{r.mark}</Txt> : null}
+            {!r.eta && r.mark ? <Txt style={[styles.mark, r.disabled && styles.muted]}>{r.mark}</Txt> : null}
           </Press>
         ))}
       </ScrollView>
-      {note ? <Txt style={styles.note}>{note}</Txt> : null}
+      {note && radio ? (
+        <View accessible accessibilityLabel={T.report.remaining(radio.time, note)} style={styles.deadline} testID="radio-deadline">
+          <View style={styles.metric}>
+            <ActionIcon name="clock" size={16} color={UI.amber} />
+            <Txt style={styles.duration}>{radio.time}</Txt>
+          </View>
+          <Txt style={styles.result}>{note}</Txt>
+        </View>
+      ) : note ? <Txt style={styles.note}>{note}</Txt> : null}
       {actions?.length ? (
         <View style={styles.actions}>
           {actions.map(a => (
             <View key={a.label} style={[styles.actionBox, actions.length === 2 && styles.pair]}>
-              <Press stretch onPress={() => { tick(); a.onPress(); }} accessibilityRole="button" testID={a.testID} style={styles.action} pressedStyle={styles.pressed}>
+              <Press stretch onPress={() => { tick(); a.onPress(); }} accessibilityRole="button" testID={a.testID} style={[styles.action, radio && styles.answer]} pressedStyle={styles.pressed}>
                 <Txt style={styles.actionText}>{a.label}</Txt>
               </Press>
             </View>
@@ -116,6 +144,23 @@ const styles = StyleSheet.create({
   // стекло программы (docs/13-art.md, §7): то же, что у окна меню и итога
   root: { flexShrink: 1, margin: 8 },
   in: { flexShrink: 1, padding: 14, borderRadius: R.card + 4, backgroundColor: GLASS.window, borderWidth: 1, borderColor: UI.line, borderTopColor: GLASS.edge, gap: 10 },
+  radio: { padding: 10, gap: 6, backgroundColor: '#092625' },
+  radioList: { gap: 6 },
+  radioHead: { paddingBottom: 6, borderBottomWidth: 1, borderColor: UI.line },
+  channel: { fontSize: 15, lineHeight: 20 },
+  device: { width: 32, height: 32, justifyContent: 'center', alignItems: 'center', borderRadius: 8, backgroundColor: UI.panel },
+  weather: { minHeight: 48, paddingHorizontal: 7 },
+  subject: { color: UI.green, fontSize: 16, lineHeight: 20, fontWeight: '600' },
+  destination: { paddingHorizontal: 10, paddingVertical: 6 },
+  offered: { borderColor: UI.amber, borderLeftWidth: 3, paddingLeft: 8 },
+  place: { flex: 1, color: UI.text, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  route: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 2 },
+  eta: { fontSize: 14, lineHeight: 18, color: UI.green, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  offer: { fontSize: 12, lineHeight: 17, fontWeight: '500', color: UI.amber },
+  deadline: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingTop: 7, borderTopWidth: 1, borderColor: UI.line },
+  duration: { color: UI.amber, fontWeight: '600', fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  result: { flex: 1, fontSize: 13, lineHeight: 17, color: UI.dim },
+  answer: { minHeight: 48 },
   compact: { padding: 8, gap: 6 },
   shortRow: { minHeight: 44, paddingVertical: 4, paddingHorizontal: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },

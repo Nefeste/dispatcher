@@ -1,6 +1,6 @@
 // Корень: экраны переключаются состоянием, без роутера (docs/02-architecture.md, §2). При запуске — шрифты
 // студии и настройки; «Меньше движения» — выбор игрока или система (ADR устава 0023, правило 6).
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -45,9 +45,8 @@ import { FONT_FILES } from './src/ui/fonts';
 import { setLessMotion } from './src/ui/motion';
 import { setTextSize } from './src/ui/textScale';
 import { SCENE } from './src/scenes/palette';
-import { Appear, MOTION } from './src/ui/anim';
-
-type Screen = 'title' | 'week' | 'purchase' | 'weekEnd' | 'loading' | 'map' | 'call' | 'insert' | 'end' | 'callReview' | 'station' | 'desk' | 'bench' | 'settings' | 'about' | 'report';
+import { ScreenEntry } from './src/ui/anim';
+import { navigate, type Screen } from './src/ui/screenMotion';
 
 keepSplash();
 // журнал сбоев (путь к 1.0, В1): ловушки — до первого экрана
@@ -78,7 +77,7 @@ function runName(run: Run) {
 export default function App() {
   // шрифты студии лежат в сборке — грузятся мгновенно; не загрузились — игра идёт системным шрифтом
   const [fontsReady, fontsError] = useFonts(FONT_FILES);
-  const [screen, setScreen] = useState<Screen>('title');
+  const [{ screen, entry }, setScreen] = useReducer(navigate, { screen: 'title', entry: 'still' });
   const [ready, setReady] = useState(false);
   const blocked = useSyncExternalStore(watchStorage, storageBlocked);
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
@@ -252,8 +251,8 @@ export default function App() {
           {ready && (fontsReady || fontsError) ? (
             <ErrorBoundary key={screen} onHome={() => { crashProbe = false; setScreen('title'); }} onReport={() => { crashProbe = false; setReportFrom(screen); setScreen('report'); }}>
               {screen === 'title' ? <CrashProbe /> : null}
-              {/* смена экрана — короткое проявление; с «Меньше движения» — сразу (src/ui/anim.tsx) */}
-              <Appear rise={0} duration={MOTION.screen} style={styles.root}>
+              {/* Ключ выше меняет только один экран. У старого не остаётся таймеров и обработчиков. */}
+              <ScreenEntry entry={entry} style={styles.root}>
               {screen === 'title' ? (
                 <TitleScreen
                   allowWeek={allowWeek}
@@ -343,7 +342,7 @@ export default function App() {
               {screen === 'settings' && settingsOpen ? (
                 <SettingsScreen settings={settingsOpen.s} system={settingsOpen.system} onChange={x => { settings.current = x; }} onReport={() => { setReportFrom('settings'); setScreen('report'); }} onBack={() => setScreen('title')} />
               ) : null}
-              </Appear>
+              </ScreenEntry>
             </ErrorBoundary>
           ) : null}
         </View>

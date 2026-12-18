@@ -79,6 +79,7 @@ export interface PultProps {
   night?: number;
   /** окно программы поверх карты: выбор бригады, доклад */
   panel?: React.ReactNode;
+  radioOpen?: boolean;
   shiftNo?: number;
   assignment?: React.ReactNode;
   focus?: Frame;
@@ -112,14 +113,14 @@ function width(font: SkFont | null, s: string) {
 /** Высота строки OpenStreetMap внизу карты (src/ui/map/MapView.tsx) с запасом. */
 const OSM_LINE = 22;
 
-export function PultScene({ width: W, height: H, map, clock, speed, line, source, radioMessage, waiting, radio, clinic, onSkip, closing, remaining, dusk, night, overlay, panel, assignment, focus, shiftNo, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
+export function PultScene({ width: W, height: H, map, clock, speed, line, source, radioMessage, waiting, radio, clinic, onSkip, closing, remaining, dusk, night, overlay, panel, radioOpen, assignment, focus, shiftNo, onPhone, onWaiting, onQueue, onMapTap, onRadio, onClock, onSpeed }: PultProps) {
   // размер текста (§12 геймдизайна; срез, С8б): шрифты строки программы, вызовов и рации — по ступени, полосы — выше
   const s = useTextScale();
   // При длинной очереди отдаём место двух миниатюр докладу или списку на мониторе.
-  const compact = Boolean(assignment) || (waiting.length > 2 && Boolean(panel));
+  const compact = Boolean(assignment) || (waiting.length > 2 && Boolean(panel)) || (!!radioOpen && H < 700);
   const queue = !compact && waiting.length > 2 && Boolean(onQueue);
   const tiles = compact ? [] : waiting.slice(0, 2);
-  const L = useMemo(() => pultLayout(W, H, s, queue, compact, !!focus), [W, H, s, queue, compact, focus]);
+  const L = useMemo(() => pultLayout(W, H, s, queue, compact, !!focus, radioOpen), [W, H, s, queue, compact, focus, radioOpen]);
   const queueTop = L.waiting.y + L.waiting.h - 44;
   const queueText = T.pult.queue(waiting.length);
   const openQueue = T.pult.openQueue;
@@ -212,8 +213,8 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
           {/* вызовы, ждущие бригаду */}
           <Rect x={L.waiting.x} y={L.waiting.y} width={L.waiting.w} height={L.waiting.h} color={UI.bg} />
           <Rect x={L.waiting.x} y={L.waiting.y} width={L.waiting.w} height={1} color={UI.line} />
-          {head ? <SkText x={12} y={L.waiting.y + (compact ? 22 + 4 * s : 16 * s)} text={onSkip ? fit([status, emptyText].join(' · '), W - 24, x => width(head, x)) : status} font={head} color={closing ? UI.amber : UI.dim} /> : null}
-          {!onSkip && !waiting.length && small ? <SkText x={12} y={L.waiting.y + 44 * s} text={emptyText} font={small} color={UI.dim} /> : null}
+          {head ? <SkText x={12} y={L.waiting.y + (compact ? 22 + 4 * s : 16 * s)} text={onSkip || (compact && !waiting.length) ? fit([status, emptyText].join(' · '), W - 24, x => width(head, x)) : status} font={head} color={closing ? UI.amber : UI.dim} /> : null}
+          {!onSkip && !compact && !waiting.length && small ? <SkText x={12} y={L.waiting.y + 44 * s} text={emptyText} font={small} color={UI.dim} /> : null}
           {tiles.map((c, i) => {
             const [letter, form] = T.pult.forms[c.kind];
             const n = T.pult.callNo(c.id);

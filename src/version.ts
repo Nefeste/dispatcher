@@ -1,5 +1,5 @@
 // из shelter: src/version.ts @ 396daee (оттуда — из nardy) — номер версии для «Об игре»; тест сверит его с
 // app.json, package.json и STATUS.md (docs/05-process.md, «Версии»).
-export const APP_VERSION = '1.0.4';
+export const APP_VERSION = '1.0.5';
 /** Номер сборки — `android.versionCode` в app.json. */
-export const APP_BUILD = 43;
+export const APP_BUILD = 44;

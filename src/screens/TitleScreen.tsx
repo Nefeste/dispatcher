@@ -71,7 +71,7 @@ export function TitleScreen({ allowWeek, onStart, onResume, onStation, onDesk, o
     <View style={styles.root} onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {/* за стеклом — живая сцена: зал, видеостена с вызовом, огонёк телефона (§10 геймдизайна; срез, С8б) */}
       {size ? <TitleScene width={size.w} height={size.h} /> : null}
-      <Appear delay={120} rise={8} duration={520} style={[styles.head, size && size.h < 680 && styles.short]}>
+      <Appear rise={6} duration={230} style={[styles.head, size && size.h < 680 && styles.short]}>
         <View style={styles.signal}>
           <View style={styles.lamp}><View style={styles.light} /></View>
           <Txt style={styles.over}>{T.title.over}</Txt>
@@ -85,7 +85,7 @@ export function TitleScreen({ allowWeek, onStart, onResume, onStation, onDesk, o
       </Appear>
       <View style={styles.gap} />
       {/* окно программы: стекло в цветах пульта (src/scenes/palette.ts), чтобы меню было частью сцены */}
-      <Appear delay={320} rise={16} duration={420} style={styles.window}>
+      <Appear delay={65} rise={10} duration={240} style={styles.window}>
         <ScrollView contentContainerStyle={styles.scroll} testID="title-window">
           <MainKey {...primary} />
           {saved && going ? <Button icon="clipboard" label={T.title.continueWeek} kind="ghost" onPress={() => onStation(going)} testID="title-week" /> : null}

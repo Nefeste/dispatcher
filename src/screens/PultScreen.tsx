@@ -181,13 +181,16 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       <ProgramPanel
         testID="ask"
         conditions={weather}
-        title={T.ask.head(a.crew, a.no)}
+        radio={{ id: a.call, time: T.report.time(a.left), subject: T.ask.head }}
+        title={T.report.head(a.crew, a.no)}
         lead={T.ask.says}
-        note={T.ask.auto(a.left)}
+        note={T.ask.auto}
         empty={T.ask.none}
         rows={a.crews.map((c, i) => ({
           key: c.id,
-          text: T.ask.row(c.no, c.minutes),
+          icon: 'van',
+          text: T.ask.row(c.no),
+          eta: T.report.eta(c.minutes),
           label: T.ask.label(c.no, c.minutes),
           onPress: () => { command({ c: 'second', call: a.call, crew: c.id }); },
           testID: `ask-crew-${i}`,
@@ -203,13 +206,16 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       <ProgramPanel
         testID={`snag-${kind}`}
         conditions={weather}
-        title={T.snag.title(a.crew, a.no, a.streetSearch ? T.snag.streetHead : T.snag.head[kind])}
+        radio={{ id: a.call, time: T.report.time(a.left), subject: a.streetSearch ? T.snag.streetHead : T.snag.head[kind] }}
+        title={T.report.head(a.crew, a.no)}
         lead={a.streetSearch ? T.snag.streetLead : T.snag.says[kind]}
-        note={T.snag.auto[kind](a.left)}
+        note={T.snag.auto[kind]}
         empty={kind === 'victim' ? T.snag.none : undefined}
         rows={a.crews.map((c, i) => ({
           key: c.id,
-          text: T.snag.row(c.no, c.kind, c.minutes),
+          icon: 'van',
+          text: T.snag.row(c.no, c.kind),
+          eta: T.report.eta(c.minutes),
           label: T.snag.label(c.no, c.kind, c.minutes),
           onPress: () => { command({ c: 'snag', call: a.call, act: 'send', crew: c.id }); },
           testID: `snag-crew-${i}`,
@@ -226,18 +232,24 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
       <ProgramPanel
         testID="report"
         conditions={weather}
+        radio={{ id: r.call, time: T.report.time(r.left) }}
         title={T.report.head(r.crew, r.no)}
         lead={[T.report.says(r.diagnosis), event?.active && event.current].filter(Boolean).join('\n')}
-        note={T.report.auto(r.left)}
-        rows={r.hospitals.map((h, i) => ({
-          key: h.id,
-          text: T.report.row(h.name),
-          sub: T.report.sub(h.minutes, h.profiles.map(p => T.profiles[p]).join(' · ')),
-          mark: h.suggested ? T.report.offered : undefined,
-          label: T.report.label(h.name, h.minutes),
-          onPress: () => { command({ c: 'hospital', call: r.call, hospital: h.id }); },
-          testID: `report-h-${i}`,
-        }))}
+        note={T.report.auto}
+        rows={r.hospitals.map((h, i) => {
+          const profiles = h.profiles.map(p => T.profiles[p]).join(' · ');
+          const mark = h.suggested ? T.report.offered : undefined;
+          return {
+            key: h.id,
+            text: h.name,
+            eta: T.report.eta(h.minutes),
+            sub: profiles,
+            mark,
+            label: [T.report.label(h.name, h.minutes), mark, profiles].filter(Boolean).join('. '),
+            onPress: () => { command({ c: 'hospital', call: r.call, hospital: h.id }); },
+            testID: `report-h-${i}`,
+          };
+        })}
       />
     );
   } else if (visitId && !view.line && (selected || visitId === 'clinic')) {
@@ -377,6 +389,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           night={nightOf(view.clock)}
           overlay={zoom => <CrewLayer preview={preview} visits={visits} ctx={ctx} shift={s} pos={pos} zoom={zoom} />}
           panel={panel}
+          radioOpen={!!panel && !card && !x.intro && !!(view.report || view.ask)}
           onPhone={answer}
           onWaiting={id => { if (card) return; setQueueOpen(false); setReturnTo(null); openWaiting(id); }}
           onQueue={() => { if (card) return; showVisit(undefined); showDistrict(undefined); setPick(null); setCrewPick(null); setReturnTo(null); setQueueOpen(open => !open); }}
