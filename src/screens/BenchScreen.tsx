@@ -4,7 +4,7 @@
 // JS — там идёт смена), время поиска, память JS, запуск и загрузку смены. Итог — текстом: его можно отправить.
 // Вход — кнопка «Замер» на заглавном экране, только в прототипе.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { type LayoutChangeEvent, PixelRatio, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Image, type LayoutChangeEvent, PixelRatio, Share, StyleSheet, View } from 'react-native';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Shift, ShiftCtx } from '../engine/shift';
@@ -21,7 +21,8 @@ import { pultView } from '../state/pultView';
 import { PROTO_SHIFT, shiftContext } from '../state/session';
 import { Press } from '../ui/anim';
 import { FONTS } from '../ui/fonts';
-import { Button, Txt } from '../ui/kit';
+import { ActionIcon } from '../ui/ActionIcon';
+import { Button, Card, Overline, Screen, Txt } from '../ui/kit';
 import { MapView } from '../ui/map/MapView';
 import { duskOf } from '../ui/map/palette';
 import { cachedMapImage } from '../ui/map/paths';
@@ -254,26 +255,39 @@ export function BenchScreen({ onBack, quick = false }: { onBack: () => void; qui
         </View>
       ) : null}
       {!measuring && scene !== 'search' ? (
-        <ScrollView contentContainerStyle={styles.page}>
-          <Txt title style={styles.title}>{T.bench.title}</Txt>
+        <Screen title={T.bench.title} scrollID="bench-scroll"
+          footer={<Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="bench-back" />}>
+          {result && text ? (
+            <Card>
+              <Overline color={UI.amber}>{T.bench.result}</Overline>
+              {result.rows.map(row => (
+                <View key={row.scene} style={styles.metric}>
+                  <ActionIcon name={framesOk(row.ui) ? 'check' : 'info'} color={framesOk(row.ui) ? UI.green : UI.amber} size={18} />
+                  <Txt dim style={styles.label}>{T.bench.scenes[row.scene]}</Txt>
+                  <Txt style={styles.value}>{T.bench.fps(Math.round(row.ui.fps))}</Txt>
+                </View>
+              ))}
+            </Card>
+          ) : <Txt dim>{T.bench.lead}</Txt>}
+          <Overline color={UI.amber}>{T.bench.choose}</Overline>
+          {(Object.keys(BENCH_DISTRICTS) as District[]).map(id => (
+            <Press key={id} accessibilityRole="radio" aria-checked={district === id} accessibilityLabel={T.bench.districts[id]}
+              style={[styles.district, district === id && styles.districtSelected]} testID={`bench-district-${id}`}
+              onPress={() => { if (district !== id) { setDistrict(id); setResult(null); } }}>
+              <Image style={styles.sky} resizeMode="stretch" accessible={false} fadeDuration={0}
+                source={id === 'center' ? require('../../assets/controls/center.png') : require('../../assets/controls/factory.png')} />
+              <ActionIcon name={district === id ? 'check' : 'map'} color={district === id ? UI.green : UI.dim} size={22} />
+              <Txt style={styles.districtText}>{T.bench.districts[id]}</Txt>
+            </Press>
+          ))}
+          <Button icon="pulse" label={text ? T.bench.again : T.bench.run} onPress={() => void run()} disabled={!size} testID="bench-run" />
           {text ? (
-            <Text selectable style={styles.result} testID="bench-result">{text}</Text>
-          ) : (
-            <Txt style={styles.lead}>{T.bench.lead}</Txt>
-          )}
-          <View style={styles.districts}>
-            {(Object.keys(BENCH_DISTRICTS) as District[]).map(id => (
-              <Press key={id} accessibilityRole="radio" accessibilityState={{ checked: district === id }}
-                style={[styles.district, district === id && styles.districtSelected]} testID={`bench-district-${id}`}
-                onPress={() => { if (district !== id) { setDistrict(id); setResult(null); } }}>
-                <Txt style={styles.districtText}>{T.bench.districts[id]}</Txt>
-              </Press>
-            ))}
-          </View>
-          <Button label={text ? T.bench.again : T.bench.run} onPress={() => void run()} disabled={!size} testID="bench-run" />
-          {text ? <Button label={T.bench.share} kind="onDark" onPress={share} testID="bench-share" /> : null}
-          <Button icon="back" label={T.common.back} kind="onDark" onPress={onBack} testID="bench-back" />
-        </ScrollView>
+            <>
+              <Button label={T.bench.share} kind="ghost" onPress={share} testID="bench-share" />
+              <Card><Txt dim selectable testID="bench-result">{text}</Txt></Card>
+            </>
+          ) : null}
+        </Screen>
       ) : null}
     </View>
   );
@@ -281,14 +295,13 @@ export function BenchScreen({ onBack, quick = false }: { onBack: () => void; qui
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: SCENE.hallTop },
-  page: { padding: 24, paddingTop: 48, gap: 14 },
-  title: { color: UI.text },
-  districts: { gap: 8 },
-  district: { minHeight: 46, justifyContent: 'center', borderWidth: 1, borderColor: UI.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  districtSelected: { borderColor: UI.amber, backgroundColor: UI.panel },
-  districtText: { color: UI.text },
-  lead: { color: UI.text },
-  result: { color: UI.text, fontFamily: FONTS.body, fontSize: 13, lineHeight: 19 },
+  metric: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  label: { flex: 1 },
+  value: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  district: { flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 80, overflow: 'hidden', borderWidth: 1, borderColor: UI.line, borderRadius: 12, padding: 12, backgroundColor: GLASS.window },
+  districtSelected: { borderColor: UI.green, backgroundColor: UI.panel },
+  sky: { position: 'absolute', bottom: 0, right: 0, width: '100%', height: '100%', maxHeight: 110, opacity: 0.82 },
+  districtText: { flex: 1, paddingRight: '22%', fontWeight: '600', fontSize: 16, lineHeight: 21 },
   badge: { position: 'absolute', top: 64, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: GLASS.window },
   badgeText: { color: UI.text, fontSize: 13, fontFamily: FONTS.medium },
 });

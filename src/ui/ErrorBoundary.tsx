@@ -3,11 +3,11 @@
 // экранов внутри корня, с ключом экрана: идущая смена живёт выше (src/state/session.ts) и сохранена — с заглавного её
 // можно продолжить. Изменено: свои кнопки и слова, отчёт — экран «Сообщить об ошибке».
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { T } from '../i18n';
 import { logError } from '../state/crashlog';
-import { SCENE } from '../scenes/palette';
-import { Button, Txt } from './kit';
+import { SCENE, UI } from '../scenes/palette';
+import { Button, TitleRule, Txt } from './kit';
 
 interface Props { children: React.ReactNode; onHome: () => void; onReport: () => void }
 
@@ -35,9 +35,10 @@ export class ErrorBoundary extends React.Component<Props, { failed: boolean }> {
     return (
       <ScrollView style={styles.back} contentContainerStyle={styles.root} testID="crash-screen">
         <Txt title>{W.title}</Txt>
-        <Txt>{W.text}</Txt>
-        <Button label={T.about.report} onPress={this.props.onReport} testID="crash-report" />
-        <Button label={W.home} kind="ghost" onPress={this.home} testID="crash-home" />
+        <TitleRule />
+        <View style={styles.notice}><Txt>{W.text}</Txt></View>
+        <Button label={W.home} onPress={this.home} testID="crash-home" />
+        <Button label={T.about.report} kind="ghost" onPress={this.props.onReport} testID="crash-report" />
       </ScrollView>
     );
   }
@@ -46,5 +47,6 @@ export class ErrorBoundary extends React.Component<Props, { failed: boolean }> {
 const styles = StyleSheet.create({
   // без картинки зала и без движения: экран сбоя не должен упасть сам
   back: { flex: 1, backgroundColor: SCENE.hallTop },
-  root: { padding: 24, paddingTop: 48, gap: 12 },
+  root: { flexGrow: 1, justifyContent: 'center', padding: 20, gap: 16, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  notice: { padding: 16, backgroundColor: UI.panel, borderRadius: 12, borderLeftColor: UI.amber, borderLeftWidth: 3 },
 });

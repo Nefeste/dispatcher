@@ -36,12 +36,12 @@ function scaled(style: TextStyle, k: number): TextStyle {
 }
 
 /** `fixed` — размер не растёт со ступенью текста: логотип. */
-export function Txt({ children, style, dim, title, testID, numberOfLines, fixed }: { children: React.ReactNode; style?: StyleProp<TextStyle>; dim?: boolean; title?: boolean; testID?: string; numberOfLines?: number; fixed?: boolean }) {
+export function Txt({ children, style, dim, title, testID, numberOfLines, fixed, selectable }: { children: React.ReactNode; style?: StyleProp<TextStyle>; dim?: boolean; title?: boolean; testID?: string; numberOfLines?: number; fixed?: boolean; selectable?: boolean }) {
   const scale = useTextScale();
   const k = fixed ? 1 : scale;
   const own = StyleSheet.flatten(style) as TextStyle | undefined;
   const flat = StyleSheet.flatten([styles.text, dim && styles.dim, title && styles.title, own]) as TextStyle;
-  return <Text accessibilityRole={title ? 'header' : undefined} testID={testID} numberOfLines={numberOfLines} style={[flat, scaled(flat, k), face(own, !!title)]}>{children}</Text>;
+  return <Text selectable={selectable} accessibilityRole={title ? 'header' : undefined} testID={testID} numberOfLines={numberOfLines} style={[flat, scaled(flat, k), face(own, !!title)]}>{children}</Text>;
 }
 
 /** Мелкая подпись раздела с разрядкой: «Главная ошибка», «Вызовы смены». */
@@ -88,7 +88,7 @@ export function Card({ children, style, onPress, testID, accent }: { children: R
 }
 
 /** Нажимаемая строка списка на стекле: смена недели, вызов разбора, настройка. */
-export function Row({ children, onPress, disabled, style, testID, label, role = 'button', checked }: { children: React.ReactNode; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>; testID?: string; label?: string; role?: 'button' | 'switch'; checked?: boolean }) {
+export function Row({ children, onPress, disabled, style, testID, label, role = 'button', checked, expanded }: { children: React.ReactNode; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>; testID?: string; label?: string; role?: 'button' | 'switch'; checked?: boolean; expanded?: boolean }) {
   return (
     <Press
       testID={testID}
@@ -96,6 +96,7 @@ export function Row({ children, onPress, disabled, style, testID, label, role = 
       onPress={() => { tick(); onPress(); }}
       accessibilityRole={role}
       accessibilityLabel={label}
+      aria-expanded={expanded}
       aria-checked={role === 'switch' ? !!checked : undefined}
       aria-disabled={!!disabled}
       style={[styles.card, styles.row, disabled && styles.locked, style]}
