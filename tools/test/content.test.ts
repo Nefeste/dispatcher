@@ -13,7 +13,7 @@ describe('содержание', () => {
     const { db, med, errors } = buildDb();
     expect(errors).toEqual([]);
     expect(readFileSync(join(root, 'src/content/generated/db.ts'), 'utf8')).toBe(moduleText(db));
-    expect(readFileSync(join(root, 'src/content/generated/med.ts'), 'utf8')).toBe(medText(med));
+    expect(readFileSync(join(root, 'src/content/generated/med.ts'), 'utf8')).toBe(medText(med, db.phone));
   });
 
   test('подстанции и больницы привязаны к дорогам, имена — вымышленные', () => {

@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
+import { DB } from '../../src/content/generated/db';
 import { MED } from '../../src/content/generated/med';
 import { generatePatient } from '../../src/engine/med/generate';
 
@@ -26,8 +27,23 @@ describe('копия «Анамнеза»', () => {
     expect(walk(MEDDIR).map(p => relative(MEDDIR, p)).filter(p => !listed.has(p))).toEqual([]);
   });
 
-  test('собранная база — это content/med/anamnez.json', () => {
-    expect(MED).toEqual(JSON.parse(readFileSync(join(MEDDIR, 'anamnez.json'), 'utf8')));
+  test('в сборке сохранена вся модель и имена из докладов и разбора', () => {
+    const source: typeof MED = JSON.parse(readFileSync(join(MEDDIR, 'anamnez.json'), 'utf8'));
+    // Возвращаем только неиспользуемые тексты. Любая разница в правилах, вероятностях,
+    // составе или названиях, которые видит игрок, должна привести к ошибке.
+    const restored = structuredClone(MED);
+    for (const [id, c] of Object.entries(source.conditions)) {
+      Object.assign(restored.conditions[id], { texts: c.texts, sources: c.sources });
+      if (!DB.phone.conditions[id]) restored.conditions[id].name = c.name;
+    }
+    for (const [id, f] of Object.entries(source.findings)) {
+      restored.findings[id].texts = f.texts;
+      if (!DB.phone.findings[id]) restored.findings[id].name = f.name;
+    }
+    for (const [id, risk] of Object.entries(source.risks)) {
+      Object.assign(restored.risks[id], { name: risk.name, sources: risk.sources });
+    }
+    expect(restored).toEqual(source);
     for (const id of SELECT) expect(MED.conditions[id]).toBeDefined();
   });
 

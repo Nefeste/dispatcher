@@ -122,3 +122,12 @@ describe('разговор', () => {
     expect([1, 2, 5, 11, 12, 21, 22, 25, 101, 111].map(n => yearsWord(n, y))).toEqual(['год', 'года', 'лет', 'лет', 'лет', 'год', 'года', 'лет', 'год', 'лет']);
   });
 });
+
+test('родственник описывает внезапное нарушение речи в обоих родах', () => {
+  for (const [seed, verb] of [[1, 'стала'], [3, 'стал']] as const) {
+    const call = newCall(DB, MED, seed, { season: 'autumn', condition: 'cond.stroke_ischemic', caller: 'caller.relative', where: 'home' });
+    const answer = ask(DB, MED, call, 'q.face');
+    expect(answer.words).toContain(`Вдруг ${verb} говорить так, что слов не разобрать`);
+    expect(answer.learned).toContainEqual({ f: 'sym.speech_trouble', heard: 'yes' });
+  }
+});

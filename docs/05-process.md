@@ -22,7 +22,7 @@
 
 ## Версии
 
-- Номер — X.Y.Z, всегда три числа. До магазина — 0.Y.Z; для первой публикации в RuStore выбрана [1.0.9](../store/README.md#первая-версия-в-rustore).
+- Номер — X.Y.Z, всегда три числа. До магазина — 0.Y.Z; для первой публикации в RuStore выбрана [1.0.10](../store/README.md#первая-версия-в-rustore).
 - Номер живёт в `app.json` (`expo.version`, `android.versionCode`), `package.json`, `package-lock.json`,
   `src/version.ts` и строке «Версия» в `STATUS.md`; `tools/test/version.test.ts` сверяет их.
 - У каждой версии — раздел `### X.Y.Z — …` в корневом `README.md`: что изменилось для игрока.

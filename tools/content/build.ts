@@ -264,7 +264,24 @@ export function moduleText(db: Db): string {
   ].join('\n');
 }
 
-export function medText(med: ContentDb): string {
+/** Справочные статьи и реплики «Анамнеза» не используются в диспетчерской.
+ * В сборке нужны параметры модели и названия для докладов и разбора.
+ * Полные тексты с источниками остаются в неизменной копии content/med. */
+export function medText(source: ContentDb, phone: Db['phone']): string {
+  const med = structuredClone(source);
+  for (const c of Object.values(med.conditions)) {
+    if (!phone.conditions[c.id]) c.name = { ru: '' };
+    c.texts = { summary: { ru: '' } };
+    c.sources = [];
+  }
+  for (const f of Object.values(med.findings)) {
+    if (!phone.findings[f.id]) f.name = { ru: '' };
+    f.texts = { present: [] };
+  }
+  for (const risk of Object.values(med.risks)) {
+    risk.name = { ru: '' };
+    risk.sources = [];
+  }
   return [
     '// Сделано tools/content/build.ts из content/med/anamnez.json — руками не править. Подмножество базы «Анамнеза»:',
     '// content/med/FROM.yaml (ADR 0002).',
@@ -285,7 +302,7 @@ if (import.meta.main) {
   if (!process.argv.includes('--check')) {
     mkdirSync(join(ROOT, 'src/content/generated'), { recursive: true });
     writeFileSync(OUT, moduleText(db));
-    writeFileSync(MED_OUT, medText(med));
+    writeFileSync(MED_OUT, medText(med, db.phone));
   }
   const p = db.phone;
   const n = Object.keys(db.crews).length + Object.keys(db.cities).length + Object.keys(db.shifts).length + 1 +
