@@ -2,13 +2,14 @@
 // Появление экрана и его частей, отклик кнопки на палец, счёт числа на итоге. С «Меньше движения» всё стоит сразу
 // на месте (ADR устава 0023, правило 6). Reanimated 4: значения и стили — на потоке интерфейса, кадры JS не занимают.
 import React, { useEffect, useState } from 'react';
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Control, type Feedback } from './Control';
+import { type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { easeOut, type Entry } from './screenMotion';
 import { useLessMotion } from './motion';
 
 /** Длительности, мс: отклик, появление части, смена экрана. */
-export const MOTION = { press: 90, part: 320, screen: 190, count: 900 } as const;
+export const MOTION = { press: 72, release: 145, part: 320, screen: 190, count: 900 } as const;
 
 /** Экран уже читается на первом кадре. У карты нет сдвига относительно области жестов. */
 export function ScreenEntry({ entry, style, children }: { entry: Entry; style: StyleProp<ViewStyle>; children: React.ReactNode }) {
@@ -40,13 +41,16 @@ export function Appear({ children, delay = 0, rise = 10, duration = MOTION.part,
 }
 
 /** Нажимаемое с откликом: под пальцем чуть сжимается и темнеет; с «Меньше движения» — только темнеет. */
-export function Press({ children, style, pressedStyle, stretch, disabled, onPressIn, onPressOut, ...rest }: Omit<PressableProps, 'style' | 'children'> & { children: React.ReactNode; style?: StyleProp<ViewStyle>; pressedStyle?: StyleProp<ViewStyle>; stretch?: boolean }) {
+export function Press({ children, style, pressedStyle, stretch, disabled, onPressIn, onPressOut, ...rest }: Omit<PressableProps, 'style' | 'children'> & { feedback?: Feedback; children: React.ReactNode; style?: StyleProp<ViewStyle>; pressedStyle?: StyleProp<ViewStyle>; stretch?: boolean }) {
   const less = useLessMotion();
   const p = useSharedValue(0);
   const [down, setDown] = useState(false);
-  const anim = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.025 * p.value }] }));
+  const anim = useAnimatedStyle(() => {
+    const depth = less || disabled ? 0 : p.value;
+    return { transform: [{ translateY: depth * 1.5 }, { scale: 1 - 0.016 * depth }] };
+  });
   return (
-    <Pressable
+    <Control
       {...rest}
       style={stretch ? { flexGrow: 1 } : undefined}
       disabled={disabled}
@@ -57,12 +61,29 @@ export function Press({ children, style, pressedStyle, stretch, disabled, onPres
       }}
       onPressOut={e => {
         setDown(false);
-        if (!less) p.value = withTiming(0, { duration: MOTION.press * 2, easing: easeOut, reduceMotion: ReduceMotion.Never });
+        p.value = less ? 0 : withTiming(0, { duration: MOTION.release, easing: easeOut, reduceMotion: ReduceMotion.Never });
         onPressOut?.(e);
       }}>
       <Animated.View style={[style, down && pressedStyle, anim]}>{children}</Animated.View>
-    </Pressable>
+    </Control>
   );
+}
+
+/** Кромка отмечает смену значения, а не первое появление элемента на экране. */
+export function ChangeEdge({ value, color, style }: { value: string | number | boolean; color: string; style: StyleProp<ViewStyle> }) {
+  const less = useLessMotion();
+  const prior = React.useRef(value);
+  const alpha = useSharedValue(0);
+  useEffect(() => {
+    if (less) alpha.value = 0;
+    else if (value !== prior.current) {
+      alpha.value = 1;
+      alpha.value = withTiming(0, { duration: 340, reduceMotion: ReduceMotion.Never });
+    }
+    prior.current = value;
+  }, [alpha, value, less]);
+  const opacity = useAnimatedStyle(() => ({ opacity: less ? 0 : alpha.value }));
+  return <Animated.View testID="change-edge" pointerEvents="none" style={[{ position: 'absolute', borderWidth: 2, borderColor: color }, style, opacity]} />;
 }
 
 /** Число на итоге считает от нуля до значения; с «Меньше движения» стоит сразу. Кадров — не больше 30 в секунду. */
@@ -89,9 +110,9 @@ export function useCountUp(value: number, delay = 0): number {
 }
 
 /** Доля 0…1 плавно идёт к новому значению — полоса загрузки и полосы итога. */
-export function useEased(value: number, duration: number = MOTION.part) {
+export function useEased(value: number, duration: number = MOTION.part, initial = 0) {
   const less = useLessMotion();
-  const t = useSharedValue(less ? value : 0);
+  const t = useSharedValue(less ? value : initial);
   useEffect(() => {
     t.value = less ? value : withTiming(value, { duration, easing: easeOut, reduceMotion: ReduceMotion.Never });
   }, [value, less, duration, t]);

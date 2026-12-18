@@ -97,7 +97,7 @@ export function LoadingScreen({ shiftId, onReady, hold }: { shiftId: string; onR
     <View style={styles.root} onLayout={onLayout}>
       <Backdrop blur={8} dim={0.62} />
       <ScrollView contentContainerStyle={styles.stack} bounces={false}>
-        <Pressable testID="loading" style={styles.content} disabled={!hold || !done} onPress={onReady} accessible={false}>
+        <Pressable android_disableSound testID="loading" style={styles.content} disabled={!hold || !done} onPress={onReady} accessible={false}>
           <View style={styles.top}><Logo size={32} /></View>
           <View style={styles.box}>
             {line ? (

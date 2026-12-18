@@ -1,6 +1,7 @@
 // Всё содержание берём из вида вызова. Карточка не посылает команд и не меняет вкладку опросника.
+import { Control } from '../../ui/Control';
 import React, { useRef, useState } from 'react';
-import { AccessibilityInfo, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T } from '../../i18n';
 import type { CallView } from '../../state/callView';
@@ -29,7 +30,7 @@ export function Notes({ view, layout }: { view: CallView; layout: CallLayout }) 
   const address = view.address;
   return (
     <>
-      <Pressable ref={trigger} testID="call-notes" accessibilityRole="button" aria-expanded={open}
+      <Control ref={trigger} testID="call-notes" accessibilityRole="button" aria-expanded={open}
         accessibilityLabel={[C.headNo(view.no), C.learned, C.timer(view.seconds)].join('. ')} onPress={() => setOpen(true)}
         style={{ position: 'absolute', left: screen.x, top: screen.y, width: screen.w, height: tabs.y - screen.y }}>
         {({ pressed }) => (
@@ -45,7 +46,7 @@ export function Notes({ view, layout }: { view: CallView; layout: CallLayout }) 
             </View>
           </View>
         )}
-      </Pressable>
+      </Control>
       {open ? (
         <Modal transparent visible onRequestClose={close} animationType="none">
           <View style={[styles.mask, { paddingTop: screen.y + insets.top, paddingBottom: insets.bottom + 12 }]}>

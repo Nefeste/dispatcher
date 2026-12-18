@@ -46,7 +46,7 @@ export function InsertView({ video, still, seconds, sound, onDone }: { video: nu
   }, [less, seconds, finish]);
   const failed = status === 'error';
   return (
-    <Pressable style={styles.root} onPress={finish} accessibilityRole="button" accessibilityLabel={T.insert.skip} testID="insert">
+    <Pressable android_disableSound style={styles.root} onPress={finish} accessibilityRole="button" accessibilityLabel={T.insert.skip} testID="insert">
       {!less && !failed ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false}

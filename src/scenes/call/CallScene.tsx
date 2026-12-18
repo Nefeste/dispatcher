@@ -3,7 +3,8 @@
 // программы: карточка вызова, вкладки групп вопросов, вопросы с ценой в игровых секундах и решение — форма вызова.
 // После решения на месте вопросов — кого послать. Сцена получает вид вызова (src/state/callView.ts): правды о больном
 // в ней нет (ADR 0005).
-import { tick } from '../../audio/feedback';
+import { Appear } from '../../ui/anim';
+import { Control } from '../../ui/Control';
 import { Onest_400Regular } from '@expo-google-fonts/onest/400Regular';
 import { Onest_500Medium } from '@expo-google-fonts/onest/500Medium';
 import { Onest_600SemiBold } from '@expo-google-fonts/onest/600SemiBold';
@@ -14,7 +15,7 @@ import { ActionIcon } from '../../ui/ActionIcon';
 import { Txt } from '../../ui/kit';
 import { type Hint, visibleHint } from '../../state/tutorial';
 import { HintBar } from '../hint';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { QuestionGroup } from '../../content/types';
 import { T } from '../../i18n';
 import { useTextScale } from '../../ui/textScale';
@@ -250,11 +251,11 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
       <Notes view={view} layout={L} />
       {!crewsOpen
         ? view.groups.map((g, i) => (
-            <Pressable
+            <Control
               key={g.id}
               style={[styles.abs, { left: tabRects[i].x, top: L.tabs.y, width: tabRects[i].w, height: L.tabs.h }]}
               {...hold(g.id)}
-              onPress={() => { tick(); setGroup(g.id); }}
+              feedback={g.id === group ? false : 'step'} onPress={() => setGroup(g.id)}
               accessibilityRole="tab"
               aria-selected={g.id === group}
               accessibilityLabel={T.call.tabLabel(T.call.tabs[g.id]) + (g.id === 'place' && placeHint ? `. ${placeHint}` : '')}
@@ -267,7 +268,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
           contentContainerStyle={styles.questions} persistentScrollbar>
           {inline ? help : null}
           {qs.map(q => (
-            <Pressable key={q.id} onPress={() => { tick(); onAsk(q.id); }}
+            <Control key={q.id} onPress={() => { onAsk(q.id); }}
               accessibilityRole="button" accessibilityLabel={T.call.questionLabel(q.text, q.cost) + (q.asked ? '. ' + T.call.asked : '') + (q.hint ? `. ${T.call.hint}` : '')}
               testID={`call-q-${q.id}`}
               style={({ pressed }) => [styles.question, { width: qs.length === 1 || s > 1.15 || grid.w < 144 ? L.tabs.w : grid.w,
@@ -277,9 +278,9 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
                 <ActionIcon name="clock" color={UI.amber} size={13} />
                 <Txt style={styles.seconds}>{T.call.cost(q.cost)}</Txt>
                 {q.hint ? <View style={styles.dot} /> : null}
-                {q.asked ? <ActionIcon name="check" color={UI.green} size={16} /> : null}
+                {q.asked ? <Appear duration={125} rise={3}><ActionIcon name="check" color={UI.green} size={16} /></Appear> : null}
               </View>
-            </Pressable>
+            </Control>
           ))}
         </ScrollView>
       ) : null}
@@ -312,7 +313,7 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
                 text: T.crews.row(o.no, o.kind, o.minutes),
                 mark: o.redirect ? T.crews.redirect : undefined,
                 label: T.crews.label(o.no, o.kind, o.minutes, o.redirect),
-                onPress: () => onSend(o.crew),
+                feedback: false as const, onPress: () => onSend(o.crew),
                 testID: `call-crew-${i}`,
               })),
             ]}
@@ -328,10 +329,10 @@ export function CallScene({ width: W, height: H, view, hint, onAsk, onForm, onSe
         </View>
       ) : null}
       {T.call.forms.map(([, name, kind], i) => (
-        <Pressable
+        <Control
           key={kind}
           style={[styles.abs, { left: L.forms[i].x, top: L.forms[i].y, width: L.forms[i].w, height: L.forms[i].h }]}
-          onPress={() => { tick(); setAsking(false); onForm(kind); }}
+          onPress={() => { setAsking(false); onForm(kind); }}
           {...hold(`form-${kind}`)}
           accessibilityRole="button"
           accessibilityLabel={T.call.formLabel(name)}

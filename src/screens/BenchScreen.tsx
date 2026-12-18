@@ -271,7 +271,7 @@ export function BenchScreen({ onBack, quick = false }: { onBack: () => void; qui
           ) : <Txt dim>{T.bench.lead}</Txt>}
           <Overline color={UI.amber}>{T.bench.choose}</Overline>
           {(Object.keys(BENCH_DISTRICTS) as District[]).map(id => (
-            <Press key={id} accessibilityRole="radio" aria-checked={district === id} accessibilityLabel={T.bench.districts[id]}
+            <Press feedback={district === id ? false : 'step'} key={id} accessibilityRole="radio" aria-checked={district === id} accessibilityLabel={T.bench.districts[id]}
               style={[styles.district, district === id && styles.districtSelected]} testID={`bench-district-${id}`}
               onPress={() => { if (district !== id) { setDistrict(id); setResult(null); } }}>
               <Image style={styles.sky} resizeMode="stretch" accessible={false} fadeDuration={0}

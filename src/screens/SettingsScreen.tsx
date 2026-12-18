@@ -3,7 +3,7 @@
 // (§12; срез, С8б). Пишутся сразу.
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { setFeedback, tick } from '../audio/feedback';
+import { setFeedback, cue } from '../audio/feedback';
 import { T } from '../i18n';
 import { setAutopause, setSoftOutcome } from '../state/session';
 import { lessMotionOf, type Settings } from '../state/settings';
@@ -12,7 +12,7 @@ import { ActionIcon } from '../ui/ActionIcon';
 import { GLASS, UI } from '../scenes/palette';
 import { Button, Card, Overline, Row, Screen, Toggle, Txt } from '../ui/kit';
 import { setLessMotion } from '../ui/motion';
-import { Press } from '../ui/anim';
+import { Appear, Press } from '../ui/anim';
 import { TEXT_SCALES, setTextSize } from '../ui/textScale';
 import { G, S } from '../ui/theme';
 
@@ -27,13 +27,14 @@ export function SettingsScreen({ settings, system, onChange, onBack, onReport }:
     onChange(next);
     void saveSettings(next);
     setFeedback(next);
+    cue(next[k] ? 'enable' : 'disable');
     setLessMotion(lessMotionOf(next, system));
     setAutopause(next.autopause);
     setSoftOutcome(next.softOutcome);
   };
   const choose = (textSize: Settings['textSize']) => {
     if (s.textSize === textSize) return;
-    tick();
+    cue('step');
     const next = { ...s, textSize };
     setS(next);
     onChange(next);
@@ -45,7 +46,7 @@ export function SettingsScreen({ settings, system, onChange, onBack, onReport }:
       <Overline color={UI.amber}>{title}</Overline>
       <Card style={styles.bank}>
         {keys.map((k, i) => (
-          <Row key={k} onPress={() => toggle(k)} role="switch" checked={value(k)}
+          <Row key={k} feedback={false} onPress={() => toggle(k)} role="switch" checked={value(k)}
             label={[T.settings[k].name, T.settings[k].hint].join('. ')} testID={`settings-${k}`}
             style={[styles.row, i > 0 && styles.divider]}>
             <View style={styles.text}>
@@ -75,11 +76,11 @@ export function SettingsScreen({ settings, system, onChange, onBack, onReport }:
             const active = s.textSize === i;
             return (
               <View key={i} style={styles.cell}>
-                <Press testID={`settings-size-${i}`} accessibilityRole="radio" aria-checked={active}
+                <Press feedback={false} testID={`settings-size-${i}`} accessibilityRole="radio" aria-checked={active}
                   accessibilityLabel={size.steps[i]} onPress={() => choose(i)}
                   style={[styles.key, active && styles.selected]} pressedStyle={styles.pressed}>
                   <Txt fixed style={[styles.sample, { fontSize: Math.round(20 * TEXT_SCALES[i]) }, active && styles.ink]}>{T.settings.sample}</Txt>
-                  {active ? <View style={styles.check}><ActionIcon name="check" color={UI.bg} size={14} /></View> : null}
+                  {active ? <Appear duration={140} rise={3} style={styles.check}><ActionIcon name="check" color={UI.bg} size={14} /></Appear> : null}
                 </Press>
               </View>
             );

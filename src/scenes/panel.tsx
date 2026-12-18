@@ -4,7 +4,7 @@
 import React, { useRef, useState } from 'react';
 import { T } from '../i18n';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { tick } from '../audio/feedback';
+import type { Feedback } from '../ui/Control';
 import { Appear, Press } from '../ui/anim';
 import { ActionIcon, type ActionName } from '../ui/ActionIcon';
 import { Txt } from '../ui/kit';
@@ -12,6 +12,7 @@ import { R } from '../ui/theme';
 import { GLASS, KEY, UI } from './palette';
 
 export interface PanelRow {
+  feedback?: Feedback;
   key: string;
   text: string;
   icon?: ActionName;
@@ -63,7 +64,7 @@ function PanelBody({ compact, radio, title, icon, lead, hint, rows, empty, note,
         {icon ? <ActionIcon name={icon} size={20} color={UI.green} /> : null}
         <Txt style={[styles.title, radio && styles.channel]}>{title}</Txt>
         {conditions ? (
-          <Press testID="panel-conditions" accessibilityRole="button" accessibilityState={{ expanded: details }}
+          <Press feedback={details ? 'disable' : 'enable'} testID="panel-conditions" accessibilityRole="button" accessibilityState={{ expanded: details }}
             accessibilityLabel={T.pult.conditions} style={[styles.conditions, radio && styles.weather]} pressedStyle={styles.pressed}
             onPress={() => { setDetails(!details); list.current?.scrollTo({ y: 0, animated: false }); }}>
             <Txt style={styles.note}>{T.pult.conditions}</Txt>
@@ -82,7 +83,7 @@ function PanelBody({ compact, radio, title, icon, lead, hint, rows, empty, note,
             anchor.current = null;
             const y = e.nativeEvent.layout.y;
             requestAnimationFrame(() => list.current?.scrollTo({ y, animated: false }));
-          }} onPress={() => { tick(); r.onPress(); }} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, r.eta && styles.destination, r.eta && r.mark && styles.offered, (r.wait || r.icon) && styles.key, compact && styles.shortRow, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
+          }} feedback={r.feedback} onPress={r.onPress} disabled={r.disabled} accessibilityRole="button" accessibilityState={{ disabled: Boolean(r.disabled) }} accessibilityLabel={r.label} testID={r.testID} style={[styles.row, r.eta && styles.destination, r.eta && r.mark && styles.offered, (r.wait || r.icon) && styles.key, compact && styles.shortRow, r.disabled && styles.disabled]} pressedStyle={styles.pressed}>
             {r.icon ? <ActionIcon name={r.icon} size={20} color={UI.green} /> : null}
             <View style={styles.rowText}>
               {r.eta ? (
@@ -128,7 +129,7 @@ function PanelBody({ compact, radio, title, icon, lead, hint, rows, empty, note,
         <View style={styles.actions}>
           {actions.map(a => (
             <View key={a.label} style={[styles.actionBox, actions.length === 2 && styles.pair]}>
-              <Press stretch onPress={() => { tick(); a.onPress(); }} accessibilityRole="button" testID={a.testID} style={[styles.action, radio && styles.answer]} pressedStyle={styles.pressed}>
+              <Press stretch onPress={a.onPress} accessibilityRole="button" testID={a.testID} style={[styles.action, radio && styles.answer]} pressedStyle={styles.pressed}>
                 <Txt style={styles.actionText}>{a.label}</Txt>
               </Press>
             </View>

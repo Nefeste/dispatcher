@@ -4,8 +4,8 @@
 // фоном зала, заголовком и нижней полосой действий; переключатель, плитка числа.
 import React from 'react';
 import { ScrollView, type StyleProp, StyleSheet, Text, type TextStyle, View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { tick } from '../audio/feedback';
+import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
+import type { Feedback } from './Control';
 import { GLASS, KEY, UI } from '../scenes/palette';
 import { Appear, Press, useEased } from './anim';
 import { ActionIcon, type ActionName } from './ActionIcon';
@@ -68,7 +68,7 @@ export function Button({ label, icon, onPress, kind = 'primary', disabled, testI
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
-      onPress={() => { tick(); onPress(); }}
+      onPress={onPress}
       style={[styles.button, stretch && styles.stretch, small && styles.small, icon && styles.withIcon, ghost && styles.ghost, kind === 'quiet' && styles.quiet, disabled && styles.disabled]}
       pressedStyle={kind === 'primary' ? styles.primaryDown : styles.ghostDown}>
       {icon ? <ActionIcon name={icon} size={small ? 18 : 22} color={ghost ? UI.green : kind === 'quiet' ? UI.dim : C.kumachInk} /> : null}
@@ -81,19 +81,20 @@ export function Card({ children, style, onPress, testID, accent }: { children: R
   const edge = accent ? { borderLeftWidth: 3, borderLeftColor: accent } : null;
   if (!onPress) return <View testID={testID} style={[styles.card, edge, style]}>{children}</View>;
   return (
-    <Press testID={testID} onPress={() => { tick(); onPress(); }} style={[styles.card, edge, style]} pressedStyle={styles.ghostDown}>
+    <Press testID={testID} onPress={onPress} style={[styles.card, edge, style]} pressedStyle={styles.ghostDown}>
       {children}
     </Press>
   );
 }
 
 /** Нажимаемая строка списка на стекле: смена недели, вызов разбора, настройка. */
-export function Row({ children, onPress, disabled, style, testID, label, role = 'button', checked, expanded }: { children: React.ReactNode; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>; testID?: string; label?: string; role?: 'button' | 'switch'; checked?: boolean; expanded?: boolean }) {
+export function Row({ children, onPress, disabled, style, testID, label, role = 'button', checked, expanded, feedback }: { feedback?: Feedback; children: React.ReactNode; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>; testID?: string; label?: string; role?: 'button' | 'switch'; checked?: boolean; expanded?: boolean }) {
   return (
     <Press
       testID={testID}
       disabled={disabled}
-      onPress={() => { tick(); onPress(); }}
+      onPress={onPress}
+      feedback={feedback}
       accessibilityRole={role}
       accessibilityLabel={label}
       aria-expanded={expanded}
@@ -108,15 +109,21 @@ export function Row({ children, onPress, disabled, style, testID, label, role = 
 
 /** Переключатель: бегунок и слово — цвет не единственный знак (§12 геймдизайна). */
 export function Toggle({ on, word }: { on: boolean; word: string }) {
-  const t = useEased(on ? 1 : 0, 160);
-  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: t.value * 22 }] }));
+  const target = on ? 1 : 0;
+  const t = useEased(target, 155, target);
+  const rail = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(t.value, [0, 1], [UI.bg, UI.green]),
+  }));
+  const knob = useAnimatedStyle(() => ({
+    transform: [{ translateX: t.value * 22 }, { scaleX: 1 + 0.4 * t.value * (1 - t.value) }],
+  }));
   return (
     <View style={styles.toggle}>
-      <View style={[styles.track, on && styles.trackOn]}>
-        <Animated.View style={[styles.knob, on && styles.knobOn, knob]}>
+      <Animated.View style={[styles.track, on && styles.trackOn, rail]}>
+        <Animated.View testID="switch-knob" style={[styles.knob, on && styles.knobOn, knob]}>
           {on ? <ActionIcon name="check" color={UI.bg} size={17} /> : <View style={styles.minus} />}
         </Animated.View>
-      </View>
+      </Animated.View>
       <Txt style={[styles.toggleWord, on && styles.toggleOn]}>{word}</Txt>
     </View>
   );
@@ -199,7 +206,7 @@ const styles = StyleSheet.create({
   toggleWord: { fontSize: 13, lineHeight: 17, fontWeight: '500', color: UI.dim },
   toggleOn: { color: UI.green },
   track: { width: 52, height: 30, borderRadius: 15, borderWidth: 1, borderColor: UI.line, backgroundColor: UI.bg, padding: 3 },
-  trackOn: { backgroundColor: UI.green, borderColor: '#c6f6e6', borderBottomColor: '#53998c' },
+  trackOn: { borderColor: '#c6f6e6', borderBottomColor: '#53998c' },
   knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: UI.dim, alignItems: 'center', justifyContent: 'center' },
   knobOn: { backgroundColor: UI.text },
   minus: { width: 10, height: 2, borderRadius: 1, backgroundColor: UI.bg },
