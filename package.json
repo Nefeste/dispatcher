@@ -1,6 +1,6 @@
 {
   "name": "dispatcher",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "main": "index",
   "private": true,
   "description": "Диспетчер 03 — смена диспетчера скорой помощи в большом городе",

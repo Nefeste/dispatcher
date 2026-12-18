@@ -3,7 +3,8 @@
 // (assets/scenes/pult-desk.png, blender/pult.py) с телефоном и рацией. Skia рисует поверх кадра то, что меняется:
 // огонёк линии, экранчики телефона и рации, строку рации. Касание телефона, рации и часов — прозрачные области над
 // кадром с подписями для чтения с экрана.
-import { tick } from '../../audio/feedback';
+import { ChangeEdge } from '../../ui/anim';
+import { Control } from '../../ui/Control';
 import { Onest_400Regular } from '@expo-google-fonts/onest/400Regular';
 import { Onest_500Medium } from '@expo-google-fonts/onest/500Medium';
 import { Onest_600SemiBold } from '@expo-google-fonts/onest/600SemiBold';
@@ -25,7 +26,7 @@ import {
 import { Txt } from '../../ui/kit';
 import { useSkiaFont, useSkiaImage } from '../../ui/skiaAssets';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { T, type RadioWhat } from '../../i18n';
 import { useTextScale } from '../../ui/textScale';
 import type { MapData } from '../../map/format';
@@ -290,10 +291,10 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
       {tiles.map((c, i) => {
         const tw = (W - 12 * 3) / 2;
         return (
-          <Pressable
+          <Control
             key={c.id}
             style={[styles.abs, { left: 12 + i * (tw + 12), top: L.waiting.y + 22 * s, width: tw, height: 38 * s }]}
-            onPress={() => { tick(); onWaiting?.(c.id); }}
+            onPress={() => { onWaiting?.(c.id); }}
             {...hold(c.id)}
             accessibilityRole="button"
             accessibilityLabel={c.source ? [c.source, T.pult.waited(c.minutes)].join('. ') : T.pult.tileLabel(Number(c.id.split('.')[1]), T.pult.forms[c.kind][1], c.minutes) + (c.addressPending ? `. ${T.call.addressUnknown}` : '')}
@@ -304,21 +305,21 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
       {!assignment ? <View accessible pointerEvents="none" accessibilityLabel={waiting.length ? status : [status, emptyText].join('. ')}
         style={[styles.abs, { left: 0, top: L.waiting.y, width: W, height: 20 * s }]} testID="pult-status" /> : null}
       {clinic ? (
-        <Pressable testID="clinic-list" accessibilityRole="button" accessibilityLabel={T.visits.label(clinic.count)}
+        <Control testID="clinic-list" accessibilityRole="button" accessibilityLabel={T.visits.label(clinic.count)}
           style={[styles.abs, styles.clinic, { top: L.map.y + L.map.h - 48 }]} onPress={clinic.open}>
           <Txt style={styles.visitText}>{T.visits.own(clinic.count)}</Txt>
-        </Pressable>
+        </Control>
       ) : null}
       {onSkip ? (
-        <Pressable testID="next-choice" accessibilityRole="button" accessibilityLabel={T.pult.nextChoice}
+        <Control testID="next-choice" accessibilityRole="button" accessibilityLabel={T.pult.nextChoice}
           style={[styles.abs, styles.skip, { top: L.waiting.y + 20 * s, height: L.waiting.h - 20 * s }]} onPress={onSkip}>
           <Txt style={styles.skipText}>{T.pult.nextChoice}</Txt>
-        </Pressable>
+        </Control>
       ) : null}
       {queue ? (
-        <Pressable
+        <Control
           style={[styles.abs, { left: 12, top: queueTop, width: W - 24, height: 44 }]}
-          onPress={() => { tick(); onQueue?.(); }}
+          onPress={() => { onQueue?.(); }}
           accessibilityRole="button"
           accessibilityLabel={[openQueue, queueText].join('. ')}
           testID="pult-queue"
@@ -329,10 +330,14 @@ export function PultScene({ width: W, height: H, map, clock, speed, line, source
       {panel ? <View style={[styles.abs, styles.scrim, { left: L.map.x, top: L.map.y, width: L.map.w, height: L.map.h }]} pointerEvents="none" /> : null}
       {panel ? <View style={[styles.abs, styles.panel, { left: L.map.x, top: L.map.y, width: L.map.w, height: L.map.h - OSM_LINE }]} pointerEvents="box-none">{panel}</View> : null}
       {assignment ? <View style={[styles.abs, box(L.waiting)]}>{assignment}</View> : null}
-      <Pressable style={[styles.abs, box(L.phone.tap)]} onPress={onPhone} {...hold('phone')} accessibilityRole="button" accessibilityLabel={[source, T.pult.phoneLabel(line)].filter(Boolean).join('. ')} testID="pult-phone" />
-      <Pressable style={[styles.abs, box(L.radio.tap)]} onPress={() => { tick(); onRadio(); }} {...hold('radio')} accessibilityRole="button" accessibilityLabel={T.pult.radioLabel(radioSays)} testID="pult-radio" />
-      <Pressable style={[styles.abs, { left: 0, top: L.bar.y, width: speedX - 10, height: L.bar.h }]} onPress={() => { tick(); onClock(); }} accessibilityRole="button" accessibilityLabel={T.pult.clockLabel(clockText)} testID="pult-clock" />
-      <Pressable style={[styles.abs, { left: speedX - 10, top: L.bar.y, width: width(bar, speedText) + 20, height: L.bar.h }]} onPress={() => { tick(); onSpeed(); }} accessibilityRole="button" accessibilityLabel={T.pult.speedLabel(speedText)} testID="pult-speed" />
+      <Control style={[styles.abs, box(L.phone.tap)]} feedback={false} onPress={onPhone} {...hold('phone')} accessibilityRole="button" accessibilityLabel={[source, T.pult.phoneLabel(line)].filter(Boolean).join('. ')} testID="pult-phone" />
+      <Control style={[styles.abs, box(L.radio.tap)]} onPress={() => { onRadio(); }} {...hold('radio')} accessibilityRole="button" accessibilityLabel={T.pult.radioLabel(radioSays)} testID="pult-radio" />
+      <Control style={[styles.abs, { left: 0, top: L.bar.y, width: speedX - 10, height: L.bar.h }]} feedback={paused ? 'enable' : 'disable'} onPress={onClock} accessibilityRole="button" accessibilityLabel={T.pult.clockLabel(clockText)} testID="pult-clock" />
+      <Control style={[styles.abs, { left: speedX - 10, top: L.bar.y, width: width(bar, speedText) + 20, height: L.bar.h }]} feedback={paused ? 'enable' : 'step'} onPress={onSpeed} accessibilityRole="button" accessibilityLabel={T.pult.speedLabel(speedText)} testID="pult-speed" />
+      <ChangeEdge value={speed} color={paused ? UI.amber : UI.green} style={{
+        left: speedX - 10, top: L.bar.y + 8 * s - 2, width: width(bar, speedText) + 20,
+        height: L.bar.h - 16 * s + 4, borderRadius: L.bar.h / 2,
+      }} />
     </View>
   );
 }

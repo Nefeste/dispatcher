@@ -41,7 +41,7 @@ export function DispatchPanel({ ctx, s, card, act, conditions }: {
         const text = w.send(crewNo(opt.crew), Math.ceil(opt.eta / 60000));
         const mark = opt.redirect ? T.crews.redirect : witness ? w.separate : w.assign;
         rows.push({ key: opt.crew, icon: 'van', text, mark, sub: kind, label: [mark, text, kind].join('. '),
-          testID: 'dispatch-send-' + i, onPress: () => act({ c: 'card', id, action: 'send', crew: opt.crew }) });
+          feedback: false, testID: 'dispatch-send-' + i, onPress: () => act({ c: 'card', id, action: 'send', crew: opt.crew }) });
       }
     }
   }

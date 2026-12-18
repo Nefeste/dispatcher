@@ -1,21 +1,20 @@
-// Звук и отклик (docs/08-game-design.md, §11; спецификация прототипа, §6): новый звонок — звонок телефона и короткий
-// отклик, строка бригады по рации — щелчок. Только на событие; выключается в настройках. Звуки — синтез своим кодом
-// (tools/sound/gen.ts). С премиум-отделкой — ещё касание кнопки, снятая трубка, «бригада послана», конец смены, звук
-// вставок и фон зала петлёй (setAmbience). Проигрыватель — expo-audio, по одному на звук; отклик — performAndroidHapticsAsync (Android
-// View.performHapticFeedback: следует системной настройке «Виброотклик»). Устройство — по образцу nardy:
-// src/ui/feedback.ts @ f0ee88a. Ничто здесь не бросает: без звука игра та же.
+// По образцу nardy: src/ui/feedback.ts @ f0ee88a. Синтез — tools/sound/gen.ts.
+// Один проигрыватель на сигнал. Системный отклик Android следует настройкам телефона.
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
-import type { Settings } from '../state/settings';
+import { mixer, type Cue, type Pulse } from './mixer';
 
-export type Cue = 'ring' | 'radio' | 'tap' | 'pickup' | 'send' | 'done' | 'depart' | 'idle' | 'scene';
+export type { Cue, KeySound } from './mixer';
 type Sound = Cue | 'hall';
 
 const FILES: Record<Sound, number> = {
   ring: require('../../assets/audio/ring.wav'),
   radio: require('../../assets/audio/radio.wav'),
   tap: require('../../assets/audio/tap.wav'),
+  step: require('../../assets/audio/step.wav'),
+  enable: require('../../assets/audio/enable.wav'),
+  disable: require('../../assets/audio/disable.wav'),
   pickup: require('../../assets/audio/pickup.wav'),
   send: require('../../assets/audio/send.wav'),
   done: require('../../assets/audio/done.wav'),
@@ -29,17 +28,8 @@ const HALL_VOLUME = 0.5;
 
 // в браузере — тишина: там игру только проверяют, а звук до первого касания браузер запрещает
 const native = Platform.OS !== 'web';
-let prefs: Pick<Settings, 'sound' | 'haptics'> = { sound: true, haptics: true };
 const players: Partial<Record<Sound, AudioPlayer | null>> = {};
-// фон зала должен звучать: идёт смена (пульт или разговор)
-let ambient = false;
 let moded = false;
-
-export function setFeedback(s: Pick<Settings, 'sound' | 'haptics'>): void {
-  prefs = { sound: s.sound, haptics: s.haptics };
-  // «Звук» выключили посреди смены — фон смолкает сразу; включили — возвращается
-  syncAmbience();
-}
 
 function player(c: Sound): AudioPlayer | null {
   if (players[c] !== undefined) return players[c] ?? null;
@@ -58,60 +48,54 @@ function player(c: Sound): AudioPlayer | null {
 
 /** Заранее завести проигрыватели: первый звонок смены не должен ждать файла. */
 export function preloadSounds(): void {
-  if (!native || !prefs.sound) return;
+  if (!native || !controls.audible()) return;
   player('ring');
   player('radio');
   player('tap');
+  player('pickup');
 }
 
-/** Фон оперативного отдела (docs/08-game-design.md, §11): тихая петля, пока идёт смена — на пульте и в разговоре.
- *  Не событие и не сигнал: ничего не торопит. Со «Звуком» выключенным молчит. */
-export function setAmbience(on: boolean): void {
-  ambient = on;
-  syncAmbience();
+function stop(sound: Sound) {
+  try { players[sound]?.pause(); } catch { /* проигрыватель уже закрыт */ }
 }
 
-function syncAmbience(): void {
-  if (!native) return;
-  const want = ambient && prefs.sound;
-  // нет нужды — проигрыватель не заводим
-  if (!want && players.hall === undefined) return;
-  const p = player('hall');
-  if (!p) return;
-  try {
-    if (want) {
+const H = Haptics.AndroidHaptics;
+const pulses: Record<Pulse, Haptics.AndroidHaptics> = {
+  tap: H.Keyboard_Tap, step: H.Clock_Tick, enable: H.Toggle_On, disable: H.Toggle_Off,
+  ring: H.Context_Click, pickup: H.Keyboard_Press, send: H.Confirm,
+};
+
+const controls = mixer({
+  play(sound) {
+    if (!native) return;
+    try {
+      const p = player(sound);
+      if (!p) return;
+      void p.seekTo(0).catch(() => {});
+      p.play();
+    } catch { /* смена продолжается и без звука */ }
+  },
+  stop,
+  silence() {
+    for (const sound of Object.keys(players) as Sound[]) stop(sound);
+  },
+  pulse(kind) {
+    if (Platform.OS !== 'android') return;
+    try {
+      void Haptics.performAndroidHapticsAsync(pulses[kind]).catch(() => {});
+    } catch { /* на устройстве нет такого отклика */ }
+  },
+  hall(on) {
+    if (!native) return;
+    if (!on) return stop('hall');
+    try {
+      const p = player('hall');
+      if (!p) return;
       p.loop = true;
       p.volume = HALL_VOLUME;
       p.play();
-    } else p.pause();
-  } catch {
-    // звук — не главное
-  }
-}
+    } catch { /* без фона */ }
+  },
+});
 
-/** Отклик на касание кнопки: тихий щелчок клавиши и короткий отклик телефона — каждый по своей настройке. */
-export function tick(): void {
-  if (!native) return;
-  cue('tap');
-  if (prefs.haptics && Platform.OS === 'android') {
-    Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Keyboard_Tap).catch(() => {});
-  }
-}
-
-export function cue(what: Cue): void {
-  if (!native) return;
-  if (prefs.sound) {
-    const p = player(what);
-    try {
-      if (p) {
-        void p.seekTo(0).catch(() => {});
-        p.play();
-      }
-    } catch {
-      // звук — не главное
-    }
-  }
-  if (prefs.haptics && what === 'ring' && Platform.OS === 'android') {
-    Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Context_Click).catch(() => {});
-  }
-}
+export const { cue, setAmbience, setFeedback } = controls;

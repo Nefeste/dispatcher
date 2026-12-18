@@ -3,18 +3,18 @@
 // укладка; за окном — двор подстанции с машинами. Skia пишет на листы то, что меняется: строки письма, табель следующей
 // смены, фонд на наклейке журнала, бирку укладки. Касание предмета — прозрачная область над кадром с подписью для
 // чтения с экрана; что по касанию открыть — решает экран (src/screens/StationScreen.tsx).
+import { Control } from '../../ui/Control';
 import { Onest_400Regular } from '@expo-google-fonts/onest/400Regular';
 import { Onest_600SemiBold } from '@expo-google-fonts/onest/600SemiBold';
 import { Canvas, Group, Image, LinearGradient, Rect, Skia, Text as SkText, type SkFont, vec } from '@shopify/react-native-skia';
 import { useSkiaFont, useSkiaImage } from '../../ui/skiaAssets';
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { T } from '../../i18n';
 import type { StationView } from '../../state/stationView';
 import { C } from '../../ui/theme';
 import { ActionIcon } from '../../ui/ActionIcon';
 import { Txt } from '../../ui/kit';
-import { tick } from '../../audio/feedback';
 import { GLASS, SCENE, UI } from '../palette';
 import { type Quad, quadMatrix } from '../pult/layout';
 import { ITEMS, SHEET, type StationItem, stationLayout } from './layout';
@@ -95,9 +95,9 @@ export function StationScene({ width: W, height: H, view, onItem }: StationScene
         </Canvas>
       </View>
       {ITEMS.map(it => (
-        <Pressable
+        <Control
           key={it}
-          onPress={() => { tick(); onItem(it); }}
+          onPress={() => { onItem(it); }}
           accessibilityRole="button"
           accessibilityLabel={labels[it]}
           testID={`station-${it}`}
@@ -112,7 +112,7 @@ export function StationScene({ width: W, height: H, view, onItem }: StationScene
               <View style={styles.stem} />
             </>
           )}
-        </Pressable>
+        </Control>
       ))}
     </View>
   );

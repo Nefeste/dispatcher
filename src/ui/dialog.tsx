@@ -36,7 +36,7 @@ export function Dialog({ spec, onClose }: { spec: DialogSpec | null; onClose: ()
   return (
     <Modal visible transparent animationType={less ? 'none' : 'fade'} onRequestClose={close}>
       <SafeAreaProvider>
-        <Pressable style={styles.backdrop} onPress={close} accessible={false} testID="dialog-outside" />
+        <Pressable android_disableSound style={styles.backdrop} onPress={close} accessible={false} testID="dialog-outside" />
         <SafeAreaView style={styles.center} pointerEvents="box-none">
           <View style={styles.box} accessibilityViewIsModal testID="dialog">
             <ScrollView style={styles.scroll} contentContainerStyle={styles.body} testID="dialog-scroll" persistentScrollbar>

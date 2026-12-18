@@ -1,8 +1,9 @@
 // Сцена «Пульт» как экран (ADR 0009; части П3, П5): живая карта района, бригады едут по улицам, часы смены идут
 // (src/state/session.ts) — касание часов — пауза, касание скорости — ×1, ×2, ×4. Телефон принимает звонок, который
 // ждёт дольше всех; касание вызова, ждущего бригаду, — выбор бригады; доклад бригады — выбор больницы.
+import { Control } from '../ui/Control';
 import React, { useEffect, useState } from 'react';
-import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { activeCard, incoming } from '../engine/cards';
 import { eventView } from '../state/eventView';
@@ -193,7 +194,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           eta: T.report.eta(c.minutes),
           label: T.ask.label(c.no, c.minutes),
           onPress: () => { command({ c: 'second', call: a.call, crew: c.id }); },
-          testID: `ask-crew-${i}`,
+          feedback: false, testID: `ask-crew-${i}`,
         }))}
         actions={[{ label: T.ask.own, onPress: () => { command({ c: 'second', call: a.call }); }, testID: 'ask-own' }]}
       />
@@ -218,7 +219,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
           eta: T.report.eta(c.minutes),
           label: T.snag.label(c.no, c.kind, c.minutes),
           onPress: () => { command({ c: 'snag', call: a.call, act: 'send', crew: c.id }); },
-          testID: `snag-crew-${i}`,
+          feedback: false, testID: `snag-crew-${i}`,
         }))}
         actions={[
           ...(kind === 'victim' ? [] : [{ label: T.snag.phone[kind], onPress: () => { command({ c: 'snag', call: a.call, act: 'phone' }); }, testID: 'snag-phone' }]),
@@ -303,7 +304,7 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
             mark: o.redirect ? T.crews.redirect : undefined,
             label: T.crews.label(crewNo(o.crew), kind, min, o.redirect),
             onPress: () => send(o.crew),
-            testID: `crews-${i}`,
+            feedback: false, testID: `crews-${i}`,
           };
         })}
         actions={[
@@ -414,9 +415,9 @@ export function PultScreen({ onBack, onCall, onEnd }: { onBack: () => void; onCa
         />
       ) : null}
       {size && !panel && (!assignment || event?.active) && banner ? <HintBar text={banner} testID={conditions.length ? 'shift-conditions' : 'hint'} top={pultLayout(size.w, size.h, textScale()).map.y + 8} /> : null}
-      <Pressable style={styles.back} onPress={onBack} accessibilityRole="button" testID="map-back">
+      <Control style={styles.back} onPress={onBack} accessibilityRole="button" testID="map-back">
         <Txt style={styles.backText}>{`‹ ${T.common.back}`}</Txt>
-      </Pressable>
+      </Control>
       {/* вставка на месте — поверх всего пульта, «Назад» тоже под ней: касание пропускает ролик */}
       {scene ? (
         <View style={StyleSheet.absoluteFill}>

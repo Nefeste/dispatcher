@@ -11,12 +11,12 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const RATE = 22050;
-export type SoundId = 'ring' | 'radio' | 'tap' | 'pickup' | 'send' | 'done' | 'depart' | 'idle' | 'scene' | 'hall';
-export const SOUND_IDS: SoundId[] = ['ring', 'radio', 'tap', 'pickup', 'send', 'done', 'depart', 'idle', 'scene', 'hall'];
+export type SoundId = 'ring' | 'radio' | 'tap' | 'step' | 'enable' | 'disable' | 'pickup' | 'send' | 'done' | 'depart' | 'idle' | 'scene' | 'hall';
+export const SOUND_IDS: SoundId[] = ['ring', 'radio', 'tap', 'step', 'enable', 'disable', 'pickup', 'send', 'done', 'depart', 'idle', 'scene', 'hall'];
 /** Пик громкости: звонок — громче, рация — тише и короче; касание и фон зала — едва слышны. */
-export const PEAK: Record<SoundId, number> = { ring: 0.6, radio: 0.45, tap: 0.16, pickup: 0.3, send: 0.32, done: 0.38, depart: 0.4, idle: 0.3, scene: 0.26, hall: 0.2 };
+export const PEAK: Record<SoundId, number> = { ring: 0.6, radio: 0.45, tap: 0.16, step: 0.13, enable: 0.18, disable: 0.18, pickup: 0.3, send: 0.32, done: 0.38, depart: 0.4, idle: 0.3, scene: 0.26, hall: 0.2 };
 /** Наибольшая длина, с (tools/test/sound.test.ts). Фон зала — петля: конец сходится с началом. */
-export const MAX_SECONDS: Record<SoundId, number> = { ring: 1.5, radio: 0.2, tap: 0.06, pickup: 0.3, send: 0.4, done: 1.8, depart: 4.6, idle: 3.1, scene: 3.1, hall: 8.01 };
+export const MAX_SECONDS: Record<SoundId, number> = { ring: 1.5, radio: 0.2, tap: 0.06, step: 0.05, enable: 0.12, disable: 0.12, pickup: 0.3, send: 0.4, done: 1.8, depart: 4.6, idle: 3.1, scene: 3.1, hall: 8.01 };
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -100,6 +100,29 @@ function tap(): Float32Array {
   for (let i = 0; i < out.length; i++) {
     const t = i / RATE;
     out[i] = (n[i] * 0.8 + 0.5 * Math.sin(2 * Math.PI * 320 * t)) * Math.exp(-t / 0.008) * env(t, len, 0.001);
+  }
+  return out;
+}
+
+/** Регулятор проходит одну насечку. У тумблера за ней слышен упор, выше при включении. */
+function detent(on?: boolean): Float32Array {
+  const step = on === undefined;
+  const out = new Float32Array(Math.floor((step ? 0.042 : 0.105) * RATE));
+  const noise = band(rng(19), out.length, 0.48, 0.77);
+  const strike = (at: number, hz: number, gain: number, decay: number) => {
+    const start = Math.floor(at * RATE);
+    for (let i = start; i < out.length; i++) {
+      const t = (i - start) / RATE;
+      const phase = 2 * Math.PI * hz * t;
+      const body = Math.sin(phase) + 0.26 * Math.sin(2.13 * phase);
+      const edge = env(t, (out.length - 1 - start) / RATE, 0.0015);
+      out[i] += gain * edge * (body * Math.exp(-t / decay) + 1.25 * noise[i] * Math.exp(-t / 0.004));
+    }
+  };
+  if (step) strike(0, 680, 1, 0.006);
+  else {
+    strike(0, on ? 380 : 620, 0.58, 0.007);
+    strike(0.032, on ? 620 : 380, 1, 0.012);
   }
   return out;
 }
@@ -254,7 +277,7 @@ function hall(): Float32Array {
   return out;
 }
 
-const SYNTH: Record<SoundId, () => Float32Array> = { ring, radio, tap, pickup, send, done, depart, idle, scene, hall };
+const SYNTH: Record<SoundId, () => Float32Array> = { ring, radio, tap, step: () => detent(), enable: () => detent(true), disable: () => detent(false), pickup, send, done, depart, idle, scene, hall };
 
 export function synth(id: SoundId): Float32Array {
   return SYNTH[id]();

@@ -1,8 +1,9 @@
 // Выбор смены (docs/08-game-design.md, §8, §10; срез, docs/specs/2026-11-vertical-slice.md, часть С1): по неделям
 // (путь к 1.0, В2а) — семь смен по порядку; у пройденной — лучший итог; следующая открывается, когда пройдена
 // предыдущая — с любым итогом; следующая неделя — когда у каждой смены предыдущей есть итог.
+import { Control } from '../ui/Control';
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { Town } from './Town';
 import { T } from '../i18n';
 import { type Best, readBest } from '../state/progress';
@@ -193,7 +194,7 @@ function LevelPicker({ level, expert, locked, busy, onChange, testID }: { level:
   const text = T.level.label(T.level.name[level]);
   return (
     <View style={styles.level}>
-      <Row disabled={locked || busy} label={locked ? text : T.free.nextOption(text)} onPress={() => onChange(choices[(choices.indexOf(level) + 1) % choices.length])} style={styles.option} testID={testID}>
+      <Row feedback="step" disabled={locked || busy} label={locked ? text : T.free.nextOption(text)} onPress={() => onChange(choices[(choices.indexOf(level) + 1) % choices.length])} style={styles.option} testID={testID}>
         <View style={styles.bars}>
           {LEVELS.map((l, i) => <View key={l} style={[styles.bar, { height: 6 + i * 5 }, i <= LEVELS.indexOf(level) && styles.completed]} />)}
         </View>
@@ -211,12 +212,12 @@ function Step({ text, onLess, onMore, testID }: { text: string; onLess: () => vo
   return (
     <View style={styles.step}>
       <Txt style={styles.stepText} testID={testID}>{text}</Txt>
-      <Pressable onPress={onLess} accessibilityRole="button" accessibilityLabel={T.free.less(text)} testID={`${testID}-less`} style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+      <Control feedback="step" onPress={onLess} accessibilityRole="button" accessibilityLabel={T.free.less(text)} testID={`${testID}-less`} style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
         <Txt style={styles.stepSign}>−</Txt>
-      </Pressable>
-      <Pressable onPress={onMore} accessibilityRole="button" accessibilityLabel={T.free.more(text)} testID={`${testID}-more`} style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+      </Control>
+      <Control feedback="step" onPress={onMore} accessibilityRole="button" accessibilityLabel={T.free.more(text)} testID={`${testID}-more`} style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
         <Txt style={styles.stepSign}>+</Txt>
-      </Pressable>
+      </Control>
     </View>
   );
 }
@@ -242,14 +243,14 @@ function FreeCard({ open, expert, active, best, onPick }: { open: boolean; exper
         <>
           <Row
             label={T.free.nextOption(districtText)}
-            onPress={() => set({ district: FREE.districts[(FREE.districts.indexOf(district) + 1) % FREE.districts.length] })}
+            feedback="step" onPress={() => set({ district: FREE.districts[(FREE.districts.indexOf(district) + 1) % FREE.districts.length] })}
             style={styles.option} testID="free-district">
             <Txt style={styles.stepText}>{districtText}</Txt>
             <ActionIcon name="again" size={19} color={UI.green} />
           </Row>
           <Row
             label={T.free.nextOption(roadText)}
-            onPress={() => set({ weather: FREE.weather[(FREE.weather.indexOf(c.weather) + 1) % FREE.weather.length] })}
+            feedback="step" onPress={() => set({ weather: FREE.weather[(FREE.weather.indexOf(c.weather) + 1) % FREE.weather.length] })}
             style={styles.option} testID="free-weather">
             <Txt style={styles.stepText}>{roadText}</Txt>
             <ActionIcon name="again" size={19} color={UI.green} />

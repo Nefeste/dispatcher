@@ -341,7 +341,7 @@ export function closeShift(): void {
 }
 
 /** Отклик на извещения: звонок телефона, щелчок рации (src/audio/feedback.ts подставляет App). */
-type CueFn = (what: 'ring' | 'radio') => void;
+type CueFn = (what: 'ring' | 'radio' | 'send') => void;
 let cueFn: CueFn = () => {};
 export function setCue(f: CueFn): void {
   cueFn = f;
@@ -417,6 +417,9 @@ export function command(cmd: Command): Refusal | null {
   const why = apply(x.ctx, x.s, cmd);
   if (why) return why;
   x.log.push({ t, cmd });
+  // Все пути назначения, включая очередь и запрос второй машины. При воспроизведении журнала молчим.
+  if (cmd.c === 'send' || (cmd.c === 'card' && cmd.action === 'send') ||
+      (cmd.c === 'second' && cmd.crew) || (cmd.c === 'snag' && cmd.act === 'send')) cueFn('send');
   save();
   after(x, rev);
   // автопауза держит мир, пока звонок и доклад не решены; решены — часы идут дальше с прежней скоростью

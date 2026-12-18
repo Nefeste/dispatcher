@@ -1,5 +1,6 @@
+import { Control } from '../../ui/Control';
 import React from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { T } from '../../i18n';
 import { ActionIcon } from '../../ui/ActionIcon';
 import { useTextScale } from '../../ui/textScale';
@@ -35,10 +36,10 @@ export function Assignment(p: Props) {
   const wait = t.wait(p.seconds);
   const eta = t.eta(p.minutes);
   const action = (label: string, id: string, press?: () => void) => (
-    <Pressable accessibilityRole="button" testID={id} disabled={!press} onPress={press}
+    <Control accessibilityRole="button" testID={id} disabled={!press} onPress={press}
       accessibilityLabel={label} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
       <Txt style={[styles.linkText, !press && styles.dim]}>{label}</Txt>
-    </Pressable>
+    </Control>
   );
   return (
     <View style={styles.sheet} testID="crews">
@@ -59,12 +60,12 @@ export function Assignment(p: Props) {
         <Txt numberOfLines={1} style={styles.kind}>{p.kind}</Txt>
         <Txt style={styles.number}>{eta}</Txt>
       </View>
-      <Pressable testID="crews-0" accessibilityRole="button" onPress={p.send}
+      <Control feedback={false} testID="crews-0" accessibilityRole="button" onPress={p.send}
         accessibilityLabel={[t.send(n), title, urgency, p.address, p.kind, eta].join('. ')}
         style={({ pressed }) => [styles.send, pressed && styles.pressed]}>
         <ActionIcon name="van" size={24} />
         <Txt style={styles.cta}>{t.send(n)}</Txt>
-      </Pressable>
+      </Control>
       <View style={styles.row}>
         {action(t.close, 'crews-close', p.close)}
         {p.dial || p.busy ? action(p.busy ? t.busy : T.crews.dial, p.dial ? 'crews-dial' : 'crews-busy', p.dial) : null}
