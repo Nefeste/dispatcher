@@ -1,6 +1,6 @@
 # Состояние «Диспетчера 03»
 
-**Версия:** 1.0.9 — [визуальная проверка смены](docs/reports/visual-109.md), `versionCode 48`. [Порядок сборки и загрузки](store/README.md#первая-версия-в-rustore).
+**Версия:** 1.0.9 — [визуальная проверка смены](docs/reports/visual-109.md), `versionCode 48`. [Подписанный APK](https://github.com/Nefeste/dispatcher/releases/tag/v1.0.9) · [Первая публикация в RuStore](store/README.md#первая-версия-в-rustore).
 **Этап:** 3 — [путь к 1.0](docs/specs/2026-11-v1.md). 15.12.2026 проверены [56 смен с продолжением](docs/reports/rc-051.md#две-недели-на-каждом-уровне).
 
 [В 0.49.0](docs/reports/workplace-049.md) обновлены рабочее место и кварталы. [В 0.48.0](docs/reports/dispatch-048.md) добавлен путь из очереди. Проверены адреса, повторы и [темп 14 смен](docs/reports/pace-048.md).
@@ -26,5 +26,5 @@
 - [#89](https://github.com/Nefeste/dispatcher/issues/89) — название принято. [#86](https://github.com/Nefeste/dispatcher/issues/86) — товар и переменная созданы. Сумму сверить по [анкете](store/forms.md) при тесте 1.0.
 - Подтвердить [возраст и ссылки RuStore и VK Видео](https://github.com/Nefeste/dispatcher/issues/110). По [решению #90](https://github.com/Nefeste/dispatcher/issues/90) покупка доступна после первой недели.
 - [Обе карты опубликованы](https://gornitsa.games/dispatcher/maps.html). До закрытия подтвердить [доступ сайта](https://github.com/Nefeste/dispatcher/issues/114). Проверки на устройстве собраны в [#112](https://github.com/Nefeste/dispatcher/issues/112).
-- После модерации тестовой 1.0 и до публикации — [проверка оплаты и восстановления](docs/specs/2026-12-purchase.md#проверка-на-телефоне).
+- После модерации 1.0.9 и до публикации — [проверка оплаты и восстановления](docs/specs/2026-12-purchase.md#проверка-на-телефоне).
 - Для автослияния — проверить настройку `AUTOMERGE_TOKEN` в репозитории.
