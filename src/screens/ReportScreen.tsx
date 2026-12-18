@@ -9,12 +9,15 @@ import { buildReport } from '../state/report';
 import { session } from '../state/session';
 import { GLASS, UI } from '../scenes/palette';
 import { FONTS } from '../ui/fonts';
-import { Button, Overline, Screen, Txt } from '../ui/kit';
+import { useTextScale } from '../ui/textScale';
+import { ActionIcon } from '../ui/ActionIcon';
+import { Button, Card, Overline, Screen, Txt } from '../ui/kit';
 import { G, R, S } from '../ui/theme';
 import { APP_BUILD, APP_VERSION } from '../version';
 
 /** Почта поддержки студии (устав, `08-publishing.md`, «Постоянное»): переменная сборки `CONTACT_EMAIL` или она же. */
 const EMAIL = process.env.EXPO_PUBLIC_CONTACT_EMAIL || 'support@gornitsa.games';
+const MAX_DESCRIPTION = 600;
 /** Предел адреса `mailto:`: кириллица в адресе — шесть знаков на букву; длиннее — сразу «Поделиться». */
 const MAILTO_MAX = 16000;
 const WEB = Platform.OS === 'web';
@@ -42,6 +45,7 @@ export function ReportScreen({ from, onBack }: { from: string; onBack: () => voi
     void readCrashlog().then(l => { if (alive) setLog(l); });
     return () => { alive = false; };
   }, []);
+  const scale = useTextScale();
   const W = T.bugReport;
   const text = buildReport({ what, version: APP_VERSION, build: APP_BUILD, device: deviceLine(), screen: from, shift: shiftLine(), log, labels: W.labels });
 
@@ -57,28 +61,38 @@ export function ReportScreen({ from, onBack }: { from: string; onBack: () => voi
   return (
     <Screen
       title={W.title}
-      lead={WEB ? W.noteWeb(EMAIL) : W.note}
       scrollID="report"
       footer={
         <View style={styles.footer}>
           <View style={styles.half}><Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="report-back" /></View>
-          {WEB ? null : <View style={styles.half}><Button label={W.send} onPress={() => void send()} testID="report-send" /></View>}
+          {WEB ? null : <View style={styles.half}><Button icon="mail" label={W.send} onPress={() => void send()} testID="report-send" /></View>}
         </View>
       }>
-      <Overline>{W.what}</Overline>
+      <Card style={styles.notice}>
+        <ActionIcon name="mail" color={UI.green} size={22} />
+        <Txt dim style={styles.half}>{WEB ? W.noteWeb(EMAIL) : W.note}</Txt>
+      </Card>
+      <View style={styles.line}>
+        <View style={styles.half}><Overline color={UI.amber}>{W.what}</Overline></View>
+        <Txt dim testID="report-length">{W.length(what.length, MAX_DESCRIPTION)}</Txt>
+      </View>
       <TextInput
         value={what}
-        onChangeText={t => setWhat(t.slice(0, 600))}
+        maxLength={MAX_DESCRIPTION}
+        onChangeText={setWhat}
         placeholder={W.whatPlaceholder}
         placeholderTextColor={UI.dim}
         multiline
         accessibilityLabel={W.what}
         testID="report-what"
-        style={styles.input}
+        style={[styles.input, { fontSize: Math.round(S.body * scale), minHeight: Math.round(104 * scale) }]}
       />
-      <Overline>{W.preview}</Overline>
+      <View style={styles.line}>
+        <ActionIcon name="clipboard" color={UI.amber} size={20} />
+        <View style={styles.half}><Overline color={UI.amber}>{W.preview}</Overline></View>
+      </View>
       <View style={styles.preview}>
-        <Txt dim testID="report-text">{text}</Txt>
+        <Txt dim selectable testID="report-text">{text}</Txt>
       </View>
       {done ? <Txt dim testID="report-done">{done}</Txt> : null}
     </Screen>
@@ -86,7 +100,9 @@ export function ReportScreen({ from, onBack }: { from: string; onBack: () => voi
 }
 
 const styles = StyleSheet.create({
-  input: { minHeight: 88, borderWidth: 1, borderColor: UI.line, borderRadius: R.card, backgroundColor: UI.bg, padding: 12, fontSize: S.body, color: UI.text, textAlignVertical: 'top', fontFamily: FONTS.body },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: G.m, borderTopColor: GLASS.edge },
+  line: { flexDirection: 'row', alignItems: 'center', gap: G.s },
+  input: { borderWidth: 1, borderColor: UI.line, borderRadius: R.card, backgroundColor: UI.bg, padding: 12, color: UI.text, textAlignVertical: 'top', fontFamily: FONTS.body },
   preview: { borderWidth: 1, borderColor: UI.line, borderRadius: R.card, backgroundColor: GLASS.panel, padding: 12 },
   footer: { flexDirection: 'row', gap: G.m },
   half: { flex: 1 },

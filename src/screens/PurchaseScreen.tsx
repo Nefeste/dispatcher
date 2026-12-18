@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+import { GLASS, UI } from '../scenes/palette';
+import { ActionIcon } from '../ui/ActionIcon';
 import { freeOpen } from '../state/free';
 import { readBest } from '../state/progress';
 import { T } from '../i18n';
 import { buyCampaign, campaignPrice, needsAccessSave, purchaseEnabled, restoreCampaign, type PurchaseStatus } from '../money';
-import { Button, Screen, Txt } from '../ui/kit';
+import { Button, Card, Screen, Txt } from '../ui/kit';
 
 export function PurchaseScreen({ onOpen, onBack }: { onOpen: (eligible: boolean) => void; onBack: () => void }) {
   const [price, setPrice] = useState<string | null>(null);
@@ -53,19 +56,45 @@ export function PurchaseScreen({ onOpen, onBack }: { onOpen: (eligible: boolean)
   const status = busy ? P.wait : retrySave ? P.status.localError : notice ? P.status[notice]
     : checking ? P.checking : eligible && !price ? P.noPrice : null;
   return (
-    <Screen title={P.title} lead={P.lead} testID="purchase"
+    <Screen title={P.title} scrollID="purchase-scroll" testID="purchase"
       footer={<Button icon="back" label={T.common.back} kind="ghost" onPress={onBack} testID="purchase-back" />}>
-      <Txt dim>{P.once}</Txt>
-      {eligible === false ? <Txt testID="purchase-condition">{P.needWeek}</Txt> : null}
-      <Txt dim>{P.migration}</Txt>
-      {status ? <Txt dim testID="purchase-status">{status}</Txt> : null}
+      <Card style={styles.cover}>
+        <View style={styles.winter} testID="purchase-cover">
+          <Image source={require('../../assets/controls/road-winter.png')} accessible={false} fadeDuration={0} style={styles.panorama} />
+        </View>
+        <View style={styles.details}>
+          <Txt>{P.lead}</Txt>
+          <View style={styles.line}>
+            <ActionIcon name="check" color={UI.green} size={20} />
+            <Txt dim style={styles.once}>{P.once}</Txt>
+          </View>
+        </View>
+      </Card>
+      {eligible === false ? (
+        <Card style={styles.line}>
+          <ActionIcon name="calendar" size={22} color={UI.amber} />
+          <Txt style={styles.condition} testID="purchase-condition">{P.needWeek}</Txt>
+        </Card>
+      ) : null}
+      {status ? <Card accent={UI.amber}><Txt testID="purchase-status">{status}</Txt></Card> : null}
       {eligible && !retrySave && !checking ? (
         price ? <Button label={P.buy(price)} disabled={busy}
           onPress={() => void act(() => buyCampaign(price, () => alive.current))} testID="purchase-buy" />
-          : <Button label={P.refresh} disabled={busy} onPress={() => void refresh()} testID="purchase-refresh" />
+          : <Button icon="again" label={P.refresh} disabled={busy} onPress={() => void refresh()} testID="purchase-refresh" />
       ) : null}
-      <Button label={retrySave ? P.saving : P.restore} kind={retrySave ? 'primary' : 'ghost'}
+      <Txt dim>{P.migration}</Txt>
+      <Button icon="again" label={retrySave ? P.saving : P.restore} kind={retrySave ? 'primary' : 'ghost'}
         disabled={eligible === null || !purchaseEnabled || busy} onPress={() => void act(restoreCampaign)} testID="purchase-restore" />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  cover: { padding: 0, overflow: 'hidden', gap: 0, borderTopColor: GLASS.edge },
+  winter: { width: '100%', aspectRatio: 3.6, overflow: 'hidden' },
+  panorama: { width: '100%', height: '100%', resizeMode: 'cover' },
+  details: { gap: 10, padding: 14 },
+  line: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  once: { flex: 1, color: UI.green },
+  condition: { flex: 1, fontSize: 15, lineHeight: 21 },
+});

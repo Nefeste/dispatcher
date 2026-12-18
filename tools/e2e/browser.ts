@@ -805,7 +805,7 @@ try {
   // смены, пульт (свободная смена продолжается), настройки; вернуть обычный
   for (const step of ['крупнее', 'крупный', 'обычный']) {
     await page.getByTestId('title-settings').click();
-    await page.getByTestId('settings-textSize').click();
+    await page.getByTestId('settings-size-' + T.settings.textSize.steps.findIndex(s => s === step)).click();
     await see(page, 'settings-textSize', step);
     if (step === 'обычный') { await page.getByTestId('settings-back').click(); break; }
     await snap(page, `text-${step}-settings`);
