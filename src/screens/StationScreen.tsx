@@ -40,6 +40,7 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
     const title = d.d === 'resus' ? S.confirm.resus(no(d.crew)) : d.d === 'crew' ? S.confirm.crew(c.base ?? '') : d.d === 'kits' ? S.confirm.kits(d.crews.map(no))
       : d.d === 'plus' ? S.confirm.plus(no(d.crew)) : S.confirm.stock(c.base ?? '');
     setDialog({
+      context: 'station',
       title,
       text: S.confirm.text(c.price, view.left - 1),
       actions: [{ label: S.confirm.yes, onPress: () => void decideAndSave(c.d, week).then(refresh) }],

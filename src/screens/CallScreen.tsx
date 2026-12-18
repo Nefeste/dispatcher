@@ -41,6 +41,7 @@ export function CallScreen({ onDone, onSent }: { onDone: () => void; onSent: () 
           onForm={kind => {
             if (kind === 'none') {
               setDialog({
+                context: 'call',
                 title: T.call.noneAsk,
                 text: T.call.noneText,
                 actions: [{ label: T.call.noneYes, onPress: () => { if (!command({ c: 'form', form: 'none' })) onDone(); } }],
@@ -60,6 +61,7 @@ export function CallScreen({ onDone, onSent }: { onDone: () => void; onSent: () 
             const pass = () => { if (!command({ c: 'pass', call: view.id })) onDone(); };
             if (!view.passThreat) return pass();
             setDialog({
+              context: 'call',
               title: T.crews.passThreat, text: T.crews.passWarning,
               actions: [{ label: T.crews.passAnyway, onPress: pass }],
               cancel: T.common.cancel,

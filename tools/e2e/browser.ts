@@ -763,7 +763,8 @@ try {
   await page.getByTestId('week-end-open').click();
   await see(page, 'week-end', 'Неделя пройдена');
   await see(page, 'week-end-7', 'Суббота, ночь');
-  await see(page, 'week-end-total', 'За неделю');
+  await see(page, 'week-end-total', 'Экстренные с доездом до 20 минут');
+  if (!(await page.getByTestId('week-score').getAttribute('aria-label'))?.includes('За неделю')) throw new Error('Итог недели недоступен диктору');
   await see(page, 'week-end-station', 'Фонд в конце недели');
   await snap(page, 'week-end');
   const weekShot = page.waitForEvent('download', { timeout: 15000 });

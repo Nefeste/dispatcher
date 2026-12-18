@@ -152,7 +152,7 @@ export default function App() {
         const choices = runs.active.filter(r => allowWeek(weekOfShift(r.setup)));
         if (!choices.length) { offerCampaign(); return; }
         if (choices.length === 1) { begin(choices[0], true); return; }
-        setDialog({ title: T.save.choose, actions: choices.map(r => ({ label: runName(r), onPress: () => begin(r, true) })) });
+        setDialog({ context: 'save', title: T.save.choose, actions: choices.map(r => ({ label: runName(r), onPress: () => begin(r, true) })) });
         return;
       }
       const of = weekOfShift(id);
@@ -161,13 +161,14 @@ export default function App() {
       const plan = enterRun(runs, target, campaign);
       if (plan.kind === 'offer') { offerCampaign(); return; }
       if (plan.kind === 'unknown') {
-        setDialog({ title: T.save.unknown, text: T.save.preserved, actions: [], cancel: T.common.back });
+        setDialog({ context: 'save', title: T.save.unknown, text: T.save.preserved, actions: [], cancel: T.common.back });
         return;
       }
       if (plan.kind === 'replace' || plan.kind === 'expert') {
         const { saved } = plan;
         const locked = plan.kind === 'expert';
         setDialog({
+          context: 'save',
           title: locked ? T.level.expertContinue : T.save.replace,
           text: locked ? runName(saved) : T.save.warn(runName(saved)),
           actions: [
@@ -193,7 +194,7 @@ export default function App() {
         resuming.current = false;
         departed.current = true;
         const x = await resumeShift(settings.current.autopause, { setup: picked, level: freeLevel }).catch(() => null);
-        if (!x) setDialog({ title: T.save.unknown, text: T.save.preserved, actions: [], cancel: T.common.back });
+        if (!x) setDialog({ context: 'save', title: T.save.unknown, text: T.save.preserved, actions: [], cancel: T.common.back });
         setScreen(x ? 'map' : 'title');
         return;
       }
@@ -246,7 +247,7 @@ export default function App() {
       <SafeAreaView style={styles.root}>
         <StatusBar style="light" />
         <View style={styles.root}>
-          <Dialog spec={blocked ? { title: T.save.blocked, text: T.save.error, actions: [], cancel: T.save.retry } : dialog}
+          <Dialog spec={blocked ? { context: 'save', title: T.save.blocked, text: T.save.error, actions: [], cancel: T.save.retry } : dialog}
             onClose={() => blocked ? retryStorage() : setDialog(null)} />
           {ready && (fontsReady || fontsError) ? (
             <ErrorBoundary key={screen} onHome={() => { crashProbe = false; setScreen('title'); }} onReport={() => { crashProbe = false; setReportFrom(screen); setScreen('report'); }}>
