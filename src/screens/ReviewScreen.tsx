@@ -22,7 +22,8 @@ import { softOutcome, useSession } from '../state/session';
 import { saveImage } from '../ui/saveImage';
 import { ActionIcon, type ActionName } from '../ui/ActionIcon';
 import { useTextScale } from '../ui/textScale';
-import { DESK, FORM, GLASS, UI } from '../scenes/palette';
+import { FormMark } from '../ui/FormMark';
+import { DESK, GLASS, UI } from '../scenes/palette';
 import { ArrivalScore } from '../ui/ArrivalScore';
 import { useCountUp } from '../ui/anim';
 import { Button, Card, Overline, Row, Screen, Txt } from '../ui/kit';
@@ -30,16 +31,6 @@ import { G, S } from '../ui/theme';
 
 /** Какой смене уже сыграли «смена окончена». */
 let chimed: string | null = null;
-
-/** Буква формы в кружке: цвет и буква — цвет не единственный знак. */
-function FormMark({ form }: { form: ReviewRow['decided'] }) {
-  const color = form === 'emergency' ? FORM.emergency : form === 'urgent' ? FORM.urgent : UI.dim;
-  return (
-    <View style={[styles.form, { borderColor: color }]}>
-      <Txt style={[styles.formText, { color }]}>{form ? T.review.form[form] : '·'}</Txt>
-    </View>
-  );
-}
 
 function CallRow({ r, onPress }: { r: ReviewRow; onPress: () => void }) {
   const late = T.review.late(r.late);
@@ -225,8 +216,6 @@ const styles = StyleSheet.create({
   rowHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: G.s },
   rowNo: { fontSize: S.small, fontWeight: '600', flexGrow: 1 },
   forms: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 4, backgroundColor: UI.bg, borderRadius: 16 },
-  form: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  formText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   arrow: { fontSize: 13, lineHeight: 16 },
   late: { fontSize: S.small, color: UI.green, minWidth: 64, textAlign: 'right' },
   lateBad: { fontSize: S.small, color: UI.red, fontWeight: '600', minWidth: 64, textAlign: 'right' },

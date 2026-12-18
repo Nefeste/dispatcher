@@ -68,6 +68,7 @@ export function WeekScreen({ campaign, onOffer, onPick, onBack, onWeekEnd, onSta
     }
   };
   const askReset = (week: string) => setDialog({
+    context: 'reset',
     title: T.weekEnd.againAsk,
     text: T.weekEnd.againText,
     actions: [{ label: T.weekEnd.againYes, onPress: () => void update(week, async () => {

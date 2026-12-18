@@ -18,11 +18,11 @@ interface Props {
 
 export function ArrivalScore({ inNorm, all, label, week, children }: Props) {
   const n = useCountUp(inNorm);
-  const caption = !all ? T.end.noEmergency : week ? label : T.end.heroLabel;
+  const caption = !all ? T.end.noEmergency : week ? T.weekEnd.heroLabel : T.end.heroLabel;
   const color = inNorm === all ? UI.green : UI.amber;
   return (
     <View style={styles.card}>
-      <View accessible accessibilityLabel={all ? label : caption} testID={week ? undefined : 'end-emergency'} style={styles.hero}>
+      <View accessible accessibilityLabel={all ? label : caption} testID={week ? 'week-score' : 'end-emergency'} style={styles.hero}>
         {all > 0 ? (
           <View style={styles.line}>
             <View style={styles.numbers}>
