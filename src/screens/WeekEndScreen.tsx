@@ -6,7 +6,7 @@ import { Onest_500Medium } from '@expo-google-fonts/onest/500Medium';
 
 import { useSkiaFont } from '../ui/skiaAssets';
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { DB } from '../content/generated/db';
 import { T } from '../i18n';
 import { loadMap } from '../map/load';
@@ -30,7 +30,7 @@ export function WeekEndScreen({ week, onWeek }: { week: string; onWeek: () => vo
   const [data, setData] = useState<{ view: WeekEndView; log: WeekLog } | null>(null);
   const [snap, setSnap] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
-  const large = useTextScale() > 1.15;
+  const space = useWindowDimensions().width / useTextScale();
   const title = useSkiaFont(Onest_500Medium, 44);
   const body = useSkiaFont(Onest_400Regular, 38);
   const small = useSkiaFont(Onest_400Regular, 26);
@@ -88,8 +88,8 @@ export function WeekEndScreen({ week, onWeek }: { week: string; onWeek: () => vo
       footer={
         <>
           <View style={styles.actions}>
-            <View style={styles.half}><Button stretch small={large} icon={large ? undefined : 'clipboard'} label={W.toWeek} onPress={onWeek} testID="week-end-back" /></View>
-            <View style={styles.half}><Button stretch small={large} icon={large ? undefined : 'camera'} label={W.snapshot} kind="ghost" onPress={onSnapshot} disabled={!title || !body || !small} testID="week-end-snapshot" /></View>
+            <View style={styles.half}><Button stretch small={space < 410} icon={space < 330 ? undefined : 'clipboard'} label={W.toWeek} onPress={onWeek} testID="week-end-back" /></View>
+            <View style={styles.half}><Button stretch small={space < 410} icon={space < 330 ? undefined : 'camera'} label={W.snapshot} kind="ghost" onPress={onSnapshot} disabled={!title || !body || !small} testID="week-end-snapshot" /></View>
           </View>
           {snap ? <Txt dim style={styles.center} testID="week-end-snapshot-done">{snap}</Txt> : null}
         </>

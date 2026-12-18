@@ -4,7 +4,7 @@
 // бригада, реанимобиль; с подтверждением (src/ui/dialog.tsx). Решений за перерыв — не больше трёх; станция знает
 // только итоги смен (src/engine/station.ts).
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { T } from '../i18n';
 import { ProgramPanel, type PanelRow } from '../scenes/panel';
 import type { StationItem } from '../scenes/station/layout';
@@ -15,11 +15,14 @@ import { DB } from '../content/generated/db';
 import { decideAndSave, readStation } from '../state/station';
 import { type Choice, type StationView, stationView } from '../state/stationView';
 import { Dialog, type DialogSpec } from '../ui/dialog';
+import { useTextScale } from '../ui/textScale';
 import { Button, Txt } from '../ui/kit';
 import { ActionIcon } from '../ui/ActionIcon';
 import { DESK, GLASS, UI } from '../scenes/palette';
 
 export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: string; onWeek: () => void; onNext: (shiftId: string) => void; onWeekEnd: () => void }) {
+  const { width, height } = useWindowDimensions();
+  const tight = width / useTextScale() < 300 || height < 620;
   const isLaterWeek = week !== firstWeek();
   const [scene, setScene] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<StationView | null>(null);
@@ -49,10 +52,10 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
   const choiceRow = (c: Choice, text: string, sub: string, testID: string): PanelRow => ({
     key: testID,
     text,
-    // почему нельзя — первой строкой под решением; справа — только цена, чтобы строка не сжималась
+    stacked: true,
     sub: c.no ? `${S.no[c.no]}. ${sub}` : sub,
-    mark: S.price(c.price),
-    label: `${text}. ${S.price(c.price)}${c.no ? `, ${S.no[c.no]}` : ''}`,
+    mark: c.d.d === 'kits' ? undefined : S.price(c.price),
+    label: `${text}${c.d.d === 'kits' ? '' : `. ${S.price(c.price)}`}${c.no ? `, ${S.no[c.no]}` : ''}`,
     disabled: Boolean(c.no),
     onPress: () => { if (!c.no) ask(c); },
     testID,
@@ -74,14 +77,39 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
           S.letter.end,
         ]
       : [S.letter.none];
-    panel = <ProgramPanel testID="station-panel-letter" icon="mail" title={l ? S.letter.title(l.n) : S.items.letter} lead={lines.join('\n\n')} rows={[]} actions={[{ label: S.close, onPress: () => setOpen(null), testID: 'station-close' }]} />;
+    panel = <ProgramPanel testID="station-panel-letter" icon="mail" title={l ? S.letter.title(l.n) : S.items.letter} lead={<View style={styles.paper}>
+      {lines.map((line, i) => <Txt key={i} style={[styles.entry, i === 0 && styles.subject, i === 1 && styles.credit]}>{line}</Txt>)}
+    </View>} rows={[]} actions={[{ label: S.close, onPress: () => setOpen(null), testID: 'station-close' }]} />;
   } else if (open === 'roster') {
     const n = view.next;
     panel = (
       <ProgramPanel
         testID="station-panel-roster" icon="clipboard"
         title={n ? S.roster.title(n.n, n.day) : S.items.roster}
-        lead={n ? n.roster.map(r => `${S.roster.row(r.no, r.kind, r.base)}${r.own ? ` · ${S.roster.own}` : ''} — ${S.roster.kit(r.kit, view.num.kit)}`).join('\n') : S.roster.none}
+        lead={n ? <View>
+          {n.roster.map(r => {
+            const title = S.roster.row(r.no, r.kind, r.base);
+            const supply = S.roster.kit(r.kit, r.cap);
+            const tone = !r.kit ? UI.red : r.kit < r.cap ? UI.amber : UI.green;
+            return (
+              <View key={r.no} style={styles.record} testID={`roster-${r.no}`}>
+                <View style={styles.caption}>
+                  <ActionIcon name="van" size={18} color={UI.dim} />
+                  <Txt style={styles.name}>{title}</Txt>
+                </View>
+                {r.own ? <Txt dim>{S.roster.own}</Txt> : null}
+                <View style={styles.caption}>
+                  <View style={styles.capacity} accessible={false}>
+                    {Array.from({ length: r.cap }, (_, i) => (
+                      <View key={i} style={[styles.unit, i < r.kit && { backgroundColor: tone }]} />
+                    ))}
+                  </View>
+                  <Txt style={[styles.stock, { color: tone }]}>{supply}</Txt>
+                </View>
+              </View>
+            );
+          })}
+        </View> : S.roster.none}
         rows={[]}
         actions={[
           ...(n ? [{ label: S.shopButton, onPress: () => setOpen('shop'), testID: 'station-roster-shop' }] : []),
@@ -90,19 +118,27 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
       />
     );
   } else if (open === 'ledger') {
-    const rows = view.journal.map(e => {
+    const rows = view.journal.map((e, i) => {
       const what =
         e.kind === 'shift' ? S.ledger.shift(e.n) : e.kind === 'thanks' ? S.ledger.thanks(e.n) : e.kind === 'complaint' ? S.ledger.complaint(e.n) : e.kind === 'inquiry' ? S.ledger.inquiry(e.n) : e.kind === 'late' ? S.ledger.late(e.n)
           : e.kind === 'crew' ? S.ledger.crew(e.no ?? 0, e.baseName ?? '') : e.kind === 'resus' ? S.ledger.resus(e.no ?? 0)
           : e.kind === 'plus' ? S.ledger.plus(e.no ?? 0) : e.kind === 'stock' ? S.ledger.stock(e.baseName ?? '') : S.ledger.kits((e.crews ?? []).map(no));
-      return `${what}: ${S.ledger.amount(e.amount)}`;
+      return (
+        <View key={i} style={styles.record}>
+          <Txt style={styles.entry}>{what}</Txt>
+          <Txt style={[styles.amount, e.amount < 0 && styles.expense]}>{S.ledger.amount(e.amount)}</Txt>
+        </View>
+      );
     });
     panel = (
       <ProgramPanel
         testID="station-panel-ledger" icon="ledger"
         title={S.ledger.title}
-        lead={[S.ledger.lead, rows.length ? rows.join('\n') : S.ledger.empty].join('\n\n')}
-        note={S.ledger.total(view.fund)}
+        lead={<View style={styles.paper}>
+          <Txt dim>{S.ledger.lead}</Txt>
+          {rows.length ? rows : <Txt dim>{S.ledger.empty}</Txt>}
+        </View>}
+        note={<Txt style={[styles.amount, view.fund < 0 && styles.negative]}>{S.ledger.total(view.fund)}</Txt>}
         rows={[]}
         actions={[{ label: S.close, onPress: () => setOpen(null), testID: 'station-close' }]}
       />
@@ -116,7 +152,9 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
       key: `kit-${r.crew}`,
       text: S.shop.kitRow(r.no, r.base, r.kit, r.cap),
       sub: `${r.next ? S.shop.kitNext : S.shop.kitLater} · ${S.price(r.price)}`,
-      mark: chosen.includes(r.crew) ? S.shop.chosen : undefined,
+      stacked: true,
+      checked: chosen.includes(r.crew),
+      feedback: chosen.includes(r.crew) ? 'disable' : 'enable',
       label: `${S.shop.kitRow(r.no, r.base, r.kit, r.cap)}. ${S.price(r.price)}${chosen.includes(r.crew) ? `, ${S.shop.chosen}` : ''}`,
       onPress: () => toggle(r.crew),
       testID: `station-kit-${r.no}`,
@@ -128,7 +166,11 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
       <ProgramPanel
         testID="station-panel-shop" icon="bag"
         title={S.shop.title}
-        lead={[S.shop.lead(view.left), S.kits.lead(view.num.kit, view.num.restockMin), view.kitRows.length ? S.shop.kitsHead : S.shop.kitsFull].join('\n\n')}
+        lead={<View style={styles.paper}>
+          <Txt style={styles.entry}>{S.shop.lead(view.left)}</Txt>
+          <Txt dim>{S.kits.lead(view.num.kit, view.num.restockMin)}</Txt>
+          <Txt style={styles.subject}>{view.kitRows.length ? S.shop.kitsHead : S.shop.kitsFull}</Txt>
+        </View>}
         rows={view.next ? [
           ...kitRows,
           ...orderRow,
@@ -146,7 +188,7 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
   const next = view.next && DB.shifts[view.next.id];
   return (
     <View style={styles.root} testID="station">
-      <View style={styles.head}>
+      <View style={[styles.head, tight && styles.tightHead]}>
         {isLaterWeek ? <Txt dim testID="station-week-title">{DB.weeks[week].title}</Txt> : null}
         <View style={styles.top}>
           <Txt title style={styles.title}>{S.title}</Txt>
@@ -170,7 +212,7 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
           accessibilityElementsHidden={!!panel} importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}>
           {scene.h > 0 ? <StationScene width={scene.w} height={scene.h} view={view} onItem={setOpen} /> : null}
         </View>
-        <View style={styles.foot} accessibilityElementsHidden={!!panel} importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}>
+        <View style={[styles.foot, tight && styles.tightFoot]} accessibilityElementsHidden={!!panel} importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}>
           {view.next && next ? (
             <View style={styles.preview}>
               <View style={styles.details}>
@@ -184,11 +226,11 @@ export function StationScreen({ week, onWeek, onNext, onWeekEnd }: { week: strin
             </View>
           ) : null}
           <View style={styles.buttons}>
-            <View style={styles.button}><Button stretch icon="calendar" label={S.toWeek} kind="onDark" onPress={onWeek} testID="station-week" /></View>
+            <View style={styles.button}><Button stretch small={tight} icon={tight ? undefined : 'calendar'} label={S.toWeek} kind="onDark" onPress={onWeek} testID="station-week" /></View>
             {view.next ? (
-              <View style={styles.button}><Button stretch icon="headset" label={S.next(view.next.n)} onPress={() => onNext(view.next!.id)} testID="station-next" /></View>
+              <View style={styles.button}><Button stretch small={tight} icon={tight ? undefined : 'headset'} label={S.next(view.next.n)} onPress={() => onNext(view.next!.id)} testID="station-next" /></View>
             ) : view.complete ? (
-              <View style={styles.button}><Button stretch icon="clipboard" label={T.week.end} onPress={onWeekEnd} testID="station-weekend" /></View>
+              <View style={styles.button}><Button stretch small={tight} icon={tight ? undefined : 'clipboard'} label={T.week.end} onPress={onWeekEnd} testID="station-weekend" /></View>
             ) : null}
           </View>
         </View>
@@ -210,6 +252,20 @@ const styles = StyleSheet.create({
   fund: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, borderTopWidth: 1, borderColor: DESK.rule, paddingTop: 8 },
   metric: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   balance: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  tightHead: { paddingHorizontal: 12, paddingVertical: 6, gap: 3 },
+  tightFoot: { paddingHorizontal: 12, paddingVertical: 8, gap: 7 },
+  paper: { gap: 10 },
+  entry: { fontSize: 15, lineHeight: 21 },
+  subject: { color: UI.amber, fontWeight: '600', fontSize: 15, lineHeight: 21 },
+  credit: { color: UI.green, fontWeight: '500' },
+  record: { paddingVertical: 9, gap: 5, borderTopWidth: 1, borderColor: DESK.rule },
+  caption: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  name: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  capacity: { flexDirection: 'row', gap: 3 },
+  unit: { width: 8, height: 12, borderRadius: 2, backgroundColor: DESK.rule },
+  stock: { flex: 1, fontSize: 14, lineHeight: 19, fontWeight: '500' },
+  amount: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: UI.green, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  expense: { color: UI.amber },
   negative: { color: UI.red },
   count: { fontSize: 13, lineHeight: 18, color: UI.dim },
   lights: { flexDirection: 'row', gap: 2 },

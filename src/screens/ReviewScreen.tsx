@@ -118,10 +118,10 @@ export function ReviewScreen({ onCall, onAgain, onHome }: { onCall: (id: string)
       scrollID="review-scroll"
       footer={
         <>
-          <Button icon="clipboard" label={w.week ? T.week.toStation : T.week.toWeek} disabled={!best} onPress={onHome} testID="end-home" />
+          <Button small={stacked} icon="clipboard" label={w.week ? T.week.toStation : T.week.toWeek} disabled={!best} onPress={onHome} testID="end-home" />
           <View style={styles.actions}>
-            {level !== 'expert' ? <View style={styles.half}><Button stretch icon="again" label={T.review.again} kind="ghost" small disabled={!best} onPress={onAgain} testID="review-again" /></View> : null}
-            <View style={styles.half}><Button stretch icon="camera" label={T.end.snapshot} kind="ghost" small onPress={onSnapshot} disabled={!title || !body || !small} testID="end-snapshot" /></View>
+            {level !== 'expert' ? <View style={styles.half}><Button stretch icon={stacked ? undefined : "again"} label={T.review.again} kind="ghost" small disabled={!best} onPress={onAgain} testID="review-again" /></View> : null}
+            <View style={styles.half}><Button stretch icon={stacked ? undefined : "camera"} label={T.end.snapshot} kind="ghost" small onPress={onSnapshot} disabled={!title || !body || !small} testID="end-snapshot" /></View>
           </View>
           {snap ? <Txt dim style={styles.center} testID="end-snapshot-done">{snap}</Txt> : null}
         </>

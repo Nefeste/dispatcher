@@ -7,11 +7,11 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export type Quad = readonly (readonly [number, number])[];
 
 /** Толщины рамки монитора и полос программы, точки экрана (dp). */
-export const BEZEL = { top: 12, bottom: 18 } as const;
-export const BAR = 38;
+export const BEZEL = { top: 6, bottom: 18 } as const;
+export const BAR = 48;
 export const WAITING = 66;
 /** Сверху над монитором — полоса зала. */
-export const HALL = 8;
+export const HALL = 4;
 /** Низ монитора — над подставкой: доля высоты кадра стола от его верха. */
 const MONITOR_FOOT = 0.09;
 
@@ -48,7 +48,7 @@ export function pultLayout(width: number, height: number, s = 1, queue = false, 
   const bottom = desk.y + dh * MONITOR_FOOT;
   const monitor = { x: -24, y: top, w: width + 48, h: bottom - top };
   const screen = { x: 0, y: top + BEZEL.top, w: width, h: bottom - top - BEZEL.top - BEZEL.bottom };
-  const bar = { x: 0, y: screen.y, w: width, h: Math.round(BAR * s) };
+  const bar = { x: 0, y: screen.y, w: width, h: BAR + Math.round(38 * (s - 1)) };
   const waitingHeight = preview ? 182 + Math.round(76 * (s - 1)) : compact ? 44 : Math.round(WAITING * s) + (queue ? 44 : 0);
   const waiting = { x: 0, y: screen.y + screen.h - waitingHeight, w: width, h: waitingHeight };
   const map = { x: 0, y: bar.y + bar.h, w: width, h: waiting.y - bar.y - bar.h };

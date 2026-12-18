@@ -74,7 +74,7 @@ export function StationScene({ width: W, height: H, view, onItem }: StationScene
       ]
     : [{ text: on.letterHead, font: head }, { text: on.letterNone, font: body }];
   const rosterLines: Line[] = view.next
-    ? [{ text: on.rosterHead(view.next.n), font: head }, ...view.next.roster.map(r => ({ text: on.rosterRow(r.no, r.base, r.kit, view.num.kit), font: row, color: r.kit ? INK : RED }))]
+    ? [{ text: on.rosterHead(view.next.n), font: head }, ...view.next.roster.map(r => ({ text: on.rosterRow(r.no, r.base, r.kit, r.cap), font: row, color: r.kit ? INK : RED }))]
     : [{ text: on.rosterDone, font: head }];
   const ledgerLines: Line[] = [{ text: on.ledgerHead, font: tag }, { text: T.station.price(view.fund), font: big, color: view.fund < 0 ? RED : INK }];
   const bagLines: Line[] = [{ text: on.bagHead, font: tag }, { text: view.short.length ? on.bagShort(view.short.length) : on.bagFull, font: tag, color: view.short.length ? RED : INK }];
