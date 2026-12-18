@@ -81,7 +81,7 @@ The first seven shifts are free. Choose one of three starting difficulty levels.
 A single purchase then unlocks seven winter shifts in the Avtozavodsky and Leninsky districts and Free Shift mode.
 Icy roads slow crews down in winter. In Free Shift you choose the district, weather, time and crews.
 
-The game is in Russian only and is coming to RuStore on Android. No in-game account is required. Shifts and maps
+Recommended age: 16+. The game is in Russian only and is coming to RuStore on Android. No in-game account is required. Shifts and maps
 work offline. You need a connection to check the price, buy the additional content or restore your purchase.
 
 The first week and the additional content have separate saves. After changing phones or reinstalling, sign in

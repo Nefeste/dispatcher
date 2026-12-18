@@ -44,6 +44,22 @@ describe('строки интерфейса', () => {
     expect(stripComments("a // привет\nb /* мир */ c 'строка // не комментарий'")).toBe("a \nb  c 'строка // не комментарий'");
   });
 
+  // Проверяем также редкие варианты, которые не выпадут в одной смене.
+  // Служебные латинские идентификаторы модели и исходные статьи сюда не относятся.
+  test('в текстах сборки нет упоминаний алкоголя, наркотиков и курения', () => {
+    const mention = /(?<![а-яё])(?:алкогол|спиртн|(?:о|на|за|вы)?пьян|похмел|запо[йяе]|нетрезв|трезв|перегар|выпив|опохмел|самогон|водк[аиуе]|пив[оау]|вин[оуа](?![а-яё])|коньяк|шампанск|наркот|наркоман|героин(?![яи])|кокаин|марихуан|гашиш|табак|сигарет|курени|курильщ|никотин|вейп)/iu;
+    const hits: string[] = [];
+    for (const dir of ['i18n', 'content/generated', 'map/generated']) {
+      for (const file of new Glob('**/*.ts').scanSync(join(SRC, dir))) {
+        const code = readFileSync(join(SRC, dir, file), 'utf8');
+        const text = dir === 'i18n' ? stripComments(code) : code;
+        const match = mention.exec(text);
+        if (match) hits.push(`${dir}/${file}: ${match[0]}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
   test('кириллица только в src/i18n и в комментариях', () => {
     const bad: string[] = [];
     for (const file of new Glob('**/*.{ts,tsx}').scanSync(SRC)) {
