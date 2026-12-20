@@ -32,7 +32,7 @@ import { lockWeekLevel, readStation } from './src/state/station';
 import { readBest } from './src/state/progress';
 import { bestKey, expertUnlocked, firstWeek, weekOfShift } from './src/state/week';
 import { introNote } from './src/state/stationView';
-import { cue, preloadSounds, setAmbience, setFeedback } from './src/audio/feedback';
+import { cue, preloadSounds, setFeedback } from './src/audio/feedback';
 import { mark } from './src/state/marks';
 import { hideSplash, keepSplash } from './src/state/splash';
 import { closeShift, resumeShift, session, setCue, setPace, setSeed, setSoftOutcome, startShift, FIRST_SHIFT, savedRuns, enterRun, leaveShift, prepareSaves, flushed, type Run } from './src/state/session';
@@ -234,12 +234,6 @@ export default function App() {
     return () => sub.remove();
   }, [screen, reportBack, blocked, leave]);
 
-  // фон оперативного отдела — пока идёт смена: на пульте и в разговоре (docs/08-game-design.md, §11)
-  const inShift = screen === 'map' || screen === 'call';
-  useEffect(() => {
-    setAmbience(inShift);
-    return () => setAmbience(false);
-  }, [inShift]);
   return (
     <GestureHandlerRootView style={styles.root}>
     <SafeAreaProvider>

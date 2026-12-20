@@ -10,24 +10,23 @@ function recorder() {
     play: c => events.push('play ' + c),
     stop: c => events.push('stop ' + c),
     pulse: c => events.push('pulse ' + c),
-    hall: active => events.push('hall ' + active),
     silence: () => events.push('silence'),
   });
   return { ...controls, take: () => events.splice(0) };
 }
 
-test('выключение останавливает весь звук, возвращается только текущий фон', () => {
+test('выключение прерывает сигнал, включение оставляет тишину до следующего события', () => {
   const m = recorder();
-  m.setAmbience(true);
+  expect(m.take()).toEqual([]);
   m.cue('ring');
   m.setFeedback({ sound: false, haptics: true });
   m.cue('disable');
   m.cue('radio');
-  expect(m.take()).toEqual(['hall true', 'play ring', 'pulse ring', 'silence', 'pulse disable']);
+  expect(m.take()).toEqual(['play ring', 'pulse ring', 'silence', 'pulse disable']);
   m.setFeedback({ sound: true, haptics: false });
+  expect(m.take()).toEqual([]);
   m.cue('enable');
-  m.setAmbience(false);
-  expect(m.take()).toEqual(['hall true', 'play enable', 'hall false']);
+  expect(m.take()).toEqual(['play enable']);
   m.setFeedback({ sound: false, haptics: false });
   m.setFeedback({ sound: true, haptics: false });
   expect(m.take()).toEqual(['silence']);
