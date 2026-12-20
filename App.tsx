@@ -32,6 +32,7 @@ import { lockWeekLevel, readStation } from './src/state/station';
 import { readBest } from './src/state/progress';
 import { bestKey, expertUnlocked, firstWeek, weekOfShift } from './src/state/week';
 import { introNote } from './src/state/stationView';
+import { useSoundtrack } from './src/audio/soundtrack';
 import { cue, preloadSounds, setFeedback } from './src/audio/feedback';
 import { mark } from './src/state/marks';
 import { hideSplash, keepSplash } from './src/state/splash';
@@ -79,6 +80,7 @@ export default function App() {
   const [fontsReady, fontsError] = useFonts(FONT_FILES);
   const [{ screen, entry }, setScreen] = useReducer(navigate, { screen: 'title', entry: 'still' });
   const [ready, setReady] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(false);
   const blocked = useSyncExternalStore(watchStorage, storageBlocked);
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
   const [campaign, setCampaign] = useState(!purchaseEnabled && !previewLocked);
@@ -117,11 +119,13 @@ export default function App() {
       setFeedback(s);
       setSoftOutcome(s.softOutcome);
       preloadSounds();
+      setSettingsReady(true);
     });
     return () => { alive = false; };
   }, []);
   // заставка уходит на первом кадре заглавного экрана, когда шрифты готовы (src/state/splash.ts)
   const fontsDone = fontsReady || fontsError !== null;
+  useSoundtrack(ready && settingsReady && fontsDone && !blocked ? screen : 'loading');
   useEffect(() => {
     if (!fontsDone) return;
     const id = requestAnimationFrame(hideSplash);
@@ -243,7 +247,7 @@ export default function App() {
         <View style={styles.root}>
           <Dialog spec={blocked ? { context: 'save', title: T.save.blocked, text: T.save.error, actions: [], cancel: T.save.retry } : dialog}
             onClose={() => blocked ? retryStorage() : setDialog(null)} />
-          {ready && (fontsReady || fontsError) ? (
+          {ready && settingsReady && fontsDone ? (
             <ErrorBoundary key={screen} onHome={() => { crashProbe = false; setScreen('title'); }} onReport={() => { crashProbe = false; setReportFrom(screen); setScreen('report'); }}>
               {screen === 'title' ? <CrashProbe /> : null}
               {/* Ключ выше меняет только один экран. У старого не остаётся таймеров и обработчиков. */}
@@ -335,7 +339,7 @@ export default function App() {
               {screen === 'about' ? <AboutScreen onBack={() => setScreen('title')} onReport={() => { setReportFrom('about'); setScreen('report'); }} /> : null}
               {screen === 'report' ? <ReportScreen from={reportFrom} onBack={() => setScreen(reportBack)} /> : null}
               {screen === 'settings' && settingsOpen ? (
-                <SettingsScreen settings={settingsOpen.s} system={settingsOpen.system} onChange={x => { settings.current = x; }} onReport={() => { setReportFrom('settings'); setScreen('report'); }} onBack={() => setScreen('title')} />
+                <SettingsScreen settings={settingsOpen.s} system={settingsOpen.system} onChange={x => { settings.current = x; setSettingsOpen({ ...settingsOpen, s: x }); }} onReport={() => { setReportFrom('settings'); setScreen('report'); }} onBack={() => setScreen('title')} />
               ) : null}
               </ScreenEntry>
             </ErrorBoundary>

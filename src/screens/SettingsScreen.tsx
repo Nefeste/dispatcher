@@ -16,17 +16,20 @@ import { Appear, Press } from '../ui/anim';
 import { TEXT_SCALES, setTextSize } from '../ui/textScale';
 import { G, S } from '../ui/theme';
 
-type Key = 'autopause' | 'sound' | 'haptics' | 'lessMotion' | 'softOutcome';
+type Key = 'autopause' | 'music' | 'sound' | 'haptics' | 'lessMotion' | 'softOutcome';
 
 export function SettingsScreen({ settings, system, onChange, onBack, onReport }: { settings: Settings; system: boolean; onChange: (s: Settings) => void; onBack: () => void; onReport: () => void }) {
   const [s, setS] = useState(settings);
   const value = (k: Key) => (k === 'lessMotion' ? lessMotionOf(s, system) : s[k]);
-  const toggle = (k: Key) => {
-    const next: Settings = { ...s, [k]: !value(k) };
+  const commit = (next: Settings) => {
     setS(next);
     onChange(next);
     void saveSettings(next);
     setFeedback(next);
+  };
+  const toggle = (k: Key) => {
+    const next: Settings = { ...s, [k]: !value(k) };
+    commit(next);
     cue(next[k] ? 'enable' : 'disable');
     setLessMotion(lessMotionOf(next, system));
     setAutopause(next.autopause);
@@ -35,29 +38,57 @@ export function SettingsScreen({ settings, system, onChange, onBack, onReport }:
   const choose = (textSize: Settings['textSize']) => {
     if (s.textSize === textSize) return;
     cue('step');
-    const next = { ...s, textSize };
-    setS(next);
-    onChange(next);
-    void saveSettings(next);
+    commit({ ...s, textSize });
     setTextSize(textSize);
+  };
+  const volume = (channel: 'music' | 'sound') => {
+    const key = channel === 'music' ? 'musicVolume' : 'soundVolume';
+    const percent = s[key];
+    const step = (up: boolean) => {
+      const next = percent + (up ? 5 : -5);
+      const disabled = !s[channel] || next < 5 || next > 100;
+      return (
+        <Press disabled={disabled} feedback={false} accessibilityRole="button" accessibilityState={{ disabled }}
+          accessibilityLabel={T.settings.adjust(channel, up, percent)} testID={`settings-${key}-${up ? 'up' : 'down'}`}
+          onPress={() => { commit({ ...s, [key]: next }); cue('step'); }}
+          style={[styles.step, disabled && styles.inactive]} pressedStyle={styles.pressed}>
+          <Txt fixed style={styles.symbol}>{up ? '+' : '−'}</Txt>
+        </Press>
+      );
+    };
+    return (
+      <View style={styles.volume}>
+        {step(false)}
+        <View style={[styles.meter, !s[channel] && styles.inactive]}>
+          {Array.from({ length: 20 }, (_, i) => (
+            <View key={i} style={[styles.segment, i < percent / 5 && styles.filled]} />
+          ))}
+        </View>
+        <Txt fixed testID={`settings-${key}`} style={styles.amount}>{percent}%</Txt>
+        {step(true)}
+      </View>
+    );
   };
   const group = (title: string, keys: Key[]) => (
     <View style={styles.group}>
       <Overline color={UI.amber}>{title}</Overline>
       <Card style={styles.bank}>
         {keys.map((k, i) => (
-          <Row key={k} feedback={false} onPress={() => toggle(k)} role="switch" checked={value(k)}
-            label={[T.settings[k].name, T.settings[k].hint].join('. ')} testID={`settings-${k}`}
-            style={[styles.row, i > 0 && styles.divider]}>
-            <View style={styles.text}>
-              <View style={styles.caption}>
-                <View style={styles.icon}><ActionIcon name={k} size={19} color={value(k) ? UI.green : UI.dim} /></View>
-                <Txt style={styles.name}>{T.settings[k].name}</Txt>
+          <View key={k} style={i > 0 && styles.divider}>
+            <Row feedback={false} onPress={() => toggle(k)} role="switch" checked={value(k)}
+              label={[T.settings[k].name, T.settings[k].hint].join('. ')} testID={`settings-${k}`}
+              style={styles.row}>
+              <View style={styles.text}>
+                <View style={styles.caption}>
+                  <View style={styles.icon}><ActionIcon name={k === 'music' ? 'headset' : k} size={19} color={value(k) ? UI.green : UI.dim} /></View>
+                  <Txt style={styles.name}>{T.settings[k].name}</Txt>
+                </View>
+                <Txt dim style={styles.hint}>{T.settings[k].hint}</Txt>
               </View>
-              <Txt dim style={styles.hint}>{T.settings[k].hint}</Txt>
-            </View>
-            <Toggle on={value(k)} word={value(k) ? T.settings.on : T.settings.off} />
-          </Row>
+              <Toggle on={value(k)} word={value(k) ? T.settings.on : T.settings.off} />
+            </Row>
+            {k === 'sound' || k === 'music' ? volume(k) : null}
+          </View>
         ))}
       </Card>
     </View>
@@ -89,7 +120,7 @@ export function SettingsScreen({ settings, system, onChange, onBack, onReport }:
         <Txt dim style={styles.hint}>{size.hint}</Txt>
       </Card>
       {group(T.settings.shift, ['autopause', 'lessMotion', 'softOutcome'])}
-      {group(T.settings.alerts, ['sound', 'haptics'])}
+      {group(T.settings.alerts, ['music', 'sound', 'haptics'])}
       <Button icon="message" label={T.about.report} kind="ghost" small onPress={onReport} testID="settings-report" />
     </Screen>
   );
@@ -99,6 +130,14 @@ const styles = StyleSheet.create({
   group: { gap: G.s, marginTop: 4 },
   bank: { padding: 0, gap: 0, overflow: 'hidden', borderTopColor: GLASS.edge },
   row: { flexDirection: 'row', alignItems: 'center', gap: G.m, padding: G.m, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
+  volume: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: G.m, paddingBottom: G.m, gap: G.s },
+  step: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: UI.bg, borderColor: GLASS.edge, borderWidth: 1, borderRadius: 10 },
+  symbol: { fontSize: 24, lineHeight: 29, color: UI.green },
+  amount: { width: 47, fontWeight: '600', fontSize: 15, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  meter: { flex: 1, flexDirection: 'row', gap: 2 },
+  segment: { flex: 1, height: 15, borderRadius: 1, backgroundColor: UI.line },
+  filled: { backgroundColor: UI.green },
+  inactive: { opacity: 0.44 },
   divider: { borderTopWidth: 1, borderTopColor: UI.line },
   text: { flex: 1, gap: 4 },
   caption: { flexDirection: 'row', alignItems: 'center', gap: G.s },

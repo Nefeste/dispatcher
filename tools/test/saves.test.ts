@@ -49,6 +49,7 @@ const SEALED: Record<string, string> = {
   '1.0.8': '3cb7583f85a66fc0c30cf1482162784869929d23d4844ad3a584726d6f5aff77',
   '1.0.9': 'cbb19c0559ec2f14a4ee9046696f7267da955a97602770e94a32cfa27a38d437',
   '1.0.10': '422fb33bb2bbe6687b22b93b7c3d67dc82ea96e4d1b44aba1e4f832880e41e4e',
+  '1.1.0': 'e2b0fe3d53314fa46d0fee85c0f2cb2134d6ffc27dcea9beec834c57293244d0',
   '1.0.11': 'b3480ca2aa1cceadd9318d6c90a59d64a45bcd406261f6b3752b8d55aa68c970',
   '1.0.1': '7f57ad74e82ece7b928efb440e53c97d75f8c3335f55569553a05c7c5db442d1',
 };
@@ -88,7 +89,9 @@ describe('образцы сохранений', () => {
       expect(run.exitCode).toBe(0);
       const got = JSON.parse(run.stdout.toString()) as Read;
 
-      expect(got.settings).toEqual(fx.seen.settings);
+      expect(got.settings).toEqual({
+        music: fx.seen.settings.sound !== false, musicVolume: 25, soundVolume: 80, ...fx.seen.settings,
+      });
       expect(got.station).toEqual(fx.seen.station);
       expect(got.weekShifts).toEqual(fx.seen.weekShifts);
       expect(got.best).toEqual(fx.seen.best);

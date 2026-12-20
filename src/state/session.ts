@@ -132,16 +132,14 @@ export function session(): Session | null {
   return cur;
 }
 
+export function watchSession(f: () => void) {
+  subs.add(f);
+  return () => { subs.delete(f); };
+}
+
 /** Подписка экрана: перерисовка на каждое изменение сессии. */
 export function useSession(): Session | null {
-  useSyncExternalStore(
-    f => {
-      subs.add(f);
-      return () => { subs.delete(f); };
-    },
-    () => version,
-    () => version,
-  );
+  useSyncExternalStore(watchSession, () => version, () => version);
   return cur;
 }
 

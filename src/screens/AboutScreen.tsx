@@ -49,6 +49,10 @@ export function AboutScreen({ onBack, onReport }: { onBack: () => void; onReport
       <Overline color={UI.amber}>{a.city}</Overline>
       <Txt dim testID="about-osm">{a.map}</Txt>
       <Txt dim>{T.town.sources}</Txt>
+      <Overline color={UI.amber}>{a.music}</Overline>
+      <Txt>{a.themes}</Txt>
+      <Txt dim>{a.instruments}</Txt>
+      <Txt dim selectable>{a.licenses}</Txt>
       <Overline color={UI.amber}>{a.sourcesHead}</Overline>
       <Txt dim>{a.medicine}</Txt>
       <Card>
