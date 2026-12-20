@@ -11,26 +11,17 @@ interface Output {
   stop: (sound: Cue) => void;
   silence: () => void;
   pulse: (kind: Pulse) => void;
-  hall: (on: boolean) => void;
 }
 
 export function mixer(out: Output) {
   let prefs: Prefs = { sound: true, haptics: true };
-  let ambient = false;
   let lastKey: KeySound | undefined;
   const setFeedback = ({ sound, haptics }: Prefs) => {
-    const changed = prefs.sound !== sound;
-    prefs = { sound, haptics };
-    if (!changed) return;
-    if (!sound) {
+    if (prefs.sound && !sound) {
       lastKey = undefined;
       out.silence();
-    } else if (ambient) out.hall(true);
-  };
-  const setAmbience = (on: boolean) => {
-    if (ambient === on) return;
-    ambient = on;
-    if (prefs.sound) out.hall(on);
+    }
+    prefs = { sound, haptics };
   };
   const cue = (what: Cue) => {
     const key = what === 'tap' || what === 'step' || what === 'enable' || what === 'disable';
@@ -44,5 +35,5 @@ export function mixer(out: Output) {
     }
     if (prefs.haptics && (key || what === 'ring' || what === 'pickup' || what === 'send')) out.pulse(what);
   };
-  return { setFeedback, setAmbience, cue, audible: () => prefs.sound };
+  return { setFeedback, cue, audible: () => prefs.sound };
 }

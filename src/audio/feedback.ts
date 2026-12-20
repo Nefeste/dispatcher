@@ -6,9 +6,8 @@ import { Platform } from 'react-native';
 import { mixer, type Cue, type Pulse } from './mixer';
 
 export type { Cue, KeySound } from './mixer';
-type Sound = Cue | 'hall';
 
-const FILES: Record<Sound, number> = {
+const FILES: Record<Cue, number> = {
   ring: require('../../assets/audio/ring.wav'),
   radio: require('../../assets/audio/radio.wav'),
   tap: require('../../assets/audio/tap.wav'),
@@ -21,17 +20,14 @@ const FILES: Record<Sound, number> = {
   depart: require('../../assets/audio/depart.wav'),
   idle: require('../../assets/audio/idle.wav'),
   scene: require('../../assets/audio/scene.wav'),
-  hall: require('../../assets/audio/hall.wav'),
 };
-/** Громкость фона зала: под остальными звуками. */
-const HALL_VOLUME = 0.5;
 
 // в браузере — тишина: там игру только проверяют, а звук до первого касания браузер запрещает
 const native = Platform.OS !== 'web';
-const players: Partial<Record<Sound, AudioPlayer | null>> = {};
+const players: Partial<Record<Cue, AudioPlayer | null>> = {};
 let moded = false;
 
-function player(c: Sound): AudioPlayer | null {
+function player(c: Cue): AudioPlayer | null {
   if (players[c] !== undefined) return players[c] ?? null;
   try {
     if (!moded) {
@@ -55,7 +51,7 @@ export function preloadSounds(): void {
   player('pickup');
 }
 
-function stop(sound: Sound) {
+function stop(sound: Cue) {
   try { players[sound]?.pause(); } catch { /* проигрыватель уже закрыт */ }
 }
 
@@ -77,7 +73,7 @@ const controls = mixer({
   },
   stop,
   silence() {
-    for (const sound of Object.keys(players) as Sound[]) stop(sound);
+    for (const sound of Object.keys(players) as Cue[]) stop(sound);
   },
   pulse(kind) {
     if (Platform.OS !== 'android') return;
@@ -85,17 +81,6 @@ const controls = mixer({
       void Haptics.performAndroidHapticsAsync(pulses[kind]).catch(() => {});
     } catch { /* на устройстве нет такого отклика */ }
   },
-  hall(on) {
-    if (!native) return;
-    if (!on) return stop('hall');
-    try {
-      const p = player('hall');
-      if (!p) return;
-      p.loop = true;
-      p.volume = HALL_VOLUME;
-      p.play();
-    } catch { /* без фона */ }
-  },
 });
 
-export const { cue, setAmbience, setFeedback } = controls;
+export const { cue, setFeedback } = controls;

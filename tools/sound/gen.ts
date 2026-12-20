@@ -4,19 +4,19 @@
 // Запись WAV — из nardy: tools/sound/synth.ts @ f0ee88a (`wav`, ГПСЧ mulberry32).
 //
 // С премиум-отделкой (22.11.2026) — ещё касание кнопки, снятая трубка, «бригада послана», конец смены, мотор и
-// далёкая сирена вставки «бригада выезжает», мотор у адреса, прибор в квартире и фон оперативного отдела петлёй.
+// далёкая сирена вставки «бригада выезжает», мотор у адреса, прибор в квартире.
 //
 //   bun tools/sound/gen.ts     # пишет assets/audio/*.wav
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const RATE = 22050;
-export type SoundId = 'ring' | 'radio' | 'tap' | 'step' | 'enable' | 'disable' | 'pickup' | 'send' | 'done' | 'depart' | 'idle' | 'scene' | 'hall';
-export const SOUND_IDS: SoundId[] = ['ring', 'radio', 'tap', 'step', 'enable', 'disable', 'pickup', 'send', 'done', 'depart', 'idle', 'scene', 'hall'];
-/** Пик громкости: звонок — громче, рация — тише и короче; касание и фон зала — едва слышны. */
-export const PEAK: Record<SoundId, number> = { ring: 0.6, radio: 0.45, tap: 0.16, step: 0.13, enable: 0.18, disable: 0.18, pickup: 0.3, send: 0.32, done: 0.38, depart: 0.4, idle: 0.3, scene: 0.26, hall: 0.2 };
-/** Наибольшая длина, с (tools/test/sound.test.ts). Фон зала — петля: конец сходится с началом. */
-export const MAX_SECONDS: Record<SoundId, number> = { ring: 1.5, radio: 0.2, tap: 0.06, step: 0.05, enable: 0.12, disable: 0.12, pickup: 0.3, send: 0.4, done: 1.8, depart: 4.6, idle: 3.1, scene: 3.1, hall: 8.01 };
+export type SoundId = 'ring' | 'radio' | 'tap' | 'step' | 'enable' | 'disable' | 'pickup' | 'send' | 'done' | 'depart' | 'idle' | 'scene';
+export const SOUND_IDS: SoundId[] = ['ring', 'radio', 'tap', 'step', 'enable', 'disable', 'pickup', 'send', 'done', 'depart', 'idle', 'scene'];
+/** Пик громкости: звонок — громче, рация — тише и короче; касание едва слышно. */
+export const PEAK: Record<SoundId, number> = { ring: 0.6, radio: 0.45, tap: 0.16, step: 0.13, enable: 0.18, disable: 0.18, pickup: 0.3, send: 0.32, done: 0.38, depart: 0.4, idle: 0.3, scene: 0.26 };
+/** Наибольшая длина, с (tools/test/sound.test.ts). */
+export const MAX_SECONDS: Record<SoundId, number> = { ring: 1.5, radio: 0.2, tap: 0.06, step: 0.05, enable: 0.12, disable: 0.12, pickup: 0.3, send: 0.4, done: 1.8, depart: 4.6, idle: 3.1, scene: 3.1 };
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -235,49 +235,7 @@ function scene(): Float32Array {
   return out;
 }
 
-/** Фон оперативного отдела — петля 8 с: вентиляция, гул сети, редкие клавиши и далёкий звонок у соседнего пульта.
- *  Всё, что звучит тоном, укладывается в петлю целым числом периодов; шум к концу переходит в своё начало. */
-function hall(): Float32Array {
-  const len = 8;
-  const N = len * RATE;
-  const out = new Float32Array(N);
-  // вентиляция: шум с полосой, длиннее петли на секунду — хвост вплавлен в начало
-  const tail = RATE;
-  const air = band(rng(31), N + tail, 0.05, 0.995);
-  for (let i = 0; i < N; i++) {
-    const k = i < tail ? i / tail : 1;
-    out[i] = 5.5 * (air[i] * k + (i < tail ? air[N + i] * (1 - k) : 0)) * (1 + 0.15 * Math.sin((2 * Math.PI * i) / N));
-  }
-  for (let i = 0; i < N; i++) {
-    const t = i / RATE;
-    out[i] += 0.1 * Math.sin(2 * Math.PI * 50 * t) + 0.05 * Math.sin(2 * Math.PI * 100 * t + 0.7) + 0.02 * Math.sin(2 * Math.PI * 150 * t + 1.9);
-  }
-  // клавиши соседей: редкие глухие щелчки пачками
-  const rnd = rng(47);
-  const key = band(rng(48), Math.floor(0.03 * RATE), 0.35, 0.8);
-  for (const at of [0.9, 2.6, 3.1, 5.4, 6.2]) {
-    const count = 3 + Math.floor(rnd() * 5);
-    let t0 = at;
-    for (let c = 0; c < count; c++) {
-      const gain = 0.35 + 0.3 * rnd();
-      const k0 = Math.floor(t0 * RATE);
-      for (let i = 0; i < key.length && k0 + i < N; i++) out[k0 + i] += gain * key[i] * Math.exp(-i / (0.006 * RATE));
-      t0 += 0.09 + 0.12 * rnd();
-    }
-  }
-  // далёкий звонок у соседнего пульта — одна тихая трель, приглушённая
-  let lp = 0, ph = 0;
-  const at = 4.1, trill = 0.4;
-  for (let i = 0; i < trill * RATE; i++) {
-    const t = i / RATE;
-    ph += (2 * Math.PI * (Math.floor(t * 32) % 2 === 0 ? 880 : 1100)) / RATE;
-    lp += 0.1 * (Math.sin(ph) * env(t, trill, 0.03) - lp);
-    out[Math.floor(at * RATE) + i] += 0.22 * lp;
-  }
-  return out;
-}
-
-const SYNTH: Record<SoundId, () => Float32Array> = { ring, radio, tap, step: () => detent(), enable: () => detent(true), disable: () => detent(false), pickup, send, done, depart, idle, scene, hall };
+const SYNTH: Record<SoundId, () => Float32Array> = { ring, radio, tap, step: () => detent(), enable: () => detent(true), disable: () => detent(false), pickup, send, done, depart, idle, scene };
 
 export function synth(id: SoundId): Float32Array {
   return SYNTH[id]();
