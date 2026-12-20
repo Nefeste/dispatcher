@@ -1,8 +1,11 @@
 // По образцу nardy: src/ui/feedback.ts @ f0ee88a. Синтез — tools/sound/gen.ts.
 // Один проигрыватель на сигнал. Системный отклик Android следует настройкам телефона.
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import type { AudioPlayer } from 'expo-audio';
+import { newPlayer } from './player';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
+import type { Settings } from '../state/settings';
+import { music } from './soundtrack';
 import { mixer, type Cue, type Pulse } from './mixer';
 
 export type { Cue, KeySound } from './mixer';
@@ -25,17 +28,12 @@ const FILES: Record<Cue, number> = {
 // в браузере — тишина: там игру только проверяют, а звук до первого касания браузер запрещает
 const native = Platform.OS !== 'web';
 const players: Partial<Record<Cue, AudioPlayer | null>> = {};
-let moded = false;
+let effects = 0;
 
 function player(c: Cue): AudioPlayer | null {
   if (players[c] !== undefined) return players[c] ?? null;
   try {
-    if (!moded) {
-      moded = true;
-      // игра не перебивает музыку и молчит, когда телефон на беззвучном
-      setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false }).catch(() => {});
-    }
-    players[c] = createAudioPlayer(FILES[c]);
+    players[c] = newPlayer(FILES[c]);
   } catch {
     players[c] = null;
   }
@@ -67,6 +65,7 @@ const controls = mixer({
     try {
       const p = player(sound);
       if (!p) return;
+      p.volume = effects;
       void p.seekTo(0).catch(() => {});
       p.play();
     } catch { /* смена продолжается и без звука */ }
@@ -83,4 +82,10 @@ const controls = mixer({
   },
 });
 
-export const { cue, setFeedback } = controls;
+export const { cue } = controls;
+
+export function setFeedback(prefs: Settings) {
+  effects = prefs.soundVolume / 100;
+  controls.setFeedback(prefs);
+  if (native) music.level(prefs.music ? prefs.musicVolume / 100 : 0);
+}

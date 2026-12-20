@@ -46,7 +46,7 @@ const week = weekShifts();
 const map = loadMap(DB.cities[week[0].city].map);
 
 // настройки — не по умолчанию: каждое поле видно в образце
-const settings = { autopause: true, sound: false, haptics: true, softOutcome: true, textSize: 1 as const, lessMotion: true };
+const settings = { autopause: true, sound: false, music: true, musicVolume: 35, soundVolume: 65, haptics: true, softOutcome: true, textSize: 1 as const, lessMotion: true };
 await saveSettings(settings);
 
 // первая смена — до конца, итог на станцию и в лучшие

@@ -7,6 +7,9 @@ export interface Settings {
   /** новый звонок ставит мир на паузу (ADR 0003) */
   autopause: boolean;
   sound: boolean;
+  music: boolean;
+  musicVolume: number;
+  soundVolume: number;
   /** короткий отклик телефона на новый звонок (docs/08-game-design.md, §11) */
   haptics: boolean;
   /** «меньше движения»; не задано — как в системе телефона */
@@ -18,7 +21,11 @@ export interface Settings {
   textSize: 0 | 1 | 2;
 }
 
-export const DEFAULT_SETTINGS: Settings = { autopause: true, sound: true, haptics: true, softOutcome: false, textSize: 0 };
+export const DEFAULT_SETTINGS: Settings = { autopause: true, sound: true, music: true, musicVolume: 25, soundVolume: 80, haptics: true, softOutcome: false, textSize: 0 };
+
+function volume(value: unknown, fallback: number) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 5 && value <= 100 && value % 5 === 0 ? value : fallback;
+}
 
 /** Сохранённая строка → настройки; мусор и пусто — по умолчанию. */
 export function parseSettings(raw: string | null): Settings {
@@ -26,7 +33,14 @@ export function parseSettings(raw: string | null): Settings {
     const v = raw ? (JSON.parse(raw) as unknown) : {};
     const s = v && typeof v === 'object' ? (v as Partial<Settings>) : {};
     const textSize = s.textSize === 1 || s.textSize === 2 ? s.textSize : 0;
-    const out: Settings = { autopause: s.autopause !== false, sound: s.sound !== false, haptics: s.haptics !== false, softOutcome: s.softOutcome === true, textSize };
+    const sound = s.sound !== false;
+    const out: Settings = {
+      autopause: s.autopause !== false, sound, haptics: s.haptics !== false, softOutcome: s.softOutcome === true, textSize,
+      // До 1.1 был общий выключатель. Сохранённая тишина распространяется на оба канала.
+      music: typeof s.music === 'boolean' ? s.music : sound,
+      soundVolume: volume(s.soundVolume, DEFAULT_SETTINGS.soundVolume),
+      musicVolume: volume(s.musicVolume, DEFAULT_SETTINGS.musicVolume),
+    };
     if (typeof s.lessMotion === 'boolean') out.lessMotion = s.lessMotion;
     return out;
   } catch {

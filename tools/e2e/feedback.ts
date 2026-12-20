@@ -42,6 +42,18 @@ try {
     assert.equal(await x(), 22);
     assert.equal(await vibration.getAttribute('aria-checked'), 'false');
     await shot('ready');
+    const music = by('settings-music');
+    assert.equal(await music.getAttribute('aria-checked'), 'true');
+    assert.equal(await by('settings-musicVolume').textContent(), '25%');
+    assert.equal(await by('settings-soundVolume').textContent(), '80%');
+    await by('settings-musicVolume-up').click();
+    await by('settings-soundVolume-down').click();
+    await music.click();
+    assert.equal(await music.getAttribute('aria-checked'), 'false');
+    assert.equal(await sound.getAttribute('aria-checked'), 'true');
+    await music.click();
+    await by('settings').evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await page.waitForTimeout(350);
     const b = (await sound.boundingBox())!;
     const point = [b.x + 60, b.y + b.height / 2] as const;
     await page.mouse.move(...point);
@@ -70,6 +82,9 @@ try {
     await sound.scrollIntoViewIfNeeded();
     assert.equal(await sound.getAttribute('aria-checked'), 'false');
     assert.equal(await vibration.getAttribute('aria-checked'), 'true');
+    assert.equal(await music.getAttribute('aria-checked'), 'true');
+    assert.equal(await by('settings-musicVolume').textContent(), '30%');
+    assert.equal(await by('settings-soundVolume').textContent(), '75%');
     assert.equal(await x(), 0);
     await sound.click();
     await page.waitForTimeout(400);
