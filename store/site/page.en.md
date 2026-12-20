@@ -1,10 +1,13 @@
 ---
 name: Dispatcher 03
 title: Dispatcher 03 — an ambulance dispatcher's shift
-description: "A game about an ambulance dispatcher's shift in Nizhny Novgorod: question the caller, decide how urgent it is, send a crew along real streets. In development; Russian only."
+description: "Answer the call, check the address and send an ambulance through Nizhny Novgorod. Seven free shifts on Android. No ads or sign-up. In Russian, ages 16+."
 kind: Simulation
-status: dev
+status: live
 lead: The nearest ambulance is nine minutes from Vesennyaya Street. Send the crew now or ask one more question?
+links:
+  - text: Get it on RuStore
+    url: https://www.rustore.ru/catalog/app/games.gornitsa.dispatcher
 icon: graphics/icon-512.png
 feature: graphics/feature-1024x500.png
 og: graphics/og-1200x630.png
@@ -37,11 +40,16 @@ shots:
 card:
   text: An ambulance dispatcher's shift in Nizhny Novgorod. Question the caller, decide how urgent the call is and send a crew along real streets while others wait.
   points:
-    - "The first week is free, with seven shifts, station management and reviews"
-    - The second week covers the Avtozavodsky and Leninsky districts
-    - Four difficulty levels and Free Shift mode
+    - "Seven free shifts, no ads or sign-up"
+    - One purchase unlocks the winter week and Free Shift mode
+    - Four difficulty levels, offline shifts and maps
+  links:
+    - text: Get it on RuStore
+      url: https://www.rustore.ru/catalog/app/games.gornitsa.dispatcher
 facts:
   platform: Android
+  price: seven free shifts, one optional purchase
+  age: 16+
   players: one
   internet: for pricing, purchase and restoration
   languages: Russian
@@ -66,6 +74,15 @@ doctor’s bag on the map to see how far the doctor has travelled.
 
 Tap the clock to pause. With Reduce Motion on, ambulance lights stay steady.
 
+## Music in version 1.1.0
+
+“Light in the Window” plays in the main menu. “Lights on the Bridge” accompanies daytime shifts and
+“Night Line” takes over after dark. “Before Dawn” plays at the station and during the weekly review.
+
+The music fades out when a call comes in. To keep the phone, radio and other effects, go to
+“Настройки” → “Звук и вибрация” in the main menu and turn off “Музыка”.
+If you have version 1.0.10, it has no music and a single switch for all sound effects.
+
 ## After the shift
 
 Look back at what you knew when you made the decision, which address you sent to the crew and how long they
@@ -81,8 +98,7 @@ The first seven shifts are free. Choose one of three starting difficulty levels.
 A single purchase then unlocks seven winter shifts in the Avtozavodsky and Leninsky districts and Free Shift mode.
 Icy roads slow crews down in winter. In Free Shift you choose the district, weather, time and crews.
 
-Recommended age: 16+. The game is in Russian only and is coming to RuStore on Android. No in-game account is required. Shifts and maps
-work offline. You need a connection to check the price, buy the additional content or restore your purchase.
+The game is in Russian only. No in-game account is required. Shifts and maps work offline. You need a connection to check the price, buy the additional content or restore your purchase.
 
 The first week and the additional content have separate saves. After changing phones or reinstalling, sign in
 to the same RuStore account. Select “Выбрать смену”, scroll to the second week and tap “О продолжении” → “Восстановить покупку”.

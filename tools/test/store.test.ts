@@ -37,6 +37,18 @@ describe('карточка RuStore', () => {
     expect(readFileSync('store/site/page.ru.md', 'utf8').split('\n')).toContain(`title: ${title}`);
   });
 
+  test('обе страницы и карточки ведут в RuStore на пакет этой игры', () => {
+    const app = JSON.parse(readFileSync('app.json', 'utf8')).expo;
+    const url = 'https://www.rustore.ru/catalog/app/' + app.android.package;
+    for (const lang of ['ru', 'en']) {
+      const page = readFileSync(`store/site/page.${lang}.md`, 'utf8').split('\n---\n')[0];
+      expect(page).toMatch(/^status: live$/m);
+      const [header, card] = page.split('\ncard:\n');
+      expect(header).toContain('\n    url: ' + url + '\n');
+      expect(card).toContain('\n      url: ' + url + '\n');
+    }
+  });
+
   // ADR 0007: заглавный экран, «Об игре» и карточка магазина несут эту строку
   test('полное описание и страница сайта говорят «Это игра» и номера 103 и 112', () => {
     expect(sections('store/listing.ru.md').get('Полное описание')).toContain('Это игра. Если нужна помощь — звоните 103 или 112.');
