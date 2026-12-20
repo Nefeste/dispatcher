@@ -1,6 +1,6 @@
 // Из Nefeste/nardy: tools/store/video.ts @ d0ffd28 — запись CDP, хронометраж, склейка FFmpeg.
 // Сценарий и формат портретной игры — docs/specs/2026-12-store-video.md.
-// Из корня после экспорта веб-сборки: bun tools/store/video.ts [--loop]
+// Из корня после экспорта веб-сборки: bun tools/store/video.ts [--loop | --background | --check]
 import { chromium, type CDPSession, type Page } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const OUT = join(ROOT, 'store/video/dispatcher-ru.mp4');
 const LOOP = join(ROOT, 'store/site/loop.mp4');
 const scene = (name: string) => join(ROOT, 'assets/scenes/insert-' + name + '.mp4');
 const ff = (...args: string[]) => execFileSync('ffmpeg', ['-nostdin', '-y', '-loglevel', 'error', ...args], { stdio: 'inherit' });
-const h264 = (crf = 18) => ['-c:v', 'libx264', '-threads', '4', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', String(crf), '-movflags', '+faststart', '-an'];
+const h264 = (crf = 18) => ['-c:v', 'libx264', '-threads', '4', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', String(crf), '-movflags', '+faststart'];
 
 interface Frame { t: number; jpeg: Buffer }
 interface Segment { frames: Frame[]; start: number; end: number }
@@ -56,45 +56,70 @@ class Reel {
 }
 
 type Shot = Parameters<Film>[1];
-type Part = [Shot | 'start' | 'depart', number, string, string];
+// Начало каждого плана в секундах, кратно трём кадрам. Последняя фраза рояля оставлена под название.
+type Part = [Shot | 'start' | 'depart' | 'end', number, string, string];
 const parts: Part[] = [
-  ['start', 4, 'Заступайте на смену', 'Диспетчерская скорой помощи. Нижний Новгород.'],
-  ['01-call', 7, 'Что случилось?', 'Сын звонит за маму. Какие вопросы задать, пока другие ждут на линии?'],
-  ['02-crews', 4, 'Кого отправить?', 'Сравните время в пути у свободных бригад.'],
-  ['03-map', 5, 'Дорога к дому', 'Проверьте адрес и маршрут до отправки.'],
-  ['depart', 5, 'Бригада выехала', 'Эта машина занята. Кто поедет на следующий вызов?'],
-  ['04-report', 6, 'Смена окончена', 'Сколько бригад успело вовремя? Посмотрите, где потеряли минуты.'],
-  ['05-call-review', 5, 'Вернитесь к звонку', 'В разборе видно, что вы знали в момент решения.'],
-  ['06-station', 6, 'Перерыв на станции', 'Фонд ограничен. Решите, кому пополнить укладки.'],
-  ['07-week', 4, 'Семь смен', 'Первая неделя бесплатна. За каждую смену остаётся лучший результат.'],
-  ['08-desk', 5, 'Зимняя неделя', 'Автозаводский и Ленинский районы. В гололёд бригады едут медленнее.'],
-  ['09-winter', 4, 'Другой берег', 'Оцените расстояние до вызова в новом районе.'],
-  ['10-free', 5, 'Свободная смена', 'Выберите район, погоду и состав бригад. Зимняя неделя и свободная смена открываются одной покупкой.'],
+  ['start', 0, 'Скорая, слушаю', 'Нижний Новгород. Восемь утра. Вы принимаете первый звонок.'],
+  ['01-call', 4, '«Мама как будто не слышит»', 'На линии сын. Что вы спросите у него в первую очередь?'],
+  ['02-crews', 10.8, 'Кого отправить?', 'Свободны три бригады. Ближайшей до дома ехать девять минут.'],
+  ['03-map', 14.3, 'Улица Весенняя, 19', 'Сверьте адрес и путь бригады на карте Нижнего Новгорода.'],
+  ['depart', 20, 'Бригада в пути', 'Кто поедет на следующий вызов?'],
+  ['04-report', 25, 'Смена окончена', 'На три экстренных вызова из семи успели вовремя. Где потеряли минуты?'],
+  ['05-call-review', 28.9, 'Первый звонок', 'Вернитесь к словам сына. Что вы знали, когда отправили машину?'],
+  ['06-station', 32.3, 'На станции', 'Фонд станции ограничен. Чью укладку пополнить первой?'],
+  ['07-week', 37.1, 'Семь смен', 'Пройдите неделю на одном уровне сложности и сравните результаты.'],
+  ['08-desk', 42, 'Гололёд', 'Зимнее утро в Автозаводском и Ленинском районах. Машины идут медленнее.'],
+  ['09-winter', 46.5, 'Другой берег', 'Вызов на проспекте Молодёжном. Сколько времени займёт дорога?'],
+  ['10-free', 50.8, 'Свободная смена', 'Выберите район, погоду и состав бригад. Режим откроется вместе с зимней неделей.'],
+  ['end', 55.6, 'Диспетчер', 'Семь смен бесплатно'],
 ];
 
-function background(title: string, line: string, paid: boolean) {
-  const img = (path: string) => readFileSync(join(ROOT, path)).toString('base64');
-  const fonts = [['Kurale', 'kurale/400Regular/Kurale_400Regular'], ['Onest', 'onest/400Regular/Onest_400Regular'],
+const warning = 'Это игра. Если нужна помощь — звоните 103 или 112.';
+
+const img = (path: string) => readFileSync(join(ROOT, path)).toString('base64');
+const logo = 'Диспетчер <b>03</b>';
+function fonts() {
+  return [['Kurale', 'kurale/400Regular/Kurale_400Regular'], ['Onest', 'onest/400Regular/Onest_400Regular'],
     ['Strong', 'onest/600SemiBold/Onest_600SemiBold']].map(([family, path]) =>
     `@font-face{font-family:${family};src:url(data:font/ttf;base64,${img('node_modules/@expo-google-fonts/' + path + '.ttf')})}`).join('');
-  return `<!doctype html><meta charset="utf-8"><style>${fonts}
+}
+
+function background([key, at, title, line]: Part, poster = false) {
+  const end = key === 'end';
+  const image = end ? 'pult-desk.png' : 'title-hall.jpg';
+  const url = 'data:image/' + (end ? 'png' : 'jpeg') + ';base64,' + img('assets/scenes/' + image);
+  const chapter = at >= 42 ? 'Продолжение · разовая покупка' : 'Первая неделя · бесплатно';
+  return `<!doctype html><html lang="ru"><meta charset="utf-8"><style>${fonts()}
   *{box-sizing:border-box;margin:0}
-  body{width:1920px;height:1080px;color:#f2f7f4;background:#071a1c;
-    background-image:linear-gradient(90deg,rgba(6,28,30,.98),rgba(6,28,30,.83) 50%,rgba(4,21,22,.5)),
-    url(data:image/jpeg;base64,${img('assets/scenes/title-hall.jpg')});background-size:cover;background-position:center 51%}
-  header,article,footer{position:absolute;left:120px}
-  header{top:86px;font:62px Kurale;display:flex;align-items:center;gap:18px}
-  b{font:50px/66px Kurale;padding:0 19px;border-radius:38px;background:#b3162f;color:white}
-  article{top:294px;width:944px}
-  small{font:30px Strong;color:#f2d28a}
-  h1{font:88px/1.15 Kurale;margin:28px 0 24px}
-  i{display:block;width:90px;height:5px;background:#db364d}
-  p{font:44px/1.34 Onest;color:#d9e8e5;margin-top:38px;max-width:875px}
-  footer{font:27px Onest;bottom:94px;color:#bbd2cd}
-  aside{position:absolute;left:1168px;top:16px;width:600px;height:1048px;background:#071416;border:2px solid #537775;border-radius:17px}
-  </style><header>Диспетчер <b>03</b></header><article><small>${paid ? 'Продолжение · разовая покупка' : 'Первая неделя · бесплатно'}</small>
-  <h1>${title}</h1><i></i><p>${line}</p></article><aside></aside>
-  <footer>Это игра. Если нужна помощь — звоните 103 или 112.</footer>`;
+  body{width:1920px;height:1080px;color:#f8f8f1;background:#081c20;overflow:hidden}
+  main{position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,26,30,.96),rgba(5,31,35,.84) 48%,rgba(2,17,20,.35)),
+    linear-gradient(0deg,rgba(3,18,20,.9),transparent 60%),url(${url}) center 52%/cover}
+  header,article,footer{position:absolute;left:108px}
+  header{top:76px;font:64px/1.2 Kurale;display:flex;align-items:center;gap:20px}
+  b{font:52px/74px Kurale;background:#b3162f;border-radius:52px;display:inline-block;text-align:center;width:96px;color:#fff}
+  article{top:231px;width:984px;height:570px;display:flex;flex-direction:column;justify-content:center}
+  small{font:34px Strong;color:#f3cd86}
+  h1{font:96px/1.08 Kurale;margin:32px 0 28px;letter-spacing:-1px;text-wrap:balance}
+  p{font:46px/1.32 Onest;color:#e0edeb;max-width:945px;text-wrap:pretty}
+  footer{font:31px Onest;bottom:81px;color:#d0e1de;width:957px;display:flex;align-items:center;gap:27px}
+  footer span{font:30px Strong;border:2px solid #88a3a0;border-radius:15px;padding:6px 15px;color:white}
+  aside{position:absolute;left:1166px;top:14px;width:604px;height:1052px;background:#071416;border:2px solid #6a8f8b;border-radius:18px;box-shadow:0 12px 72px #001517a0}
+  .rule{position:absolute;left:108px;top:870px;width:955px;height:3px;background:#42615f}
+  .rule:before{content:"";background:#e55062;display:block;height:5px;width:${Math.round((at + 4) / 60 * 955)}px}
+  .last main{background:linear-gradient(90deg,#051e21 8%,rgba(5,30,33,.99) 31%,rgba(5,30,33,.91) 43%,rgba(5,30,33,.02) 68%),
+    linear-gradient(0deg,rgba(5,24,27,.64),transparent 32%),url(${url}) 325px center / auto 100% no-repeat}
+  .last article{width:1240px;top:204px;height:603px}
+  .last h1{display:flex;align-items:center;gap:34px;font-size:154px;line-height:1.12;letter-spacing:-3px;margin:32px 0 0}
+  .last b{font-size:113px;line-height:148px;width:188px;border-radius:80px}
+  .last h2{font:61px Onest;color:#eef5ed;margin:15px 0 65px}
+  .last p{font:45px Strong;color:#94e3d2}
+  .last small{font:36px Strong}
+  .last .rule:before{width:100%}
+  </style><body class="${end ? 'last' : ''}"><main></main>
+  ${end ? `<article><small>Игра студии «Горница»</small><h1>${logo}</h1><h2>Скорая помощь</h2>
+  <p>${poster ? 'Минута на пульте' : line + ' · RuStore'}</p></article>`
+    : `<header>${logo}</header><article><small>${chapter}</small><h1>${title}</h1><p>${line}</p></article><aside></aside>`}
+  <div class="rule"></div><footer><span>16+</span>${warning}</footer>`;
 }
 
 // Команды и ожидание загрузки на разных машинах занимают разное время.
@@ -103,13 +128,15 @@ function frames(dir: string, name: string, seg: Segment, duration: number) {
   if (!seg?.frames.length) throw new Error('Нет записи ' + name);
   const list: string[] = [];
   const first = seg.frames[0].t, last = seg.frames.at(-1)!.t;
-  const room = duration * 0.58;
+  // Маршрут должен быть виден до того, как откроется список остальных бригад.
+  const hold = name === '03-map' ? 0.55 : name === '04-report' ? 0.56 : 0.25;
+  const room = duration * (1 - hold - 0.17);
   for (const [i, f] of seg.frames.entries()) {
     const file = join(dir, name + '-' + i + '.jpg');
     writeFileSync(file, f.jpeg);
     const next = seg.frames[i + 1]?.t ?? f.t;
     const time = last <= first ? duration / seg.frames.length
-      : room * (next - f.t) / (last - first) + (i === 0 ? duration * 0.25 : i === seg.frames.length - 1 ? duration * 0.17 : 0);
+      : room * (next - f.t) / (last - first) + (i === 0 ? duration * hold : i === seg.frames.length - 1 ? duration * 0.17 : 0);
     list.push("file '" + file + "'", 'duration ' + Math.max(0.001, time).toFixed(4));
   }
   list.push(list[list.length - 2]);
@@ -118,7 +145,50 @@ function frames(dir: string, name: string, seg: Segment, duration: number) {
   return ['-f', 'concat', '-safe', '0', '-i', path];
 }
 
+const credit = 'Salamander Grand Piano by Alexander Holm (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/, https://tonejs.github.io/audio/salamander/), VSCO 2 CE by Versilian Studios (CC0). Samples transposed, processed and mixed.';
+
+// Музыкальные фразы в 1.1.0. Для звука достаточно самого репозитория, без MIDI и инструментов.
+function soundtrack(video: string, out: string) {
+  const inputs: string[] = [], mix: string[] = [], labels: string[] = [];
+  function add(file: string, at: number, filters: string) {
+    const i = labels.length + 1;
+    inputs.push('-i', join(ROOT, 'assets', file));
+    labels.push('[a' + i + ']');
+    mix.push(`[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,${filters},adelay=${Math.round(1000 * at)}|${Math.round(1000 * at)}[a${i}]`);
+  }
+  // Начало в ролике, начало в теме, длина, нарастание и спад (секунды).
+  function phrase(name: string, at: number, from: number, length: number, rise: number, fall: number, level: string) {
+    add('music/' + name + '.mp3', at, [
+      `atrim=start=${from}:duration=${length}`, 'asetpts=PTS-STARTPTS',
+      `afade=t=in:d=${rise}:curve=qsin`, `afade=t=out:st=${length - fall}:d=${fall}:curve=qsin`,
+      `volume='${level}':eval=frame`,
+    ].join(','));
+  }
+  // Две трели перед снятием трубки. За вопросами оставляем тихий рояль.
+  phrase('window', 0, 0, 10.83, 0.034, 0.69, '1-0.78*clip((t-2.36)/0.31,0,1)+0.24*clip((t-4.15)/1.8,0,1)');
+  phrase('bridges', 10.56, 19.76, 14.45, 0.27, 0.86, '0.94-0.31*clip((t-9.16)/0.42,0,1)+0.25*clip((t-11.85)/1.2,0,1)');
+  phrase('dawn', 24.65, 38.6, 17.48, 0.42, 1.23, '1');
+  phrase('window', 41.71, 39.77, 18.29, 0.28, 1.84, '1');
+  const fx = (name: string, at: number, db: number) => add('audio/' + name + '.wav', at, 'volume=' + db + 'dB');
+  fx('ring', 2.61, -12);
+  fx('pickup', 3.93, -1);
+  fx('tap', 7.42, -1);
+  fx('step', 8.53, 0);
+  fx('radio', 14.31, -14);
+  fx('send', 19.61, -6);
+  fx('depart', 20, -6.5);
+  fx('step', 28.91, 0);
+  fx('tap', 34.72, -1);
+  fx('step', 54.75, 0);
+  mix.push(labels.join('') + `amix=inputs=${labels.length}:normalize=0:duration=longest,volume=2.7dB,alimiter=limit=0.81:attack=5:release=80:level=0:latency=1,atrim=duration=60[music]`);
+  ff('-i', video, ...inputs, '-filter_complex', mix.join(';'), '-map', '0:v', '-map', '[music]',
+    '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-b:a', '192k', '-movflags', '+faststart',
+    '-metadata', 'title=Диспетчер 03 — скорая помощь | Минута на пульте', '-metadata', 'artist=Горница',
+    '-metadata', 'comment=Свет в окне, Огни на мосту, Перед рассветом. ' + credit, out);
+}
+
 async function trailer(dir: string) {
+  mkdirSync(dirname(OUT), { recursive: true });
   const clips = new Map<Shot, Segment>();
   await shoot(async (page, name, next) => {
     const reel = new Reel();
@@ -132,22 +202,36 @@ async function trailer(dir: string) {
   const files: string[] = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    for (const [key, duration, title, line] of parts) {
-      await page.setContent(background(title, line, ['08-desk', '09-winter', '10-free'].includes(key)));
+    for (const [index, part] of parts.entries()) {
+      const [key, at, title] = part;
+      const duration = (parts[index + 1]?.[1] ?? 60) - at;
+      await page.setContent(background(part));
       await page.evaluate(() => document.fonts.ready);
-      if (await page.locator('article').evaluate(el => el.getBoundingClientRect().bottom > 900)) throw new Error(title);
+      if (await page.locator('article').evaluate(el =>
+        el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth || el.getBoundingClientRect().bottom >= 870
+      )) throw new Error(title);
       const bg = join(dir, key + '.png');
       await page.screenshot({ path: bg });
-      const input = key === 'start' || key === 'depart' ? ['-i', scene(key)] : frames(dir, key, clips.get(key)!, duration);
       const file = join(dir, key + '.mp4');
-      // У кадров Chromium и игровых MP4 разный диапазон яркости. Выравниваем до наложения,
-      // чтобы при склейке поток оставался BT.709 с одним диапазоном во всех сценах.
+      const count = String(Math.round(duration * 30));
       const colour = 'out_range=tv:out_color_matrix=bt709,format=yuv420p';
-      ff('-i', bg, ...input, '-filter_complex_threads', '3', '-filter_complex',
-        `[0:v]scale=${colour},loop=loop=-1:size=1:start=0,fps=30[bg];` +
-        `[1:v]fps=30,scale=576:1024:flags=lanczos:${colour},setsar=1,tpad=stop_mode=clone:stop_duration=10[game];` +
-        '[bg][game]overlay=1180:28:shortest=1,setparams=range=limited:colorspace=bt709:color_primaries=bt709:color_trc=bt709',
-        '-frames:v', String(duration * 30), ...h264(), file);
+      const params = 'setparams=range=limited:colorspace=bt709:color_primaries=bt709:color_trc=bt709';
+      if (key === 'end') {
+        ff('-loop', '1', '-framerate', '30', '-i', bg, '-vf', `scale=${colour},${params}`,
+          '-frames:v', count, ...h264(), '-an', file);
+        await page.setContent(background(part, true));
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({ path: join(dirname(OUT), 'poster-ru.png') });
+      } else {
+        const input = key === 'start' || key === 'depart' ? ['-i', scene(key)] : frames(dir, key, clips.get(key)!, duration);
+        // У кадров Chromium и игровых MP4 разный диапазон яркости. Выравниваем до наложения,
+        // чтобы при склейке поток оставался BT.709 с одним диапазоном во всех сценах.
+        ff('-i', bg, ...input, '-filter_complex_threads', '3', '-filter_complex',
+          `[0:v]scale=${colour},loop=loop=-1:size=1:start=0,fps=30[bg];` +
+          `[1:v]fps=30,scale=576:1024:flags=lanczos:${colour},setsar=1,tpad=stop_mode=clone:stop_duration=10[game];` +
+          '[bg][game]overlay=1180:28:shortest=1,' + params,
+          '-frames:v', count, ...h264(), '-an', file);
+      }
       files.push("file '" + file + "'");
       console.log(title);
     }
@@ -156,20 +240,79 @@ async function trailer(dir: string) {
   }
   const list = join(dir, 'clips.txt');
   writeFileSync(list, files.join('\n'));
+  const video = join(dir, 'picture.mp4');
+  ff('-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', video);
+  soundtrack(video, OUT);
+}
+
+// Для отдельного поля «Фоновое видео». Смысл не зависит от звука, нижняя треть свободна от титров.
+async function backdrop(dir: string) {
   mkdirSync(dirname(OUT), { recursive: true });
-  ff('-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', OUT);
+  const label = join(dir, 'label.png');
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    await page.setContent(`<!doctype html><html lang="ru"><meta charset="utf-8"><style>${fonts()}
+      body{margin:0;height:1080px;text-align:center;color:#f8f8f1;background:linear-gradient(#03191df5,#051a20d9 24%,transparent 53%,transparent 79%,#0313177d)}
+      h1{padding-top:116px;margin:0;display:flex;justify-content:center;align-items:center;gap:26px;font:112px/1.15 Kurale}
+      b{font:87px/108px Kurale;background:#b3162f;color:white;border-radius:60px;width:142px}
+      p{font:33px Strong;color:#fff;margin:17px 0;text-shadow:0 2px 9px #03191d}
+    </style><h1>${logo}</h1><p>16+ · ${warning}</p>`);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: label, omitBackground: true });
+  } finally {
+    await browser.close();
+  }
+  const clips = ['start', 'depart', 'stop'];
+  const crop = [391, 386, 462];
+  const chain = clips.map((_, i) =>
+    `[${i}:v]crop=540:304:0:${crop[i]},scale=1920:1080:flags=lanczos:out_color_matrix=bt709,setsar=1,fps=30[v${i}]`);
+  chain.push('[v0][v1][v2]concat=n=3:v=1:a=0[street]',
+    '[street][3:v]overlay=0:0,setparams=range=limited:colorspace=bt709:color_primaries=bt709:color_trc=bt709[v]',
+    '[4:a]atrim=start=54.63:duration=12,asetpts=PTS-STARTPTS,aresample=48000,afade=in:d=0.17,afade=out:st=10.52:d=1.48,volume=2dB[a]');
+  ff(...clips.flatMap(k => ['-i', scene(k)]), '-i', label, '-i', join(ROOT, 'assets/music/night.mp3'),
+    '-filter_complex_threads', '3', '-filter_complex', chain.join(';'), '-map', '[v]', '-map', '[a]',
+    ...h264(), '-c:a', 'aac', '-b:a', '192k', '-metadata', 'title=Диспетчер 03 — Ночная линия',
+    '-metadata', 'artist=Горница', '-metadata', 'comment=Ночная линия. ' + credit,
+    join(dirname(OUT), 'background-ru.mp4'));
 }
 
 function loop() {
   // Два игровых плана станции. Фонари и выезд машины остаются в центре альбомного кадра.
   const crop = (y: number) => `crop=540:304:0:${y},scale=960:540,setsar=1,fps=30`;
   ff('-i', scene('depart'), '-i', scene('stop'), '-filter_complex',
-    `[0:v]${crop(330)}[a];[1:v]${crop(430)}[b];[a][b]concat=n=2:v=1:a=0,fade=in:d=0.3,fade=out:st=7.7:d=0.3`, ...h264(23), LOOP);
+    `[0:v]${crop(330)}[a];[1:v]${crop(430)}[b];[a][b]concat=n=2:v=1:a=0,fade=in:d=0.3,fade=out:st=7.7:d=0.3`, ...h264(23), '-an', LOOP);
   if (statSync(LOOP).size > 1_500_000) throw new Error('Петля больше 1,5 МБ');
 }
 
-if (process.argv.includes('--loop')) loop();
+function checkFiles() {
+  for (const [file, seconds] of [[OUT, 60], [join(dirname(OUT), 'background-ru.mp4'), 12]] as const) {
+    const { streams } = JSON.parse(execFileSync('ffprobe', [
+      '-v', 'error', '-show_streams', '-of', 'json', file,
+    ], { encoding: 'utf8' }));
+    const [video, audio] = streams;
+    if (streams.length !== 2 || video.codec_name !== 'h264' || video.pix_fmt !== 'yuv420p' ||
+        video.width !== 1920 || video.height !== 1080 || video.avg_frame_rate !== '30/1' ||
+        Number(video.nb_frames) !== seconds * 30 || audio.codec_name !== 'aac' ||
+        audio.channels !== 2 || Number(audio.sample_rate) !== 48000 ||
+        ![video, audio].every(s => Math.abs(Number(s.duration) - seconds) < 0.03)) {
+      throw new Error('Проверьте дорожки и длительность ' + file);
+    }
+    ff('-xerror', '-i', file, '-map', '0:v', '-map', '0:a', '-f', 'null', '-');
+    console.log(file, seconds, 'с');
+  }
+  const poster = readFileSync(join(dirname(OUT), 'poster-ru.png'));
+  if (poster.readUInt32BE(16) !== 1920 || poster.readUInt32BE(20) !== 1080) throw new Error('Размер обложки');
+}
+
+if (process.argv.includes('--check')) checkFiles();
+else if (process.argv.includes('--loop')) loop();
 else {
   const dir = mkdtempSync(join(tmpdir(), 'dispatcher-video-'));
-  try { await trailer(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
+  try {
+    if (process.argv.includes('--background')) await backdrop(dir);
+    else await trailer(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
